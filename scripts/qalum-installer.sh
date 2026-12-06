@@ -6,8 +6,8 @@
 #   sh qalum-installer.sh --uninstall desktop
 #   sh qalum-installer.sh --uninstall --all [--force]
 #
-#   --version            the release to install: 0.8, 0.8.0, 0.8.1 or 0.9.0-beta.1 (a leading v is accepted). Without
-#                        it, the latest non-prerelease GitHub Release.
+#   --version            the release to install: v0.8.0, 0.8.0, v0.8.1 or v0.8.0-rc.1 (a leading v is optional).
+#                        Without it, the latest non-prerelease GitHub Release.
 #   --no-completion      do not set up tab completion afterwards.
 #   --plugins <names>    the plugins to install or upgrade with the CLI: desktop, compose (several: comma-separated).
 #   --no-plugins         install or upgrade the CLI only; plugins already installed are left as they are.
@@ -97,7 +97,7 @@ usage: sh qalum-installer.sh --plugins desktop | --no-plugins [--version <X.Y[.Z
        sh qalum-installer.sh --uninstall desktop
        sh qalum-installer.sh --uninstall --all [--force]
 
-  --version            the release to install: 0.8, 0.8.0, 0.8.1 or 0.9.0-beta.1.
+  --version            the release to install: v0.8.0, 0.8.1 or v0.8.0-rc.1 (leading v optional).
                        Without it, the latest non-prerelease GitHub Release.
   --no-completion      do not set up tab completion afterwards.
   --plugins <names>    plugins to install or upgrade with the CLI: desktop, compose.
@@ -572,23 +572,17 @@ if [ -n "$uninstall" ]; then
 fi
 
 # ---------------------------------------------------------------- the version asked for
-# Prints "<version> <tag> [<tag>]": the release version in the asset names and the tags that can carry it.
+# Prints "<version> <tag>": the release version in the asset names and the Go SemVer tag that carries it.
 tags_for() {
 	v=${1#v}
-	if printf '%s\n' "$v" | grep -Eq '^[0-9]+\.[0-9]+$'; then
-		printf '%s.0 %s %s.0\n' "$v" "$v" "$v"
-	elif printf '%s\n' "$v" | grep -Eq '^[0-9]+\.[0-9]+\.0$'; then
-		printf '%s %s %s\n' "$v" "${v%.0}" "$v"
-	elif printf '%s\n' "$v" | grep -Eq '^[0-9]+\.[0-9]+\.0-beta\.[1-9][0-9]*$'; then
-		printf '%s %s\n' "$v" "$v"
-	elif printf '%s\n' "$v" | grep -Eq '^[0-9]+\.[0-9]+\.[1-9][0-9]*$'; then
-		printf '%s %s\n' "$v" "$v"
+	if printf '%s\n' "$v" | grep -Eq '^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)(-(alpha|beta|rc)\.[1-9][0-9]*)?$'; then
+		printf '%s v%s\n' "$v" "$v"
 	else
 		return 1
 	fi
 }
 if [ -n "$want" ]; then
-	tags_for "$want" >/dev/null || die "'$want' is not a release version: X.Y, X.Y.0, X.Y.Z or X.Y.0-beta.N"
+	tags_for "$want" >/dev/null || die "'$want' is not a release version: vX.Y.Z or vX.Y.Z-(alpha|beta|rc).N (leading v optional)"
 fi
 
 # ---------------------------------------------------------------- which plugins (CD-030, CD-031)
@@ -683,26 +677,48 @@ if [ -n "$want" ]; then
 	set -- $(tags_for "$want")
 	version=$1
 	shift
-	for t in "$@"; do
-		status=$(api_get "$api/releases/tags/$t" "$tmp/release.json") || die "could not reach $GITHUB_API"
-		case $status in
-			200) tag=$t; break ;;
-			404) ;;
-			403) die "GitHub API answered HTTP 403 for release $t (rate limit? Set GITHUB_TOKEN and try again)" ;;
-			*) die "GitHub API answered HTTP $status for release $t: $(cat "$tmp/release.json")" ;;
-		esac
-	done
-	[ -n "$tag" ] || die "there is no release $version in $REPO (looked for tag $*)"
+	if [ -z "${QALUM_INSTALL_GITHUB_API:-}" ] && [ $# -eq 1 ]; then
+		# Avoid anonymous GitHub REST API rate limits (60/hr): verify directly via SHA256SUMS below.
+		tag=$1
+	else
+		for t in "$@"; do
+			status=$(api_get "$api/releases/tags/$t" "$tmp/release.json") || die "could not reach $GITHUB_API"
+			case $status in
+				200) tag=$t; break ;;
+				404) ;;
+				403) die "GitHub API answered HTTP 403 for release $t (rate limit? Set GITHUB_TOKEN and try again)" ;;
+				*) die "GitHub API answered HTTP $status for release $t: $(cat "$tmp/release.json")" ;;
+			esac
+		done
+		[ -n "$tag" ] || die "there is no release $version in $REPO (looked for tag $*)"
+	fi
 else
-	status=$(api_get "$api/releases/latest" "$tmp/latest.json") || die "could not reach $GITHUB_API"
-	case $status in
-		200) ;;
-		404) die "$REPO has no published release yet" ;;
-		403) die "GitHub API answered HTTP 403 for latest release (rate limit? Set GITHUB_TOKEN and try again)" ;;
-		*) die "GitHub API answered HTTP $status for latest release: $(cat "$tmp/latest.json")" ;;
-	esac
-	tag=$(grep -o '"tag_name"[[:space:]]*:[[:space:]]*"[^"]*"' "$tmp/latest.json" | head -n 1 | sed 's/.*"\([^"]*\)"$/\1/')
-	[ -n "$tag" ] || die "GitHub API response for latest release has no tag_name"
+	if [ -z "${QALUM_INSTALL_GITHUB_API:-}" ]; then
+		# Resolve latest release tag via GitHub web redirect (no REST API rate limit).
+		loc=$(curl -sS -I -H 'User-Agent: qalum-installer' "$GITHUB_BASE/$REPO/releases/latest" 2>/dev/null \
+			| tr -d '\r' | sed -n 's/^[Ll][Oo][Cc][Aa][Tt][Ii][Oo][Nn]:[[:space:]]*//p' | head -n 1 || true)
+		case $loc in
+			*/releases/tag/*)
+				tag=${loc##*/releases/tag/}
+				tag=${tag%%\?*}
+				tag=${tag%%\#*}
+				;;
+			*/releases|*/releases/)
+				die "$REPO has no published release yet"
+				;;
+		esac
+	fi
+	if [ -z "$tag" ]; then
+		status=$(api_get "$api/releases/latest" "$tmp/latest.json") || die "could not reach $GITHUB_API"
+		case $status in
+			200) ;;
+			404) die "$REPO has no published release yet" ;;
+			403) die "GitHub API answered HTTP 403 for latest release (rate limit? Set GITHUB_TOKEN and try again)" ;;
+			*) die "GitHub API answered HTTP $status for latest release: $(cat "$tmp/latest.json")" ;;
+		esac
+		tag=$(grep -o '"tag_name"[[:space:]]*:[[:space:]]*"[^"]*"' "$tmp/latest.json" | head -n 1 | sed 's/.*"\([^"]*\)"$/\1/')
+		[ -n "$tag" ] || die "GitHub API response for latest release has no tag_name"
+	fi
 	v=${tag#v}
 	case $v in
 		*.*.*) version=$v ;;
@@ -724,6 +740,9 @@ for p in $chosen; do say "With $(plugin "$p" title) v$version"; done
 # Every file is downloaded and checked before anything is replaced.
 download=$GITHUB_BASE/$REPO/releases/download/$tag
 status=$(dl_get "$download/SHA256SUMS" "$tmp/SHA256SUMS") || die "could not reach $GITHUB_BASE"
+if [ -n "$want" ] && [ "$status" = 404 ]; then
+	die "there is no release $version in $REPO (looked for tag $tag)"
+fi
 [ "$status" = 200 ] || die "release $tag has no SHA256SUMS (HTTP $status)"
 
 # fetch NAME WHAT: downloads one asset to $tmp/NAME and checks it; nothing is installed when it is missing or differs.

@@ -8,8 +8,6 @@
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <ApplicationIcon>Assets/qalum.ico</ApplicationIcon>
     <BuiltInComInteropSupport>true</BuiltInComInteropSupport>
-    <Version>0.8.0</Version>
-    <InformationalVersion>v0.8.0-dev</InformationalVersion>
   </PropertyGroup>
   <!-- Desktop is a plugin shipped as one executable: the .NET runtime and Avalonia's native
        libraries are inside it, and the qalum CLI never is (the installer puts the CLI on the system).

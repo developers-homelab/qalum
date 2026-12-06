@@ -108,25 +108,36 @@ CLI 是單一執行檔，不需要任何外部相依。
 
 ### 安裝腳本
 
-repo 的 `scripts/` 有兩支腳本：Linux 與 macOS 用 `qalum-installer.sh`，Windows 用 `qalum-installer.ps1`。安裝、
-升級、解除安裝 qalum 與它的 plugin（`desktop`、`compose`）都用同一支，直接從 GitHub Releases 下載：
+repo 的 `scripts/` 有兩支腳本：Linux 與 macOS 用 `qalum-installer.sh`，Windows 用 `qalum-installer.ps1`（同步發佈於 GitHub Pages 短網址 `install.sh`／`install.ps1`）。安裝、
+升級、解除安裝 qalum 與它的 plugin（`desktop`、`compose`）都用同一支，直接從 GitHub Releases 公開下載、免登入：
 
 ```bash
-sh qalum-installer.sh --plugins desktop
+curl -fsSL https://developers-homelab.github.io/qalum/install.sh | sh -s -- --plugins desktop,compose
 ```
 
 ```bash
-sh qalum-installer.sh --no-plugins --version 0.5.0
+curl -fsSL https://developers-homelab.github.io/qalum/install.sh | sh -s -- --no-plugins --version v0.8.0
 ```
 
-Windows 在之後要用 qalum 的那個 PowerShell 裡執行：
+Windows 在之後要用 qalum 的那個 PowerShell 裡直接執行（免手動下載檔案、免調整執行原則）：
+
+```powershell
+# 互動挑選 plugin
+irm https://developers-homelab.github.io/qalum/install.ps1 | iex
+
+# 一行自動化安裝（透過環境變數指定 plugin 或版本）
+$env:QALUM_PLUGINS='desktop,compose'; irm https://developers-homelab.github.io/qalum/install.ps1 | iex
+$env:QALUM_NO_PLUGINS='1'; $env:QALUM_VERSION='v0.8.0'; irm https://developers-homelab.github.io/qalum/install.ps1 | iex
+```
+
+若改為手動下載本機腳本執行，亦可使用：
 
 ```powershell
 Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass -Force; .\qalum-installer.ps1 -Plugins desktop
 ```
 
 ```powershell
-Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass -Force; .\qalum-installer.ps1 -NoPlugins -Version 0.5.0
+Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass -Force; .\qalum-installer.ps1 -NoPlugins -Version v0.8.0
 ```
 
 這樣腳本跑在目前這個 PowerShell 裡，它加進 `PATH` 的目錄在這個視窗馬上生效，裝完就能打 `qalum`。
@@ -163,7 +174,7 @@ Windows 用戶端上 5.1 的預設 `Restricted` 則是所有腳本都不能執�
 |---|---|
 | `--plugins <名稱>`／`-Plugins <名稱>` | 和 CLI 一起安裝或升級的 plugin：`desktop`、`compose`。多個用逗號分隔 |
 | `--no-plugins`／`-NoPlugins` | 只安裝或升級 CLI；已經裝的 plugin 不動 |
-| `--version <版本>`／`-Version <版本>` | 安裝指定的 release：`0.8`、`0.8.0`、`0.8.1`、`0.9.0-beta.1`（可加 `v`）。沒有指定時安裝最新、而且不是 beta 的 release（依版號比較，不依建立時間） |
+| `--version <版本>`／`-Version <版本>` | 安裝指定的 release：`v0.8.0`、`0.8.0`、`v0.8.1`、`v0.8.0-rc.1`（開頭 `v` 可省略，支援 `-alpha.N`／`-beta.N`／`-rc.N`）。沒有指定時安裝最新的正式 GitHub Release |
 | ／`-NoModifyPath` | 只有 ps1：全新安裝時不把安裝目錄加進使用者的 `PATH` |
 | `--no-completion`／`-NoCompletion` | 裝完不設定 Tab 補全（不會改 shell 的啟動檔或 PowerShell profile） |
 | `--uninstall [名稱…]`／`-Uninstall [名稱…]` | 解除安裝後面列出的 plugin；CLI、daemon、設定都留著。見〈解除安裝〉 |
@@ -205,7 +216,7 @@ CLI 一定安裝或升級，不是選項。plugin 要用 `--plugins`／`--no-plu
    結束它（結束 Desktop 不會停掉 daemon 與通道），什麼都不改。
 3. **找既有的安裝**：`PATH` 上的 `qalum`，或預設位置的檔案。找到時先執行它的 `version`，確認印出 `qalum v…`
    才當成 qalum CLI；不是的話停下來，不會蓋掉別的程式。是 symlink 時升級它指向的檔案。
-4. **查詢 GitHub Releases**：公開倉庫不需登入（若遇到 GitHub API 速率限制，可設定環境變數 `GITHUB_TOKEN`）。指定版本時，`0.8`／`0.8.0` 找 tag `0.8` 或 `0.8.0`；`0.8.1`、`0.9.0-beta.1` 找同名 tag。
+4. **查詢 GitHub Releases**：公開倉庫不需登入（若遇到 GitHub API 速率限制，可設定環境變數 `GITHUB_TOKEN`）。指定版本時，依 Go SemVer 慣例查詢對應的 `v<版本>` tag（例如 `v0.8.0`、`v0.8.0-rc.1`）。
 5. **下載並驗證**：release 的 `SHA256SUMS`、CLI，以及選的 plugin 套件（`qalum-desktop-<版本>-<平台>.zip`，Linux 與
    macOS 是 `.tar.gz`）全部下載並比對 SHA-256 之後才開始安裝。任何一個不符、或 `SHA256SUMS` 沒有它的那一行（例如這個
    release 沒有 Desktop 套件），就停下來，什麼都不安裝。

@@ -1,47 +1,176 @@
-# Continuous integration (Linux).
+# 持續整合驗證（嚴控 GitHub Actions 執行次數的單一 Runner 設計）
 #
-# One job per contract area:
-#
-#   go       CN-071: `go build ./...` and `go test ./...` MUST succeed on a clean
-#            checkout with no Node toolchain. A fresh checkout carries only the
-#            placeholder console, so this job is that clean checkout.
-#   desktop  Avalonia Desktop unit tests (headless, no daemon required).
-#   image    CN-072: a release build MUST fail rather than ship the placeholder.
-#            The Dockerfile builds the console (npm ci, vue-tsc, vite), embeds
-#            it, and runs `QALUM_RELEASE=1 go test ./internal/console/assets/`,
-#            so building the image is the release check. It also covers the
-#            console typecheck; a separate Node job would repeat that work.
-#
-# docs/ is deliberately NOT path-ignored: internal/conformance reads docs/GLOSSARY.md
-# and user documentation, so a documentation change can fail the Go tests.
+# 設計原則：
+#   - 僅於開往 develop / rc / main 的 pull_request 與手動 workflow_dispatch 觸發，
+#     直接 push 分支或推送 tag 不會重複觸發 ci.yml。
+#   - 合併為單一 ubuntu-24.04 job（verify），每次 PR 僅啟動 1 台 VM，
+#     且分支保護規則只需綁定單一固定檢查名稱，不會因跳過 job 卡住合併。
+#   - 開往 main / rc 的 PR 執行全套驗證＋嚴格版號預檢；開往 develop 的 PR 僅執行受異動影響的項目。
+#   - 維持 CN-071（乾淨檢出 Go 測試）與 CN-072（內嵌 Web Console 驗證）順序。
 
 name: ci
 
 on:
-  push:
   pull_request:
+    branches: [develop, rc, main]
   workflow_dispatch:
+    inputs:
+      run_docker:
+        description: '一併執行完整 Docker 映像建置驗證'
+        type: boolean
+        default: false
 
 permissions:
   contents: read
 
 concurrency:
-  group: ci-${{ github.ref }}
-  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+  group: ci-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
 
 jobs:
-  go:
-    name: go (linux)
+  verify:
+    name: verify
     runs-on: ubuntu-24.04
-    timeout-minutes: 20
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
 
-      - uses: actions/setup-go@v7
+      - name: 分支版號預檢
+        if: github.event_name == 'pull_request'
+        env:
+          BASE_REF: ${{ github.base_ref }}
+        run: sh ci/release-version.sh --check-branch "$BASE_REF"
+
+      - name: 偵測異動驗證範圍
+        id: scope
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          BASE_REF: ${{ github.base_ref }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          INPUT_DOCKER: ${{ inputs.run_docker }}
+        run: |
+          go=false
+          desktop=false
+          console=false
+          docs_site=false
+          ci_scripts=false
+          docker=false
+
+          if [ "$INPUT_DOCKER" = "true" ]; then
+            docker=true
+          fi
+
+          if [ "$EVENT_NAME" = "workflow_dispatch" ] || [ "$BASE_REF" = "main" ] || [ "$BASE_REF" = "rc" ]; then
+            go=true
+            desktop=true
+            console=true
+            docs_site=true
+            ci_scripts=true
+          fi
+
+          changed=""
+          if [ "$EVENT_NAME" = "pull_request" ]; then
+            if git rev-parse --verify -q HEAD^2 >/dev/null 2>&1; then
+              changed=$(git diff --name-only HEAD^1 HEAD)
+            elif [ -n "$BASE_SHA" ]; then
+              changed=$(git diff --name-only "${BASE_SHA}...HEAD" 2>/dev/null || git diff --name-only "$BASE_SHA" HEAD)
+            fi
+          fi
+
+          if [ -n "$changed" ]; then
+            while IFS= read -r path; do
+              [ -n "$path" ] || continue
+              case "$path" in
+                deployments/docker/Dockerfile|.dockerignore)
+                  docker=true
+                  ;;
+              esac
+              case "$path" in
+                docs/website/*)
+                  docs_site=true
+                  ;;
+                docs/*|README.md)
+                  # internal/conformance reads docs/GLOSSARY.md, docs/design/*, docs/cli/*, docs/server/*, docs/api/*, README.md.
+                  go=true
+                  ;;
+              esac
+              case "$path" in
+                *.go|go.mod|go.sum|.golangci.yml)
+                  go=true
+                  ;;
+              esac
+              case "$path" in
+                web/console/src/locales/*)
+                  go=true
+                  console=true
+                  ;;
+                web/console/src/timezone-points.json)
+                  desktop=true
+                  console=true
+                  ;;
+                web/console/*|internal/console/*)
+                  console=true
+                  ;;
+              esac
+              case "$path" in
+                desktop/*)
+                  desktop=true
+                  ;;
+              esac
+              case "$path" in
+                ci/*|scripts/*)
+                  ci_scripts=true
+                  ;;
+              esac
+              case "$path" in
+                .github/workflows/ci.yml)
+                  go=true
+                  desktop=true
+                  console=true
+                  docs_site=true
+                  ci_scripts=true
+                  ;;
+                .github/workflows/pages.yml)
+                  docs_site=true
+                  ;;
+                .github/workflows/release*.yml)
+                  ci_scripts=true
+                  ;;
+              esac
+            done <<EOF
+          $changed
+          EOF
+          fi
+
+          {
+            echo "go=$go"
+            echo "desktop=$desktop"
+            echo "console=$console"
+            echo "docs_site=$docs_site"
+            echo "ci_scripts=$ci_scripts"
+            echo "docker=$docker"
+          } >> "$GITHUB_OUTPUT"
+
+          {
+            echo "### CI 驗證範圍"
+            echo "- Go（CN-071）：\`$go\`"
+            echo "- CI 與安裝腳本：\`$ci_scripts\`"
+            echo "- 桌面版 Desktop（.NET）：\`$desktop\`"
+            echo "- Web Console 與 CN-072 嵌入檢核：\`$console\`"
+            echo "- Docusaurus 操作手冊建置：\`$docs_site\`"
+            echo "- Docker 映像建置：\`$docker\`"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: 安裝 Go 環境
+        if: steps.scope.outputs.go == 'true' || steps.scope.outputs.console == 'true'
+        uses: actions/setup-go@v7
         with:
           go-version-file: go.mod
 
-      - name: gofmt
+      - name: Go 格式、靜態分析、建置與單元測試（CN-071）
+        if: steps.scope.outputs.go == 'true'
         run: |
           unformatted="$(gofmt -l .)"
           if [ -n "$unformatted" ]; then
@@ -49,39 +178,71 @@ jobs:
             echo "$unformatted"
             exit 1
           fi
-
-      - name: go vet
-        run: |
           go vet ./...
           go vet -tags integration ./...
+          go build ./...
+          go test -count=1 ./...
 
-      - name: go build
-        run: go build ./...
+      - name: CI 與安裝腳本測試
+        if: steps.scope.outputs.ci_scripts == 'true'
+        run: |
+          sh -n ci/release-version.sh ci/build-binaries.sh ci/bump-version.sh ci/test/release-version.sh ci/verify-local.sh scripts/qalum-installer.sh
+          sh ci/test/release-version.sh
 
-      - name: go test
-        run: go test -count=1 ./...
-
-  desktop:
-    name: desktop (linux)
-    runs-on: ubuntu-24.04
-    timeout-minutes: 20
-    steps:
-      - uses: actions/checkout@v7
-
-      - uses: actions/setup-dotnet@v4
+      - name: 安裝 .NET 環境
+        if: steps.scope.outputs.desktop == 'true'
+        uses: actions/setup-dotnet@v5
         with:
           dotnet-version: 10.0.x
 
-      - name: dotnet test
+      - name: 快取 NuGet 套件
+        if: steps.scope.outputs.desktop == 'true'
+        uses: actions/cache@v5
+        with:
+          path: ~/.nuget/packages
+          key: ${{ runner.os }}-nuget-${{ hashFiles('desktop/**/*.csproj', 'desktop/Directory.Build.props') }}
+          restore-keys: |
+            ${{ runner.os }}-nuget-
+
+      - name: Desktop 單元測試
+        if: steps.scope.outputs.desktop == 'true'
         working-directory: desktop
         run: dotnet test Qalum.Desktop.slnx -c Release --artifacts-path artifacts/ci-test
 
-  image:
-    name: image (release build)
-    runs-on: ubuntu-24.04
-    timeout-minutes: 20
-    steps:
-      - uses: actions/checkout@v7
+      - name: 安裝 Node 環境
+        if: steps.scope.outputs.console == 'true' || steps.scope.outputs.docs_site == 'true'
+        uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: |
+            web/console/package-lock.json
+            docs/website/package-lock.json
 
-      - name: docker build
-        run: docker build --file deployments/docker/Dockerfile --tag qalum-server:ci .
+      - name: 建置 Web Console 與 CN-072 嵌入檢核
+        if: steps.scope.outputs.console == 'true'
+        run: |
+          (cd web/console && npm ci && npm run build)
+          QALUM_RELEASE=1 go test -count=1 ./internal/console/assets/
+
+      - name: Docusaurus 操作手冊型別檢查與建置
+        if: steps.scope.outputs.docs_site == 'true'
+        working-directory: docs/website
+        run: |
+          npm ci
+          npm run typecheck
+          npm run build
+
+      - name: 設定 Docker Buildx
+        if: steps.scope.outputs.docker == 'true'
+        uses: docker/setup-buildx-action@v4
+
+      - name: 驗證 Docker 映像建置
+        if: steps.scope.outputs.docker == 'true'
+        uses: docker/build-push-action@v7
+        with:
+          context: .
+          file: deployments/docker/Dockerfile
+          push: false
+          cache-from: type=gha
+          cache-to: type=gha,mode=max

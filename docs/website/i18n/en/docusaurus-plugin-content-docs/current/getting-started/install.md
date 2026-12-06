@@ -1,43 +1,52 @@
 ---
 sidebar_position: 2
 title: Install Qalum
-description: Install, upgrade, or uninstall the Qalum CLI, Desktop app, and compose plugin on Windows, macOS, and Linux with a single official installer script.
+description: Install, upgrade, or uninstall the Qalum CLI, Desktop app, and compose plugin on Windows, macOS, and Linux with a single one-line command.
 ---
 
 # Install Qalum
 
 **What you'll accomplish on this page**: Install the core Qalum command (`qalum`) on your computer, along with optional plugins for Qalum Desktop (`desktop`) and stacks (`compose`).
 
-Using the official installer script is the easiest way to get started: it automatically detects your operating system and CPU architecture (Intel or Apple Silicon / ARM64), downloads the matching files from GitHub, verifies file integrity for you, and sets up shell tab completion and the background startup service.
+Using the official one-line installer is the easiest way to get started: no GitHub sign-in required, automatic OS and CPU architecture detection (Intel or Apple Silicon / ARM64), automatic `SHA256SUMS` integrity verification from GitHub Releases, plus shell tab completion and background startup service setup.
 
 :::info Before you begin
-- If you want both Qalum Desktop and the compose plugin alongside the CLI, keep `desktop,compose` as written in the commands below.
-- If you only need the command-line tool, replace `--plugins desktop,compose` with `--no-plugins` (or `-NoPlugins` on Windows).
+- Want to pick plugins interactively during installation? Just run the interactive one-line command below.
+- If you only need the CLI tool, use `--no-plugins` on macOS/Linux or `$env:QALUM_NO_PLUGINS='1'` on Windows.
 :::
 
 ## Installing on Windows
 
-1. Download `qalum-installer.ps1` from the [Qalum GitHub repository](https://github.com/developers-homelab/qalum/blob/main/scripts/qalum-installer.ps1).
-2. Open **PowerShell** (either Windows PowerShell 5.1 or PowerShell 7 works), change into your Downloads folder, and run:
+Open **PowerShell** (Windows PowerShell 5.1 or PowerShell 7 both work) and run this single line—no manual file download and no `Set-ExecutionPolicy` change needed:
 
 ```powershell
-Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass -Force
-.\qalum-installer.ps1 -Plugins desktop,compose
+irm https://developers-homelab.github.io/qalum/install.ps1 | iex
 ```
 
-:::note Why is the first `Set-ExecutionPolicy` line needed?
-By default, Windows blocks downloaded scripts that don't have a commercial digital signature and displays a red error saying the script is not digitally signed. Adding `-Scope Process` **temporarily allows scripts only inside this single PowerShell window**—closing the window restores your system defaults without changing any machine-wide security policy, and `qalum` works immediately in the same window once installation finishes.
-:::
+The installer opens an interactive menu so you can choose which plugins (`desktop`, `compose`) to install alongside the CLI. For **non-interactive one-line automation**, set environment variables before piping to `iex`:
 
-The installer does not need administrator privileges to place files in your user folder and add them to `PATH`. Only the final step—registering the background service to start automatically at boot—requires administrator privileges. If it tells you permissions are needed, open a separate PowerShell window as Administrator and paste the single command printed on screen (everyday use still works either way).
+```powershell
+# Install CLI + Qalum Desktop + compose plugin
+$env:QALUM_PLUGINS='desktop,compose'; irm https://developers-homelab.github.io/qalum/install.ps1 | iex
+
+# Install CLI only (no plugins)
+$env:QALUM_NO_PLUGINS='1'; irm https://developers-homelab.github.io/qalum/install.ps1 | iex
+```
+
+The installer needs no administrator privileges to place files in your user folder (`%LOCALAPPDATA%\Programs\qalum`), update `PATH`, and register Qalum Desktop in Windows **Settings → Apps**. Only the final step—registering the background service to start automatically at boot—requires administrator privileges. If prompted, open a separate PowerShell window as Administrator and paste the single command printed on screen (everyday use still works either way).
 
 ## Installing on macOS and Linux
 
 Open your terminal and run this single command:
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/developers-homelab/qalum/main/scripts/qalum-installer.sh \
-  | sh -s -- --plugins desktop,compose
+curl -fsSL https://developers-homelab.github.io/qalum/install.sh | sh -s -- --plugins desktop,compose
+```
+
+If you only need the CLI with no plugins:
+
+```bash
+curl -fsSL https://developers-homelab.github.io/qalum/install.sh | sh -s -- --no-plugins
 ```
 
 By default, the script installs to `/usr/local/bin/qalum` (prompting for your `sudo` password if that directory requires elevation; without `sudo`, it installs to `~/.local/bin/qalum` and tells you how to add it to `PATH`).
@@ -65,11 +74,19 @@ As long as you see a version number (for example, `qalum v0.8.0`) and `compose*`
 
 ## Upgrading or Uninstalling Later
 
-Upgrades and uninstalls both use **the same installer script**, and you never have to worry about losing your setup—**uninstalling never deletes your account config or keys folder (`~/.qalum`)**.
+Upgrades and uninstalls both use **the same official installer**, and you never have to worry about losing your setup—**uninstalling never deletes your account config or keys folder (`~/.qalum`)**.
 
-### Upgrading to the latest version
+### Upgrading to the latest or a specific version
 
-Re-run the same installation command to update in place. To pin a specific version, add `--version 0.8.0` (`-Version 0.8.0` on Windows).
+Re-run the same installation command to update in place. To pin a specific version (such as `v0.8.0` or a prerelease like `v0.8.0-rc.1`):
+
+```powershell title="Windows PowerShell"
+$env:QALUM_VERSION='v0.8.0'; $env:QALUM_PLUGINS='desktop,compose'; irm https://developers-homelab.github.io/qalum/install.ps1 | iex
+```
+
+```bash title="macOS / Linux"
+curl -fsSL https://developers-homelab.github.io/qalum/install.sh | sh -s -- --plugins desktop,compose --version v0.8.0
+```
 
 :::tip Remember to restart the background daemon after upgrading
 Upgrading updates the files on disk, while the daemon already running in the background remains on the previous version. Whenever it is convenient, run:
@@ -83,15 +100,18 @@ qalum daemon restart
 
 ```bash title="macOS / Linux"
 # Remove only Qalum Desktop (keeps the CLI and your config)
-sh qalum-installer.sh --uninstall desktop
+curl -fsSL https://developers-homelab.github.io/qalum/install.sh | sh -s -- --uninstall desktop
 
 # Remove everything (all plugins, boot entries, background daemon, and CLI)
-sh qalum-installer.sh --uninstall --all --force
+curl -fsSL https://developers-homelab.github.io/qalum/install.sh | sh -s -- --uninstall --all --force
 ```
 
 ```powershell title="Windows PowerShell"
-.\qalum-installer.ps1 -Uninstall desktop
-.\qalum-installer.ps1 -Uninstall -All -Force
+# Qalum Desktop can be uninstalled from Windows Settings -> Apps, or via the saved local script:
+& "$env:LOCALAPPDATA\Programs\qalum\qalum-installer.ps1" -Uninstall desktop
+
+# Remove everything (all plugins, boot entries, background daemon, and CLI)
+& "$env:LOCALAPPDATA\Programs\qalum\qalum-installer.ps1" -Uninstall -All -Force
 ```
 
 > Want to verify `SHA256SUMS` manually or compile from source? See [Advanced Reference: Building from Source](../developers/source-and-design).

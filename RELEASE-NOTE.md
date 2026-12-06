@@ -23,7 +23,10 @@ server 以容器部署時使用 GitHub Container Registry 映像：
 | `qalum-server-<版本>-windows-arm64.exe` | Windows | ARM64 |
 | `SHA256SUMS` | — | 以上檔案的 SHA-256 |
 
-- CLI 與 plugin 可使用 repo 的安裝腳本從 GitHub Releases 安裝或升級：Linux／macOS 使用 `scripts/qalum-installer.sh`，Windows 使用 `scripts/qalum-installer.ps1`。腳本會依平台下載對應檔案並以 `SHA256SUMS` 驗證後安裝，完成後自動設定 Tab 補全（`--no-completion`／`-NoCompletion` 可跳過）。
+- CLI 與 plugin 可直接透過官方一鍵安裝腳本從 GitHub Releases 安裝或升級（免登入 GitHub，自動以 `SHA256SUMS` 驗證並設定 Tab 補全與背景服務）：
+  - **Windows PowerShell**：`irm https://developers-homelab.github.io/qalum/install.ps1 | iex`（自動化可加 `$env:QALUM_PLUGINS='desktop,compose';` 或 `$env:QALUM_NO_PLUGINS='1';`）
+  - **Linux／macOS**：`curl -fsSL https://developers-homelab.github.io/qalum/install.sh | sh -s -- --plugins desktop,compose`
+  - 完整三語操作手冊：<https://developers-homelab.github.io/qalum/>
 - 每個 Go 執行檔均為單一靜態連結執行檔，不相依任何 C 函式庫。Linux 與 macOS 下載後請先 `chmod +x`。
 - 驗證雜湊：Linux 執行 `sha256sum -c --ignore-missing SHA256SUMS`；macOS 執行 `shasum -a 256 <檔案>`；Windows 執行 PowerShell `Get-FileHash <檔案>`。
 - `qalum-server` 內含 Web Console，以 `qalum-server -config <設定檔>` 啟動；第一個管理員可透過 `seed` 設定（或環境變數 `QALUM__SEED__USERNAME`、`QALUM__SEED__PASSWORD`）建立。
@@ -32,4 +35,4 @@ server 以容器部署時使用 GitHub Container Registry 映像：
 ## macOS 與 Windows 提醒
 
 - **macOS**：執行檔未經 Apple 公證，瀏覽器下載後請執行 `xattr -d com.apple.quarantine <檔案>`（Desktop 為 `xattr -dr com.apple.quarantine "Qalum Desktop.app"`）。
-- **Windows**：執行檔與安裝腳本未含程式碼簽章；執行 `.ps1` 時請使用 `Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass -Force; .\qalum-installer.ps1`。
+- **Windows**：執行檔未含程式碼簽章；透過 `irm https://developers-homelab.github.io/qalum/install.ps1 | iex` 可免下載、免調整執行原則直接安裝並自動登錄「設定 → 應用程式」解除安裝項目。若手動下載 `.ps1` 本機執行，請使用 `Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass -Force; .\qalum-installer.ps1`。
