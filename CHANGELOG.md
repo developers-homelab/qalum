@@ -2,6 +2,8 @@
 
 All notable changes to **Qalum** will be documented in this file.
 
+## [Unreleased] (`v0.9.0-dev`)
+
 ## [0.8.0] - 2026-12-06
 
 ### Added
