@@ -4,10 +4,15 @@ Installs, upgrades or uninstalls qalum and its plugins (Qalum Desktop, compose) 
 of developers-homelab/qalum.
 
 .DESCRIPTION
-Run it in the PowerShell you will use qalum from:
+Run it directly in the PowerShell you will use qalum from (no manual download or ExecutionPolicy change required):
+
+    irm https://developers-homelab.github.io/qalum/install.ps1 | iex
+    $env:QALUM_PLUGINS='desktop,compose'; irm https://developers-homelab.github.io/qalum/install.ps1 | iex
+
+Or run a downloaded copy with explicit switches:
 
     Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass -Force; .\qalum-installer.ps1 -Plugins desktop
-    .\qalum-installer.ps1 -NoPlugins [-Version <X.Y[.Z]>] [-NoModifyPath] [-NoCompletion]
+    .\qalum-installer.ps1 -NoPlugins [-Version <vX.Y.Z>] [-NoModifyPath] [-NoCompletion]
     .\qalum-installer.ps1 -Uninstall desktop
     .\qalum-installer.ps1 -Uninstall -All [-Force]
 
@@ -56,14 +61,17 @@ interactive, it needs -Force (CD-032). The configuration (keys, servers, connect
 
 -WhatIf shows what would be installed or removed and where, then stops: no download, no change.
 
-Environment (for a fork or mirror; the defaults point at developers-homelab/qalum on GitHub):
+Environment (works with both `irm ... | iex` and direct execution):
+  QALUM_PLUGINS              comma-separated plugins to install/upgrade (e.g. desktop,compose)
+  QALUM_NO_PLUGINS           set to 1 or true to install/upgrade the CLI only
+  QALUM_VERSION              release version to install (e.g. v0.8.0 or 0.8.0-rc.1)
   QALUM_INSTALL_REPO         owner/repository (default: developers-homelab/qalum)
-  QALUM_INSTALL_GITHUB_API   GitHub REST API base URL (default: https://api.github.com)
+  QALUM_INSTALL_GITHUB_API   GitHub REST API base URL (default: https://api.github.com; fallback only)
   QALUM_INSTALL_GITHUB_BASE  GitHub web base URL for release downloads (default: https://github.com)
-  GITHUB_TOKEN               optional token sent to the GitHub API to avoid anonymous rate limits
+  GITHUB_TOKEN               optional token sent only to GitHub API fallback when needed
 
 .PARAMETER Version
-The release to install: 0.8, 0.8.0, 0.8.1 or 0.9.0-beta.1 (a leading v is accepted). Without it, the latest
+The release to install: v0.8.0, 0.8.0, v0.8.1 or v0.8.0-rc.1 (a leading v is optional). Without it, the latest
 non-prerelease GitHub Release.
 
 .PARAMETER NoModifyPath
@@ -123,9 +131,20 @@ $GitHubBase = if ($env:QALUM_INSTALL_GITHUB_BASE) { $env:QALUM_INSTALL_GITHUB_BA
 $GitHubBase = $GitHubBase.TrimEnd('/')
 $Repo = if ($env:QALUM_INSTALL_REPO) { $env:QALUM_INSTALL_REPO } else { 'developers-homelab/qalum' }
 $Self = '.\qalum-installer.ps1'
+$script:IsPipedInvoke = [string]::IsNullOrEmpty($PSCommandPath)
+$script:DlHeaders = @{ 'User-Agent' = 'qalum-installer' }
+$script:ResolvedTag = $null
 
 function Fail([string]$Message) { throw [System.InvalidOperationException]::new($Message) }
 function Say([string]$Message) { [Console]::Error.WriteLine($Message) }
+
+function Exit-Installer([int]$Code) {
+    if ($script:IsPipedInvoke) {
+        $global:LASTEXITCODE = $Code
+        throw [System.OperationCanceledException]::new("__QALUM_EXIT__:$Code")
+    }
+    exit $Code
+}
 
 # CD-031 / CD-032: a usage problem ends the script with exit code 2, before anything is changed.
 function Stop-Usage([string]$Message, [string[]]$Examples) {
@@ -134,7 +153,7 @@ function Stop-Usage([string]$Message, [string[]]$Examples) {
         Say ''
         foreach ($e in $Examples) { Say "  $e" }
     }
-    exit 2
+    Exit-Installer 2
 }
 
 # ---------------------------------------------------------------- plugins
@@ -277,13 +296,44 @@ function Read-PluginChoice([object[]]$Choices, [string[]]$Marked, [string]$Headi
 }
 
 # ---------------------------------------------------------------- helpers
-# Prints @{ Version; Tags }: the release version in the asset names and the tags that can carry it.
+# Prints @{ Version; Tags }: the release version in the asset names and the Go SemVer tag that carries it.
 function Get-ReleaseTags([string]$Asked) {
     $v = $Asked -replace '^v', ''
-    if ($v -match '^\d+\.\d+$') { return @{ Version = "$v.0"; Tags = @($v, "$v.0") } }
-    if ($v -match '^\d+\.\d+\.0$') { return @{ Version = $v; Tags = @(($v -replace '\.0$', ''), $v) } }
-    if ($v -match '^\d+\.\d+\.0-beta\.[1-9]\d*$') { return @{ Version = $v; Tags = @($v) } }
-    if ($v -match '^\d+\.\d+\.[1-9]\d*$') { return @{ Version = $v; Tags = @($v) } }
+    if ($v -match '^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(-(alpha|beta|rc)\.[1-9]\d*)?$') {
+        return @{ Version = $v; Tags = @("v$v") }
+    }
+    return $null
+}
+
+function Resolve-LatestTagFromWeb {
+    $url = "$GitHubBase/$Repo/releases/latest"
+    $req = [System.Net.HttpWebRequest]::Create($url)
+    $req.Method = 'HEAD'
+    $req.AllowAutoRedirect = $false
+    $req.UserAgent = 'qalum-installer'
+    $req.Timeout = 15000
+    $resp = $null
+    try {
+        try {
+            $resp = $req.GetResponse()
+        } catch [System.Net.WebException] {
+            if ($_.Exception.Response) { $resp = $_.Exception.Response } else { return $null }
+        }
+        $code = [int]$resp.StatusCode
+        if ($code -ge 300 -and $code -lt 400) {
+            $loc = [string]$resp.Headers['Location']
+            if ($loc -match '/releases/tag/([^/?#]+)$') {
+                return [Uri]::UnescapeDataString($Matches[1])
+            }
+            if ($loc -match '/releases/?$') {
+                return '__NO_RELEASE__'
+            }
+        } elseif ($code -eq 404) {
+            return '__NO_RELEASE__'
+        }
+    } finally {
+        if ($resp) { $resp.Close() }
+    }
     return $null
 }
 
@@ -416,11 +466,26 @@ function Install-Desktop([string]$Archive, [string]$Release, [string]$Work) {
     }
 
     # Settings > Apps runs this script, copied to the CLI directory, to uninstall Desktop.
+    # When invoked via `irm ... | iex`, $PSCommandPath is empty, so fetch the matching tag's script directly.
     $uninstaller = Get-DesktopUninstaller
     $entry = $true
     if ($PSCommandPath -and (Test-Path -LiteralPath $PSCommandPath)) {
         if (-not [string]::Equals([System.IO.Path]::GetFullPath($PSCommandPath), $uninstaller, [StringComparison]::OrdinalIgnoreCase)) {
             Copy-Item -LiteralPath $PSCommandPath -Destination $uninstaller -Force
+        }
+    } elseif ($script:ResolvedTag) {
+        $uninstallerUrl = "$GitHubBase/$Repo/raw/$([Uri]::EscapeDataString($script:ResolvedTag))/scripts/qalum-installer.ps1"
+        $tmpUninstaller = Join-Path $Work 'qalum-installer.ps1'
+        try {
+            Invoke-WebRequest -Uri $uninstallerUrl -Headers $script:DlHeaders -OutFile $tmpUninstaller -UseBasicParsing
+            if ((Test-Path -LiteralPath $tmpUninstaller) -and (Get-Item -LiteralPath $tmpUninstaller).Length -gt 0) {
+                Copy-Item -LiteralPath $tmpUninstaller -Destination $uninstaller -Force
+            } else {
+                throw 'empty response'
+            }
+        } catch {
+            $entry = $false
+            Say "Could not fetch the uninstaller script from $uninstallerUrl ($($_.Exception.Message)); Settings > Apps entry for Qalum Desktop was skipped."
         }
     } else {
         $entry = $false
@@ -536,7 +601,12 @@ function Find-Cli {
     if (-not $path) { return $null }
     $item = Get-Item -LiteralPath $path
     if ($item.LinkType -eq 'SymbolicLink' -and $item.Target) {
-        $path = [System.IO.Path]::GetFullPath((Join-Path $item.DirectoryName (@($item.Target)[0])))
+        $linkTarget = @($item.Target)[0]
+        if ([System.IO.Path]::IsPathRooted($linkTarget)) {
+            $path = [System.IO.Path]::GetFullPath($linkTarget)
+        } else {
+            $path = [System.IO.Path]::GetFullPath((Join-Path $item.DirectoryName $linkTarget))
+        }
     }
     return $path
 }
@@ -658,6 +728,19 @@ try {
         Fail 'this is not Windows: run qalum-installer.sh instead'
     }
 
+    # ------------------------------------------------------------ environment overrides (for irm ... | iex)
+    if (-not $Version -and $env:QALUM_VERSION) {
+        $Version = $env:QALUM_VERSION.Trim()
+    }
+    if (-not $Uninstall) {
+        if (-not $Plugins -and $env:QALUM_PLUGINS) {
+            $Plugins = @($env:QALUM_PLUGINS)
+        }
+        if (-not $NoPlugins -and ($env:QALUM_NO_PLUGINS -eq '1' -or $env:QALUM_NO_PLUGINS -ieq 'true')) {
+            $NoPlugins = $true
+        }
+    }
+
     # ------------------------------------------------------------ what was asked
     if ($Names -and -not $Uninstall) {
         Stop-Usage "unknown argument '$($Names -join ' ')'" @("$Self -Plugins desktop", "$Self -Uninstall desktop")
@@ -668,7 +751,7 @@ try {
     if ($All -and ($Names -or $Plugins)) { Stop-Usage '-All removes every plugin; name none with it' @("$Self -Uninstall -All") }
     $chosen = ConvertTo-PluginNames (@($Plugins) + @($Names))
 
-    if ($Uninstall) { exit (Invoke-Uninstall $chosen) }
+    if ($Uninstall) { Exit-Installer (Invoke-Uninstall $chosen) }
 
     # ------------------------------------------------------------ the platform
     # The machine's own architecture, also when this PowerShell runs emulated (x64 on ARM64, x86 on x64).
@@ -684,7 +767,7 @@ try {
     $asked = $null
     if ($Version) {
         $asked = Get-ReleaseTags $Version
-        if (-not $asked) { Fail "'$Version' is not a release version: X.Y, X.Y.0, X.Y.Z or X.Y.0-beta.N" }
+        if (-not $asked) { Fail "'$Version' is not a release version: vX.Y.Z or vX.Y.Z-(alpha|beta|rc).N (leading v optional)" }
     }
 
     # ------------------------------------------------------------ which plugins (CD-030, CD-031)
@@ -726,7 +809,7 @@ try {
         }
         if ($chosen.Count -eq 0) { Say '  plugins  none' }
         Say 'Preview only: nothing was changed.'
-        exit 0
+        Exit-Installer 0
     }
 
     # Windows PowerShell 5.1 may not offer TLS 1.2 by default.
@@ -744,40 +827,55 @@ try {
         'User-Agent'           = 'qalum-installer'
     }
     if ($env:GITHUB_TOKEN) { $apiHeaders['Authorization'] = "Bearer $($env:GITHUB_TOKEN)" }
-    $dlHeaders = @{ 'User-Agent' = 'qalum-installer' }
+    $dlHeaders = $script:DlHeaders
 
     $api = "$GitHubApi/repos/$Repo"
+    $useApiOnly = -not [string]::IsNullOrEmpty($env:QALUM_INSTALL_GITHUB_API)
     if ($asked) {
         $resolved = $asked.Version
+        if (-not $useApiOnly -and $asked.Tags.Count -eq 1) {
+            # Avoid anonymous GitHub REST API rate limits (60/hr): verify directly via SHA256SUMS download below.
+            $tag = $asked.Tags[0]
+        } else {
+            $tag = $null
+            foreach ($t in $asked.Tags) {
+                try {
+                    [void](Invoke-RestMethod -Uri "$api/releases/tags/$([Uri]::EscapeDataString($t))" -Headers $apiHeaders -UseBasicParsing)
+                    $tag = $t
+                    break
+                } catch {
+                    $st = Get-HttpStatus $_
+                    if ($st -eq 403) { Fail "GitHub API answered HTTP 403 for release $t (rate limit? Set GITHUB_TOKEN and try again)" }
+                    if ($st -ne 404) { Fail "GitHub API answered HTTP $st for release ${t}: $(Get-ErrorBody $_)" }
+                }
+            }
+            if (-not $tag) { Fail "there is no release $resolved in $Repo (looked for tag $($asked.Tags -join ' '))" }
+        }
+    } else {
         $tag = $null
-        foreach ($t in $asked.Tags) {
+        if (-not $useApiOnly) {
+            $webTag = Resolve-LatestTagFromWeb
+            if ($webTag -eq '__NO_RELEASE__') { Fail "$Repo has no published release yet" }
+            if ($webTag) { $tag = $webTag }
+        }
+        if (-not $tag) {
             try {
-                [void](Invoke-RestMethod -Uri "$api/releases/tags/$([Uri]::EscapeDataString($t))" -Headers $apiHeaders -UseBasicParsing)
-                $tag = $t
-                break
+                $latest = Invoke-RestMethod -Uri "$api/releases/latest" -Headers $apiHeaders -UseBasicParsing
             } catch {
                 $st = Get-HttpStatus $_
-                if ($st -eq 403) { Fail "GitHub API answered HTTP 403 for release $t (rate limit? Set GITHUB_TOKEN and try again)" }
-                if ($st -ne 404) { Fail "GitHub API answered HTTP $st for release ${t}: $(Get-ErrorBody $_)" }
+                if ($st -eq 404) { Fail "$Repo has no published release yet" }
+                if ($st -eq 403) { Fail 'GitHub API answered HTTP 403 for latest release (rate limit? Set GITHUB_TOKEN and try again)' }
+                Fail "GitHub API answered HTTP $st for latest release: $(Get-ErrorBody $_)"
             }
+            $tag = [string]$latest.tag_name
+            if (-not $tag) { Fail 'GitHub API response for latest release has no tag_name' }
         }
-        if (-not $tag) { Fail "there is no release $resolved in $Repo (looked for tag $($asked.Tags -join ' '))" }
-    } else {
-        try {
-            $latest = Invoke-RestMethod -Uri "$api/releases/latest" -Headers $apiHeaders -UseBasicParsing
-        } catch {
-            $st = Get-HttpStatus $_
-            if ($st -eq 404) { Fail "$Repo has no published release yet" }
-            if ($st -eq 403) { Fail 'GitHub API answered HTTP 403 for latest release (rate limit? Set GITHUB_TOKEN and try again)' }
-            Fail "GitHub API answered HTTP $st for latest release: $(Get-ErrorBody $_)"
-        }
-        $tag = [string]$latest.tag_name
-        if (-not $tag) { Fail 'GitHub API response for latest release has no tag_name' }
         $v = $tag -replace '^v', ''
         if ($v -match '^\d+\.\d+$') { $resolved = "$v.0" }
         elseif ($v -match '^\d+\.\d+\.\d+') { $resolved = $v }
         else { Fail "latest release tag '$tag' is not a recognized version" }
     }
+    $script:ResolvedTag = $tag
 
     $asset = "qalum-$resolved-$platform.exe"
     if ($current -eq "qalum v$resolved") { $action = "Reinstalling qalum v$resolved" }
@@ -797,7 +895,9 @@ try {
             $sums = (Invoke-WebRequest -Uri "$download/SHA256SUMS" -Headers $dlHeaders -UseBasicParsing).Content
             if ($sums -is [byte[]]) { $sums = [System.Text.Encoding]::UTF8.GetString($sums) }
         } catch {
-            Fail "release $tag has no SHA256SUMS (HTTP $(Get-HttpStatus $_))"
+            $st = Get-HttpStatus $_
+            if ($asked -and $st -eq 404) { Fail "there is no release $resolved in $Repo (looked for tag $tag)" }
+            Fail "release $tag has no SHA256SUMS (HTTP $st)"
         }
         $expectedOf = {
             param($name)
@@ -909,7 +1009,13 @@ try {
         Remove-Item -LiteralPath $staged -Force -ErrorAction SilentlyContinue
     }
     if ($current) { Say "If the qalum daemon is running, run 'qalum daemon restart': it keeps running the old version, and an older daemon may refuse the new CLI's commands until it is restarted." }
+} catch [System.OperationCanceledException] {
+    if ($_.Exception.Message -like '__QALUM_EXIT__:*') { return }
+    [Console]::Error.WriteLine("install: $($_.Exception.Message)")
+    if ($script:IsPipedInvoke) { $global:LASTEXITCODE = 1; return }
+    exit 1
 } catch {
     [Console]::Error.WriteLine("install: $($_.Exception.Message)")
+    if ($script:IsPipedInvoke) { $global:LASTEXITCODE = 1; return }
     exit 1
 }

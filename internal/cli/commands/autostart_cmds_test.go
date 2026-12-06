@@ -3,6 +3,7 @@ package commands
 import (
 	"errors"
 	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 
@@ -87,6 +88,16 @@ func TestAutostartDryRunChangesNothingAndShowsWhatItWouldDo(t *testing.T) {
 
 func TestAutostartEnableRunsThePlatformsCommandAndSaysWhenItNeedsElevation(t *testing.T) {
 	isolatedHome(t)
+	// windowsEnable joins tmp with `\`, so on Linux os.TempDir() ("/tmp") would
+	// produce `/tmp\qalum-daemon-....xml` inside `/`. Point temp env vars at a
+	// nested dir inside t.TempDir() so the write lands in a writable temp dir.
+	tmp := filepath.Join(t.TempDir(), "win")
+	if err := os.MkdirAll(tmp, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("TMPDIR", tmp)
+	t.Setenv("TEMP", tmp)
+	t.Setenv("TMP", tmp)
 	prev := autostartGOOS
 	autostartGOOS = "windows"
 	t.Cleanup(func() { autostartGOOS = prev })

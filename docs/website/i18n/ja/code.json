@@ -1,0 +1,128 @@
+{
+  "qalum.daylight.dawn": {
+    "message": "夜明け"
+  },
+  "qalum.daylight.day": {
+    "message": "昼"
+  },
+  "qalum.daylight.dusk": {
+    "message": "夕暮れ"
+  },
+  "qalum.daylight.night": {
+    "message": "夜"
+  },
+  "qalum.daylight.dawnSub": {
+    "message": "帰巣 · 朝霧ブルー"
+  },
+  "qalum.daylight.daySub": {
+    "message": "巣穴で休息 · 晴天スカイブルー"
+  },
+  "qalum.daylight.duskSub": {
+    "message": "目覚め · 黄昏プラム＆アプリコット"
+  },
+  "qalum.daylight.nightSub": {
+    "message": "夜間の活動 · 星空インディゴ"
+  },
+  "qalum.daylight.auto": {
+    "message": "現地時刻"
+  },
+  "qalum.daylight.autoSub": {
+    "message": "太陽高度角に応じて自動切替"
+  },
+  "qalum.daylight.buttonLabel": {
+    "message": "四時の光テーマ"
+  },
+  "homepage.burrow.alt": {
+    "message": "Qalum タイワンセンザンコウ四時の巣穴イラスト"
+  },
+  "homepage.card.start.tag": {
+    "message": "はじめての方へ"
+  },
+  "homepage.card.start.title": {
+    "message": "5 分で最初のトンネルを開く"
+  },
+  "homepage.card.start.desc": {
+    "message": "設定ファイルを暗記する必要はありません。3 つの手順でインストール、承認、公開 URL の確認まで迷わず完了できます。"
+  },
+  "homepage.card.desktop.tag": {
+    "message": "デスクトップアプリ"
+  },
+  "homepage.card.desktop.title": {
+    "message": "Qalum Desktop でクリック操作"
+  },
+  "homepage.card.desktop.desc": {
+    "message": "コマンドを覚えなくても大丈夫。ネイティブ画面でトンネル開閉、ログ確認、フォルダーやスタック管理、四時の配色切替ができます。"
+  },
+  "homepage.card.cli.tag": {
+    "message": "ターミナル操作"
+  },
+  "homepage.card.cli.title": {
+    "message": "目的別 CLI ガイドとデバッグ活用"
+  },
+  "homepage.card.cli.desc": {
+    "message": "チーム共有ディレクトリ設定、自動ポート追従、Webhook の確認と再送、Remote、CI 自動化を目的別にわかりやすく解説します。"
+  },
+  "homepage.card.compose.tag": {
+    "message": "複数サービス連携"
+  },
+  "homepage.card.compose.title": {
+    "message": "Compose で複数サービスを一括起動"
+  },
+  "homepage.card.compose.desc": {
+    "message": "1 つの qalum-compose.yaml に API やフロントエンドの依存順をまとめ、チーム全員が同じ手順で立ち上げられます。"
+  },
+  "homepage.card.server.tag": {
+    "message": "サーバー管理者向け"
+  },
+  "homepage.card.server.title": {
+    "message": "自社サーバーに Qalum Server を構築"
+  },
+  "homepage.card.server.desc": {
+    "message": "ドメインと証明書の準備、GitHub 公式 GHCR イメージでの構築、リバースプロキシ、SSO 連携、バックアップとトラブル対応まで。"
+  },
+  "homepage.card.developers.tag": {
+    "message": "開発者向け"
+  },
+  "homepage.card.developers.title": {
+    "message": "Daemon API プロトコルとプラグイン仕様"
+  },
+  "homepage.card.developers.desc": {
+    "message": "ローカル IPC の REST API・NDJSON ストリームとの連携方法、および公式仕様に沿った CLI プラグインの実装方法を解説します。"
+  },
+  "homepage.title": {
+    "message": "Qalum 操作マニュアル"
+  },
+  "homepage.description": {
+    "message": "オープンソースのリバーストンネル Qalum の操作マニュアル：入門ガイド、Desktop、CLI、Compose、サーバー構築、Daemon API・プラグイン仕様。"
+  },
+  "homepage.eyebrow": {
+    "message": "ブヌン語：タイワンセンザンコウ · オープンソース・リバーストンネル"
+  },
+  "homepage.hero.title": {
+    "message": "ローカルサービスを安全に世界へつなぐ操作マニュアル"
+  },
+  "homepage.hero.subtitle": {
+    "message": "はじめてトンネルを開く開発者も、デスクトップ画面で操作したいメンバーも、自社サーバーを構築する管理者も、今日の目的に合うページから始められます。"
+  },
+  "homepage.cta.start": {
+    "message": "はじめてガイドを読む"
+  },
+  "homepage.cta.desktop": {
+    "message": "デスクトップ版を使う"
+  },
+  "homepage.cta.server": {
+    "message": "サーバーを構築する"
+  },
+  "homepage.phaseBar.label": {
+    "message": "四時の配色："
+  },
+  "homepage.arch.label": {
+    "message": "ひと目でわかる仕組み"
+  },
+  "homepage.cards.heading": {
+    "message": "今日は何をしたいですか？"
+  },
+  "homepage.cards.readMore": {
+    "message": "ガイドを開く →"
+  }
+}

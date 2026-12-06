@@ -1,0 +1,99 @@
+# 建置並發佈三語 Docusaurus 操作手冊（docs/website）至 GitHub Pages
+#
+# 單一 job 設計（比雙 job 節省 50% VM 次數）。
+# 僅於 main 分支異動 docs/website/** 或手動 workflow_dispatch 時觸發。
+#
+# 倉庫一次性前置設定：
+#   Settings -> Pages -> Build and deployment -> Source：選擇 GitHub Actions
+
+name: pages
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'docs/website/**'
+      - 'scripts/qalum-installer.sh'
+      - 'scripts/qalum-installer.ps1'
+      - '.github/workflows/pages.yml'
+  workflow_dispatch:
+    inputs:
+      base_url:
+        description: '自訂 DOCUSAURUS_BASE_URL（留空自動偵測 GitHub Pages 路徑）'
+        type: string
+        default: ''
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    name: 建置並發佈 Docusaurus 至 GitHub Pages
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: docs/website/package-lock.json
+
+      - name: Configure GitHub Pages
+        id: pages
+        uses: actions/configure-pages@v6
+
+      - name: Resolve Docusaurus baseUrl
+        id: base
+        env:
+          INPUT_BASE_URL: ${{ inputs.base_url }}
+          PAGES_BASE_PATH: ${{ steps.pages.outputs.base_path }}
+        run: |
+          raw="${INPUT_BASE_URL:-$PAGES_BASE_PATH}"
+          if [ -z "$raw" ] || [ "$raw" = "/" ]; then
+            norm="/"
+          else
+            # Ensure leading and trailing slashes so `${baseUrl}js/daylight-init.js` is always valid.
+            case "$raw" in
+              /*) ;;
+              *) raw="/$raw" ;;
+            esac
+            norm="${raw%/}/"
+          fi
+          echo "base_url=$norm" >> "$GITHUB_OUTPUT"
+          echo "Resolved DOCUSAURUS_BASE_URL=$norm"
+
+      - name: 安裝相依、型別檢查與建置 Docusaurus
+        working-directory: docs/website
+        env:
+          DOCUSAURUS_BASE_URL: ${{ steps.base.outputs.base_url }}
+        run: |
+          npm ci
+          npm run typecheck
+          npm run build
+
+      - name: 複製單一來源安裝腳本至 Pages 短網址
+        run: |
+          cp scripts/qalum-installer.sh docs/website/build/install.sh
+          cp scripts/qalum-installer.ps1 docs/website/build/install.ps1
+          test -s docs/website/build/install.sh
+          test -s docs/website/build/install.ps1
+
+      - name: 上傳 GitHub Pages 產物
+        uses: actions/upload-pages-artifact@v5
+        with:
+          path: docs/website/build
+
+      - name: 部署至 GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v5

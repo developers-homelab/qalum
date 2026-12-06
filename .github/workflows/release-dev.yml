@@ -1,0 +1,309 @@
+# Develop 分支按需發佈管線（不限制原始碼版號、零自動 push 額度消耗）
+#
+# 僅限在 develop 分支手動執行 workflow_dispatch，依勾選產出：
+#   - GHCR 多架構映像：ghcr.io/<owner>/qalum-server:dev 與 :dev-<short-sha>
+#   - 滾動式 GitHub Pre-release（tag: dev，可選建置 Go 執行檔或 Desktop 套件）
+
+name: release-dev
+
+on:
+  workflow_dispatch:
+    inputs:
+      version_override:
+        description: '自訂 SemVer 版號（留空自動產生 <版號>-dev.<sha>）'
+        type: string
+        default: ''
+      publish_image:
+        description: '建置並推送 GHCR 開發映像（:dev、:dev-<sha>）'
+        type: boolean
+        default: true
+      publish_binaries:
+        description: '建置 Go 執行檔並更新至滾動式 dev Pre-release'
+        type: boolean
+        default: false
+      publish_desktop:
+        description: '建置 Desktop 套件並更新至滾動式 dev Pre-release'
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-dev
+  cancel-in-progress: true
+
+jobs:
+  prepare:
+    name: 準備 develop 發佈資訊
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    outputs:
+      version: ${{ steps.resolve.outputs.version }}
+      tag: ${{ steps.resolve.outputs.tag }}
+      image_tags: ${{ steps.resolve.outputs.image_tags }}
+    steps:
+      - name: Enforce develop branch
+        run: |
+          if [ "${GITHUB_REF}" != "refs/heads/develop" ]; then
+            echo "::error::release-dev.yml may only run on refs/heads/develop (got ${GITHUB_REF})"
+            exit 1
+          fi
+
+      - name: Ensure at least one target is selected
+        env:
+          PUB_IMG: ${{ inputs.publish_image }}
+          PUB_BIN: ${{ inputs.publish_binaries }}
+          PUB_DESK: ${{ inputs.publish_desktop }}
+        run: |
+          if [ "$PUB_IMG" != "true" ] && [ "$PUB_BIN" != "true" ] && [ "$PUB_DESK" != "true" ]; then
+            echo "::error::Select at least one publish target (publish_image, publish_binaries, or publish_desktop)."
+            exit 1
+          fi
+
+      - uses: actions/checkout@v7
+
+      - name: Resolve unrestricted develop version
+        id: resolve
+        env:
+          VERSION_OVERRIDE: ${{ inputs.version_override }}
+        run: |
+          if [ -n "$VERSION_OVERRIDE" ]; then
+            sh ci/release-version.sh --develop "$VERSION_OVERRIDE"
+          else
+            sh ci/release-version.sh --develop
+          fi
+          {
+            echo "version=$(cat .release/version)"
+            echo "tag=$(cat .release/tag)"
+            echo "image_tags=$(cat .release/qalum-server.tags)"
+          } >> "$GITHUB_OUTPUT"
+
+  build-go:
+    name: 測試與建置 Go（develop）
+    needs: prepare
+    if: inputs.publish_image || inputs.publish_binaries
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+
+      - name: Go unit tests (CN-071)
+        run: |
+          go vet ./...
+          go test -count=1 ./...
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: web/console/package-lock.json
+
+      - name: Build web console
+        working-directory: web/console
+        run: |
+          npm ci
+          npm run build
+
+      - name: Verify embedded console (CN-072)
+        run: QALUM_RELEASE=1 go test -count=1 ./internal/console/assets/
+
+      - name: Build Go artifacts
+        env:
+          RELEASE_VERSION: ${{ needs.prepare.outputs.version }}
+          PUB_BIN: ${{ inputs.publish_binaries }}
+        run: |
+          mkdir -p .release
+          printf '%s\n' "$RELEASE_VERSION" > .release/version
+          if [ "$PUB_BIN" = "true" ]; then
+            sh ci/build-binaries.sh cli
+            sh ci/build-binaries.sh compose
+          fi
+          sh ci/build-binaries.sh server
+
+      - name: Upload Go release files
+        if: inputs.publish_binaries
+        uses: actions/upload-artifact@v7
+        with:
+          name: dev-go-release-files
+          path: .release/files/*
+          retention-days: 1
+          if-no-files-found: error
+
+      - name: Upload server image binaries
+        if: inputs.publish_image
+        uses: actions/upload-artifact@v7
+        with:
+          name: dev-server-image-bins
+          path: .release/image
+          retention-days: 1
+          if-no-files-found: error
+
+  build-desktop:
+    name: 測試與打包 Desktop（develop）
+    needs: prepare
+    if: inputs.publish_desktop
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Cache NuGet packages
+        uses: actions/cache@v5
+        with:
+          path: ~/.nuget/packages
+          key: ${{ runner.os }}-nuget-${{ hashFiles('desktop/**/*.csproj', 'desktop/Directory.Build.props') }}
+          restore-keys: |
+            ${{ runner.os }}-nuget-
+
+      - name: Desktop unit tests
+        working-directory: desktop
+        run: dotnet test Qalum.Desktop.slnx -c Release --artifacts-path artifacts/ci-test
+
+      - name: Publish & package Desktop (6 RIDs)
+        env:
+          RELEASE_VERSION: ${{ needs.prepare.outputs.version }}
+        run: |
+          sh desktop/scripts/publish.sh "$RELEASE_VERSION"
+          python3 desktop/scripts/package.py --version "$RELEASE_VERSION" --output .release/files
+
+      - name: Upload Desktop packages
+        uses: actions/upload-artifact@v7
+        with:
+          name: dev-desktop-release-files
+          path: .release/files/*
+          retention-days: 1
+          if-no-files-found: error
+
+  publish:
+    name: 發佈 develop 產物
+    needs: [prepare, build-go, build-desktop]
+    if: >-
+      always() &&
+      needs.prepare.result == 'success' &&
+      (needs.build-go.result == 'success' || needs.build-go.result == 'skipped') &&
+      (needs.build-desktop.result == 'success' || needs.build-desktop.result == 'skipped')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    permissions:
+      contents: write
+      packages: write
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Download server image binaries
+        if: inputs.publish_image
+        uses: actions/download-artifact@v8
+        with:
+          name: dev-server-image-bins
+          path: .release/image
+
+      - name: Resolve GHCR tags
+        if: inputs.publish_image
+        id: meta
+        env:
+          OWNER: ${{ github.repository_owner }}
+          IMAGE_TAGS: ${{ needs.prepare.outputs.image_tags }}
+        run: |
+          owner_lc="$(printf '%s' "$OWNER" | tr '[:upper:]' '[:lower:]')"
+          repo="ghcr.io/${owner_lc}/qalum-server"
+          {
+            echo "tags<<EOF"
+            printf '%s\n' "$IMAGE_TAGS" | tr ',' '\n' | while IFS= read -r t; do
+              [ -n "$t" ] && printf '%s:%s\n' "$repo" "$t"
+            done
+            echo "EOF"
+          } >> "$GITHUB_OUTPUT"
+
+      - name: Set up QEMU
+        if: inputs.publish_image
+        uses: docker/setup-qemu-action@v4
+        with:
+          platforms: arm64
+
+      - name: Set up Docker Buildx
+        if: inputs.publish_image
+        uses: docker/setup-buildx-action@v4
+
+      - name: Log in to GHCR
+        if: inputs.publish_image
+        uses: docker/login-action@v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Build & push dev image
+        if: inputs.publish_image
+        uses: docker/build-push-action@v7
+        with:
+          context: .
+          file: deployments/docker/Dockerfile
+          target: release
+          platforms: linux/amd64,linux/arm64
+          push: true
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: |
+            org.opencontainers.image.source=https://github.com/${{ github.repository }}
+            org.opencontainers.image.licenses=Apache-2.0
+            org.opencontainers.image.version=${{ needs.prepare.outputs.version }}
+
+      - name: Download Go release files
+        if: inputs.publish_binaries
+        uses: actions/download-artifact@v8
+        with:
+          name: dev-go-release-files
+          path: .release/files
+
+      - name: Download Desktop packages
+        if: inputs.publish_desktop
+        uses: actions/download-artifact@v8
+        with:
+          name: dev-desktop-release-files
+          path: .release/files
+
+      - name: Update rolling dev GitHub Pre-release
+        if: inputs.publish_binaries || inputs.publish_desktop
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ needs.prepare.outputs.tag }}
+          VERSION: ${{ needs.prepare.outputs.version }}
+          COMMIT_SHA: ${{ github.sha }}
+        run: |
+          cd .release/files
+          sha256sum qalum-* > SHA256SUMS
+          cat SHA256SUMS
+          cd "$GITHUB_WORKSPACE"
+
+          notes="Rolling development snapshot from \`develop\` (\`${COMMIT_SHA}\`, version \`v${VERSION}\`)."
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            old_assets=$(gh release view "$TAG" --json assets --jq '.assets[].name' || true)
+            for asset in $old_assets; do
+              [ -n "$asset" ] && gh release delete-asset "$TAG" "$asset" --yes || true
+            done
+            gh api -X PATCH "repos/${GITHUB_REPOSITORY}/git/refs/tags/${TAG}" \
+              -f sha="$COMMIT_SHA" -F force=true
+            gh release upload "$TAG" .release/files/* --clobber
+            gh release edit "$TAG" \
+              --title "dev (v$VERSION)" \
+              --notes "$notes" \
+              --prerelease \
+              --latest=false
+          else
+            gh release create "$TAG" .release/files/* \
+              --target develop \
+              --title "dev (v$VERSION)" \
+              --notes "$notes" \
+              --prerelease \
+              --latest=false
+          fi

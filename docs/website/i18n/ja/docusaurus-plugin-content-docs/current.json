@@ -1,0 +1,23 @@
+{
+  "version.label": {
+    "message": "最新"
+  },
+  "sidebar.manualSidebar.category.新手入門": {
+    "message": "入門ガイド"
+  },
+  "sidebar.manualSidebar.category.桌面版操作指南（Desktop）": {
+    "message": "デスクトップ版ガイド（Desktop）"
+  },
+  "sidebar.manualSidebar.category.CLI 指令操作指南": {
+    "message": "CLI 操作ガイド"
+  },
+  "sidebar.manualSidebar.category.多服務連線組（Compose）": {
+    "message": "複数サービス管理（Compose）"
+  },
+  "sidebar.manualSidebar.category.架設與維運伺服器（Server）": {
+    "message": "サーバー構築と運用（Server）"
+  },
+  "sidebar.manualSidebar.category.開發者專區：API 與 Plugin": {
+    "message": "開発者向け：API・プラグイン"
+  }
+}
