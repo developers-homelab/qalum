@@ -1,0 +1,26 @@
+{
+  "title": {
+    "message": "Qalum"
+  },
+  "item.label.新手入門": {
+    "message": "入門ガイド"
+  },
+  "item.label.桌面版": {
+    "message": "デスクトップ版"
+  },
+  "item.label.CLI 指令": {
+    "message": "CLI ガイド"
+  },
+  "item.label.Compose": {
+    "message": "Compose"
+  },
+  "item.label.架設 Server": {
+    "message": "サーバー構築"
+  },
+  "item.label.API 與 Plugin": {
+    "message": "API・プラグイン"
+  },
+  "item.label.GitHub": {
+    "message": "GitHub"
+  }
+}

@@ -19,3 +19,5 @@ web/console/test-results/
 web/console/playwright-report/
 internal/console/assets/dist/*
 !internal/console/assets/dist/.gitkeep
+
+docs/website/

@@ -1,0 +1,50 @@
+{
+  "link.title.開始使用": {
+    "message": "はじめに"
+  },
+  "link.title.日常與維運": {
+    "message": "日常操作とサーバー運用"
+  },
+  "link.title.開發者與設計": {
+    "message": "開発者・デザイン"
+  },
+  "link.item.label.認識 Qalum": {
+    "message": "Qalum とは"
+  },
+  "link.item.label.安裝 Qalum": {
+    "message": "インストール"
+  },
+  "link.item.label.5 分鐘開第一條通道": {
+    "message": "最初のトンネルを開く"
+  },
+  "link.item.label.桌面版操作指南": {
+    "message": "Desktop 操作ガイド"
+  },
+  "link.item.label.CLI 指令操作指南": {
+    "message": "CLI 操作ガイド"
+  },
+  "link.item.label.多服務連線組（Compose）": {
+    "message": "スタック（Compose）"
+  },
+  "link.item.label.用 GitHub 映像架設 Server": {
+    "message": "GitHub イメージでサーバー構築"
+  },
+  "link.item.label.疑難排解與備份": {
+    "message": "バックアップとトラブル対応"
+  },
+  "link.item.label.Daemon API 協定": {
+    "message": "Daemon API プロトコル"
+  },
+  "link.item.label.CLI Plugin 規範": {
+    "message": "CLI プラグイン仕様"
+  },
+  "link.item.label.四時配色與名詞表": {
+    "message": "四時の配色と用語集"
+  },
+  "link.item.label.GitHub Repository": {
+    "message": "GitHub リポジトリ"
+  },
+  "copyright": {
+    "message": "Copyright © 2026 Qalum Contributors · Apache License 2.0 · Built with Docusaurus."
+  }
+}

@@ -48,3 +48,8 @@ Thumbs.db
 /desktop/artifacts/
 /desktop/.dotnet/
 /desktop/TestResults/
+
+# Docusaurus documentation site build artifacts
+/docs/website/node_modules/
+/docs/website/build/
+/docs/website/.docusaurus/

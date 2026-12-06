@@ -1,0 +1,23 @@
+{
+  "version.label": {
+    "message": "Current"
+  },
+  "sidebar.manualSidebar.category.新手入門": {
+    "message": "Getting Started"
+  },
+  "sidebar.manualSidebar.category.桌面版操作指南（Desktop）": {
+    "message": "Desktop App Guide"
+  },
+  "sidebar.manualSidebar.category.CLI 指令操作指南": {
+    "message": "CLI User Guide"
+  },
+  "sidebar.manualSidebar.category.多服務連線組（Compose）": {
+    "message": "Multi-Service Stacks (Compose)"
+  },
+  "sidebar.manualSidebar.category.架設與維運伺服器（Server）": {
+    "message": "Hosting & Operating Server"
+  },
+  "sidebar.manualSidebar.category.開發者專區：API 與 Plugin": {
+    "message": "Developers: API & Plugins"
+  }
+}

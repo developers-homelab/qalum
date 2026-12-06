@@ -1,0 +1,50 @@
+{
+  "link.title.開始使用": {
+    "message": "Getting Started"
+  },
+  "link.title.日常與維運": {
+    "message": "Daily Use & Hosting"
+  },
+  "link.title.開發者與設計": {
+    "message": "Developers & Design"
+  },
+  "link.item.label.認識 Qalum": {
+    "message": "What is Qalum?"
+  },
+  "link.item.label.安裝 Qalum": {
+    "message": "Install Qalum"
+  },
+  "link.item.label.5 分鐘開第一條通道": {
+    "message": "Your First Tunnel"
+  },
+  "link.item.label.桌面版操作指南": {
+    "message": "Qalum Desktop Guide"
+  },
+  "link.item.label.CLI 指令操作指南": {
+    "message": "CLI Guides"
+  },
+  "link.item.label.多服務連線組（Compose）": {
+    "message": "Stacks (Compose)"
+  },
+  "link.item.label.用 GitHub 映像架設 Server": {
+    "message": "Host with GitHub Images"
+  },
+  "link.item.label.疑難排解與備份": {
+    "message": "Backups & Troubleshooting"
+  },
+  "link.item.label.Daemon API 協定": {
+    "message": "Daemon API Protocol"
+  },
+  "link.item.label.CLI Plugin 規範": {
+    "message": "CLI Plugin Spec"
+  },
+  "link.item.label.四時配色與名詞表": {
+    "message": "Four-Time Theme & Glossary"
+  },
+  "link.item.label.GitHub Repository": {
+    "message": "GitHub Repository"
+  },
+  "copyright": {
+    "message": "Copyright © 2026 Qalum Contributors · Apache License 2.0 · Built with Docusaurus."
+  }
+}

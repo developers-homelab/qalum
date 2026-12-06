@@ -1,0 +1,128 @@
+{
+  "qalum.daylight.dawn": {
+    "message": "Dawn"
+  },
+  "qalum.daylight.day": {
+    "message": "Day"
+  },
+  "qalum.daylight.dusk": {
+    "message": "Dusk"
+  },
+  "qalum.daylight.night": {
+    "message": "Night"
+  },
+  "qalum.daylight.dawnSub": {
+    "message": "Returning to burrow · Morning Mist"
+  },
+  "qalum.daylight.daySub": {
+    "message": "Sleeping in burrow · Clear Sky"
+  },
+  "qalum.daylight.duskSub": {
+    "message": "Waking up · Twilight Plum"
+  },
+  "qalum.daylight.nightSub": {
+    "message": "Nocturnal foraging · Starry Indigo"
+  },
+  "qalum.daylight.auto": {
+    "message": "Local time"
+  },
+  "qalum.daylight.autoSub": {
+    "message": "Follows local solar elevation"
+  },
+  "qalum.daylight.buttonLabel": {
+    "message": "Four-Time Daylight Theme"
+  },
+  "homepage.burrow.alt": {
+    "message": "Qalum Taiwanese pangolin four-time burrow illustration"
+  },
+  "homepage.card.start.tag": {
+    "message": "First Time Here"
+  },
+  "homepage.card.start.title": {
+    "message": "Open Your First Tunnel in 5 Minutes"
+  },
+  "homepage.card.start.desc": {
+    "message": "No config files to memorize. Follow three clear steps to install Qalum, approve your machine, and share your local site."
+  },
+  "homepage.card.desktop.tag": {
+    "message": "Desktop App"
+  },
+  "homepage.card.desktop.title": {
+    "message": "Manage Everything Visually in Qalum Desktop"
+  },
+  "homepage.card.desktop.desc": {
+    "message": "Prefer clicking over typing commands? Toggle tunnels, inspect requests, manage folders and stacks, and pick your daylight palette."
+  },
+  "homepage.card.cli.tag": {
+    "message": "Terminal Workflows"
+  },
+  "homepage.card.cli.title": {
+    "message": "Task-by-Task CLI Guides & Debugging"
+  },
+  "homepage.card.cli.desc": {
+    "message": "Focused guides for shared local configs, automatic ports, webhook inspection & replay, Remote control, and CI automation."
+  },
+  "homepage.card.compose.tag": {
+    "message": "Multi-Service"
+  },
+  "homepage.card.compose.title": {
+    "message": "Launch Whole Service Stacks with Compose"
+  },
+  "homepage.card.compose.desc": {
+    "message": "Describe your API, web app, and debug tools in one qalum-compose.yaml so your whole team can start them in order."
+  },
+  "homepage.card.server.tag": {
+    "message": "Administrators"
+  },
+  "homepage.card.server.title": {
+    "message": "Host Your Own Qalum Server"
+  },
+  "homepage.card.server.desc": {
+    "message": "Plan domains and TLS certificates, deploy official GitHub GHCR images, set up reverse proxies, connect SSO, and run backups."
+  },
+  "homepage.card.developers.tag": {
+    "message": "Integrators"
+  },
+  "homepage.card.developers.title": {
+    "message": "Daemon API Protocol & Plugin Specification"
+  },
+  "homepage.card.developers.desc": {
+    "message": "Integrate directly with the owner-only local IPC REST API and NDJSON streams, or build compliant CLI plugins."
+  },
+  "homepage.title": {
+    "message": "Qalum User Manual"
+  },
+  "homepage.description": {
+    "message": "Practical Qalum reverse tunnel manual: getting started, Desktop app, CLI guides, Compose stacks, Server hosting, and Daemon API / plugin specs."
+  },
+  "homepage.eyebrow": {
+    "message": "Bunun: Taiwanese Pangolin · Open-Source Reverse Tunnel"
+  },
+  "homepage.hero.title": {
+    "message": "A Human-Friendly Guide to Sharing Local Services Safely"
+  },
+  "homepage.hero.subtitle": {
+    "message": "Whether you are opening your very first tunnel, managing services from Desktop, or hosting Qalum Server for your company, pick the track made for what you need today."
+  },
+  "homepage.cta.start": {
+    "message": "Start Here"
+  },
+  "homepage.cta.desktop": {
+    "message": "Use Desktop App"
+  },
+  "homepage.cta.server": {
+    "message": "Host a Server"
+  },
+  "homepage.phaseBar.label": {
+    "message": "Four-Time Palette:"
+  },
+  "homepage.arch.label": {
+    "message": "How It Works in One Line"
+  },
+  "homepage.cards.heading": {
+    "message": "What would you like to do today?"
+  },
+  "homepage.cards.readMore": {
+    "message": "Open guide →"
+  }
+}
