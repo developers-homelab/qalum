@@ -100,7 +100,8 @@ public sealed class DaemonEndpointTests
     public void RelativeConfigHomeIsMadeAbsoluteOnThisPlatform()
     {
         var windows = OperatingSystem.IsWindows();
-        var endpoint = DaemonEndpoint.Resolve(Env(("QALUM_CONFIG_HOME", "relative-home")), windows);
+        // Decouple relative-path resolution from deep CI runner paths; the 103-byte Unix limit is tested separately above.
+        var endpoint = DaemonEndpoint.Resolve(Env(("QALUM_CONFIG_HOME", "relative-home")), windows, maxSocketPath: int.MaxValue);
         Assert.Equal(Path.GetFullPath("relative-home"), endpoint.ConfigHome);
     }
 
