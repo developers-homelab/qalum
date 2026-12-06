@@ -1,0 +1,64 @@
+/* Tier one: raw ramps. Nothing outside tokens.semantic.css may reference a
+   --p-* value. The split exists so the four-time palette can be retuned in one
+   file without touching a component, and so contrast is audited over the
+   semantic pairs rather than over every literal in the app. */
+
+@layer tokens {
+  :root {
+    /* Nocturnal indigo ramp */
+    --p-night-950: #0a1529;
+    --p-night-900: #0f1d32;
+    --p-night-850: #101d32;
+    --p-night-800: #13233b;
+    --p-night-750: #1a2e4c;
+    --p-night-700: #21395c;
+    --p-night-600: #29456e;
+    --p-night-500: #2f496e;
+    --p-night-400: #6f90b8;
+    --p-night-300: #8eb7d6;
+    --p-night-200: #aac0d9;
+    --p-night-100: #e6eff8;
+    --p-night-050: #f7fbff;
+
+    /* Twilight plum-slate ramp */
+    --p-dusk-900: #1c192a;
+    --p-dusk-850: #1d1a2b;
+    --p-dusk-800: #232033;
+    --p-dusk-750: #2e2a42;
+    --p-dusk-700: #36324d;
+    --p-dusk-600: #403b59;
+    --p-dusk-500: #4b4466;
+    --p-dusk-400: #8a81a8;
+    --p-dusk-200: #bfb6cf;
+    --p-dusk-100: #f0eaf6;
+    --p-dusk-accent: #f2be96;
+    --p-dusk-accent-hi: #f8d4b7;
+
+    /* Sky & mist light ramps */
+    --p-sky-050: #f2f8fd;
+    --p-sky-100: #e9f4fc;
+    --p-sky-150: #dfeffa;
+    --p-sky-200: #d8ebf8;
+    --p-sky-250: #cde5f7;
+    --p-sky-300: #c7dff0;
+    --p-sky-500: #6e8fa8;
+    --p-sky-700: #166284;
+    --p-sky-800: #104b66;
+    --p-sky-900: #173448;
+    --p-sky-950: #0e2536;
+
+    /* Earthy burrow accents */
+    --p-earth-700: #755734;
+    --p-earth-600: #7a5b38;
+    --p-earth-300: #dfc193;
+    --p-earth-200: #e8bf90;
+
+    /* Status */
+    --p-danger-light: #ac3432;
+    --p-danger-light-hover: #882321;
+    --p-danger-dark: #ff9e92;
+    --p-danger-dark-hover: #ffbdb5;
+    --p-ok-light: #1f6d4d;
+    --p-ok-dark: #8ed7b0;
+  }
+}

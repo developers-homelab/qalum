@@ -1,0 +1,1996 @@
+# en.toml — English (CD-063). go-i18n/v2 requires both one (or other); we use
+# other as the default form for non-pluralized strings.
+
+["connection.add.missingPort"]
+other = "missing required option: --service-port"
+
+["connection.add.saved"]
+other = "connection \"{{.Name}}\" saved"
+
+["connection.remove.confirmation"]
+other = "removing the local connection \"{{.Name}}\" does NOT release its prefix on the server"
+
+["server.add.saved"]
+other = "server \"{{.Name}}\" saved"
+
+["connect.failed.auth"]
+other = "authentication rejected by server"
+
+["connect.failed.unreachable"]
+other = "server unreachable"
+
+["doctor.protocolMismatch.http"]
+other = "127.0.0.1:{{.Port}} requires TLS, but connection \"{{.Name}}\" is configured as http"
+
+
+["catalog.draft"]
+other = "this message is defined only in en for now"
+
+# --- help (commands and flags; keys derive from the command path) ---
+
+["help.tpl.usage"]
+other = "Usage:"
+
+["help.tpl.aliases"]
+other = "Aliases:"
+
+["help.tpl.examples"]
+other = "Examples:"
+
+["help.tpl.availableCommands"]
+other = "Available Commands:"
+
+["help.tpl.flags"]
+other = "Flags:"
+
+["help.tpl.globalFlags"]
+other = "Global Flags:"
+
+["help.tpl.more"]
+other = "Use \"{{.Path}} [command] --help\" for more information about a command."
+
+["help.tpl.helpFor"]
+other = "help for {{.Path}}"
+
+["help.help"]
+other = "Help about any command"
+
+["help.completion"]
+other = "Generate the autocompletion script for the specified shell"
+
+["help.completion.bash"]
+other = "Generate the autocompletion script for bash"
+
+["help.completion.zsh"]
+other = "Generate the autocompletion script for zsh"
+
+["help.completion.fish"]
+other = "Generate the autocompletion script for fish"
+
+["help.completion.powershell"]
+other = "Generate the autocompletion script for powershell"
+
+["help.root"]
+other = "QALUM client — persistent outbound tunnels"
+
+["help.admin"]
+other = "Administer a server (requires the matching permissions)"
+
+["help.admin.apikey"]
+other = "API keys"
+
+["help.admin.apikey.list"]
+other = "List a user's API keys"
+
+["help.admin.apikey.revoke"]
+other = "Revoke an API key and close what it holds open"
+
+["help.admin.audit"]
+other = "The audit trail"
+
+["help.admin.audit.export"]
+other = "Export audit records as JSON Lines (AUD-014)"
+
+["help.admin.audit.verify"]
+other = "Recompute the hash chain and report the first break (AUD-011)"
+
+["help.admin.audit.archive"]
+other = "Archive the records before a date to the server's audit.archive.dir, then move them out of the trail (ID-067)"
+
+["help.admin.devicekey"]
+other = "Device keys"
+
+["help.admin.devicekey.list"]
+other = "List a user's device keys"
+
+["help.admin.devicekey.revoke"]
+other = "Revoke a device key and close what it holds open"
+
+["help.admin.role"]
+other = "Roles and what they permit"
+
+["help.admin.role.create"]
+other = "Create a custom role"
+
+["help.admin.role.create.flag.description"]
+other = "what the role is for"
+
+["help.admin.role.delete"]
+other = "Delete a custom role; its holders lose it and its permissions go with it"
+
+["help.admin.role.grant"]
+other = "Assign a role"
+
+["help.admin.role.list"]
+other = "List roles and their permissions"
+
+["help.admin.role.revoke"]
+other = "Remove a role"
+
+["help.admin.role.update"]
+other = "Rename a custom role or change its description"
+
+["help.admin.role.update.flag.description"]
+other = "the new description"
+
+["help.admin.role.update.flag.name"]
+other = "the new name"
+
+["help.admin.session"]
+other = "Tunnel sessions"
+
+["help.admin.session.list"]
+other = "List sessions"
+
+["help.admin.user"]
+other = "Users"
+
+["help.admin.user.approve"]
+other = "Approve a pending registration"
+
+["help.admin.user.delete"]
+other = "Delete a user; its tunnels go with it (AUTH-061)"
+
+["help.admin.user.list"]
+other = "List users"
+
+["help.admin.user.pending"]
+other = "Registrations waiting for approval (AUTH-054)"
+
+["help.admin.user.reject"]
+other = "Reject a pending registration"
+
+["help.admin.user.resume"]
+other = "Restore a suspended user"
+
+["help.admin.user.show"]
+other = "Show one user"
+
+["help.admin.user.suspend"]
+other = "Suspend a user and close its tunnels"
+
+["help.admin.user.modify"]
+other = "Change a user's display name"
+
+["help.admin.user.modify.flag.display-name"]
+other = "the new display name"
+
+["help.admin.user.set-password"]
+other = "Set a local account's password; it is signed out of the console everywhere"
+
+["help.app"]
+other = "Server app registry"
+
+["help.config"]
+other = "Manage local state"
+
+["help.config.connection"]
+other = "Manage configured connections"
+
+["help.config.connection.add"]
+other = "Save a connection"
+
+["help.config.connection.list"]
+other = "List saved connections"
+
+["help.config.connection.modify"]
+other = "Change a saved connection"
+
+["help.config.connection.rename"]
+other = "Rename a saved connection"
+
+["help.config.connection.remove"]
+other = "Delete a saved connection"
+
+["help.config.lang"]
+other = "Set the display language"
+
+["help.config.server"]
+other = "Manage configured servers"
+
+["help.config.server.add"]
+other = "Save a server"
+
+["help.config.server.list"]
+other = "List saved servers"
+
+["help.config.server.modify"]
+other = "Change a saved server"
+
+["help.config.server.remove"]
+other = "Delete a saved server"
+
+["help.config.server.use"]
+other = "Choose the default server"
+
+["help.connect"]
+other = "Open a tunnel"
+
+["help.connect.flag.detach"]
+other = "run in the background; the tunnel outlives this command"
+
+["help.connect.flag.json"]
+other = "emit NDJSON events"
+
+["help.daemon"]
+other = "Manage the qalum daemon"
+
+["help.daemon.restart"]
+other = "Stop the daemon and start a fresh one"
+
+["help.daemon.start"]
+other = "Start the daemon if it is not running"
+
+["help.daemon.autostart"]
+other = "Start the daemon when this machine starts"
+
+["help.daemon.autostart.enable"]
+other = "Start this config home's daemon at boot, before anybody logs in"
+
+["help.daemon.autostart.disable"]
+other = "Stop starting the daemon at boot"
+
+["help.daemon.autostart.status"]
+other = "Say whether the daemon starts at boot"
+
+["help.daemon.status"]
+other = "Show the daemon's state"
+
+["help.daemon.stop"]
+other = "Close every tunnel and stop the daemon"
+
+["help.disconnect"]
+other = "Close a tunnel"
+
+["help.doctor"]
+other = "Diagnose the local environment"
+
+["help.domain"]
+other = "Server domain registry"
+
+["help.login"]
+other = "Register this machine with a server"
+
+["help.logout"]
+other = "Remove a stored credential"
+
+["help.logs"]
+other = "Show a tunnel's log"
+
+["help.ps"]
+other = "List running tunnels"
+
+["help.version"]
+other = "Show the version"
+
+["help.whoami"]
+other = "Show the stored credential for each server and where it lives"
+
+["help.flag.active"]
+other = "only tunnels open right now (ID-060)"
+
+["help.flag.all"]
+other = "disconnect all tunnels"
+
+["help.flag.app"]
+other = "requested public prefix"
+
+["help.flag.detach"]
+other = "run this connection in the background without needing -d"
+
+["help.flag.restart"]
+other = "what the daemon does with this connection when it starts: no|always|unless-stopped"
+
+["help.flag.follow"]
+other = "stream new lines as they arrive"
+
+["help.flag.force"]
+other = "skip confirmation"
+
+["help.flag.host"]
+other = "control host (e.g. control.example.com)"
+
+["help.flag.interactive"]
+other = "allow interactive prompts"
+
+["help.flag.json"]
+other = "emit JSON output"
+
+["help.flag.label"]
+other = "Label shown next to this device in the console"
+
+["help.flag.lang"]
+other = "display language (en|zh-TW|ja); overrides QALUM_LANG and the saved setting"
+
+["help.flag.new-key"]
+other = "Register a new key even if this machine's key still works; the key it replaces is revoked"
+
+["help.flag.no-browser"]
+other = "Print the login URL without opening a browser"
+
+["help.flag.no-header"]
+other = "omit the column header"
+
+["help.flag.no-interactive"]
+other = "never prompt; missing input is an error (CD-031)"
+
+["help.flag.no-random"]
+other = "fail rather than accept a substituted prefix (CD-009)"
+
+["help.flag.principal"]
+other = "limit to one principal"
+
+["help.flag.qrcode"]
+other = "Also show the login URL as a QR code, and do not open a browser"
+
+["help.flag.random"]
+other = "accept a substituted <requested>-<random> prefix (CD-009)"
+
+["help.flag.random-fallback"]
+other = "override config.randomFallback (accept|reject)"
+
+["help.flag.save"]
+other = "save the connection without asking (only for a name that is not saved yet)"
+
+["help.flag.no-save"]
+other = "do not offer to save the connection"
+
+["help.flag.reason"]
+other = "why the key is revoked; kept on the key and in the audit trail"
+
+["help.flag.server"]
+other = "server name (defaults to the current one)"
+
+["help.flag.service-host"]
+other = "host to forward to; a non-loopback address is allowed and is warned about (CD-024)"
+
+["help.flag.service-port"]
+other = "local upstream port"
+
+["help.flag.service-protocol"]
+other = "http|https"
+
+["help.flag.service-sni"]
+other = "TLS server name"
+
+["help.flag.service-tls-verify"]
+other = "verify the upstream cert"
+
+["help.flag.since"]
+other = "RFC3339 lower bound"
+
+["help.flag.before"]
+other = "RFC3339: archive the records that occurred before this; default: the retention window's cutoff"
+
+["help.flag.dry-run"]
+other = "only say what would be done; change nothing"
+
+["help.flag.status"]
+other = "active|pending|suspended"
+
+["help.flag.timeout"]
+other = "Maximum time to wait for approval"
+
+["help.flag.type"]
+other = "event type"
+
+["help.flag.until"]
+other = "RFC3339 upper bound"
+
+["help.flag.user"]
+other = "limit to one user"
+
+# --- messages printed by the commands ---
+
+["table.name"]
+other = "NAME"
+
+["table.server"]
+other = "SERVER"
+
+["table.requested"]
+other = "REQUESTED"
+
+["table.public"]
+other = "PUBLIC"
+
+["table.local"]
+other = "LOCAL"
+
+["table.mode"]
+other = "MODE"
+
+["table.status"]
+other = "STATUS"
+
+["table.host"]
+other = "HOST"
+
+["table.current"]
+other = "CURRENT"
+
+["table.app"]
+other = "APP"
+
+["table.port"]
+other = "PORT"
+
+["error.loadConfig"]
+other = "load config"
+
+["error.saveConfig"]
+other = "save config"
+
+["error.noSuchConnection"]
+other = "no connection named {{.Name}}"
+
+["error.noSuchServer"]
+other = "no server named {{.Name}}"
+
+["error.nothingToChange"]
+other = "nothing to change; give at least one option"
+
+["lang.current"]
+other = "{{.Lang}} (current)"
+
+["lang.set"]
+other = "lang set: {{.Tag}}"
+
+["lang.unsupported"]
+other = "unsupported language {{.Tag}}; supported: {{.Supported}}"
+
+["ps.empty"]
+other = "No tunnels are running. Open one with 'qalum connect <name>'."
+
+["ps.noDaemon"]
+other = "No daemon is running for the config home {{.Home}}, so no tunnel is running. Open one with 'qalum connect <name>'."
+
+["ps.mode.attached"]
+other = "attached"
+
+["ps.mode.detached"]
+other = "detached"
+
+["ps.status.connected"]
+other = "connected"
+
+["ps.status.connectedReqs"]
+other = "connected {{.Dot}} {{.Count}} reqs"
+
+["ps.status.connecting"]
+other = "connecting"
+
+["ps.status.reconnecting"]
+other = "reconnecting {{.Dot}} #{{.Attempt}} {{.Dot}} {{.Next}}"
+
+["ps.status.stopped"]
+other = "stopped"
+
+["ps.failed.auth"]
+other = "auth rejected"
+
+["ps.failed.revoked"]
+other = "credential revoked"
+
+["ps.failed.closedByOwner"]
+other = "closed from the console"
+
+["ps.failed.prefixRefused"]
+other = "name refused"
+
+["ps.failed.unreachable"]
+other = "server unreachable"
+
+["ps.failed.unavailable"]
+other = "server unavailable"
+
+["ps.failed.protocolMismatch"]
+other = "CLI and server releases differ"
+
+["ps.fix.replaceApiKey"]
+other = "put a new API key in QALUM_TOKEN"
+
+["disconnect.closed"]
+other = "closed {{.Name}}"
+
+["disconnect.noSuchTunnel"]
+other = "no running tunnel named {{.Name}}"
+
+["disconnect.noDaemonAll"]
+other = "no daemon is running, so there are no tunnels to close"
+
+["disconnect.noDaemonHint"]
+other = "to delete the saved connection instead: qalum config connection remove {{.Name}}"
+
+["disconnect.noDaemonOne"]
+other = "no daemon is running, so there is no tunnel to close for {{.Name}}"
+
+["disconnect.noneRunning"]
+other = "no tunnels were running"
+
+["disconnect.required"]
+other = "disconnect requires a tunnel name or --all"
+
+["daemon.logs.notRunning"]
+other = "not running, so there are no tunnel logs to show"
+
+["daemon.logs.noSuchTunnel"]
+other = "no tunnel named {{.Name}}"
+
+["daemon.busy"]
+other = "a daemon is running ({{.Sock}}) but did not answer in time"
+
+["daemon.gone"]
+other = "the daemon closed the connection before answering; run qalum daemon status to see whether it is still running"
+
+["daemon.incompatible"]
+other = "the daemon running for this config home speaks API v{{.DaemonMin}} to v{{.DaemonMax}}, and this qalum v{{.ClientMin}} to v{{.ClientMax}}: there is no version both speak"
+
+["daemon.legacy"]
+other = "the daemon running for this config home is from an older qalum and speaks a protocol this version no longer uses"
+
+["daemon.restart.closedTunnels"]
+other = "these tunnels were closed with the old daemon: {{.Names}}"
+
+["daemon.restart.nothing"]
+other = "nothing was running"
+
+["daemon.restart.reopen"]
+other = "reopen one with qalum connect <name>"
+
+["daemon.restart.startFailed"]
+other = "start a fresh daemon"
+
+["daemon.restart.started"]
+other = "started a fresh daemon"
+
+["daemon.start.already"]
+other = "a daemon is already running ({{.Sock}})"
+
+["daemon.start.started"]
+other = "started the daemon ({{.Sock}})"
+
+["daemon.start.failed"]
+other = "start the daemon"
+
+["daemon.restart.stillAnswering"]
+other = "the old daemon is still answering after {{.Timeout}}"
+
+["daemon.restart.stopped"]
+other = "stopped"
+
+["daemon.status.idleCountdown"]
+other = "idle       shutting down in {{.In}} unless a tunnel opens"
+
+["daemon.status.idleNone"]
+other = "idle       no countdown; tunnels are live"
+
+["daemon.status.idleSubscribers"]
+other = "idle       no countdown; clients following the daemon's events: {{.Count}}"
+
+["daemon.status.notRunning"]
+other = "not running"
+
+["daemon.status.running"]
+other = "running    pid {{.Pid}}"
+
+["daemon.status.socket"]
+other = "socket     {{.Socket}}"
+
+["daemon.status.tunnels"]
+other = "tunnels    {{.Count}}"
+
+["daemon.status.version"]
+other = "version    {{.Version}}"
+
+["daemon.autostart.enabled"]
+other = "the daemon for {{.Home}} now starts when this machine starts"
+
+["daemon.autostart.disabled"]
+other = "the daemon for {{.Home}} no longer starts when this machine starts"
+
+["daemon.autostart.statusOn"]
+other = "the daemon for {{.Home}} starts when this machine starts"
+
+["daemon.autostart.statusOff"]
+other = "the daemon for {{.Home}} does not start when this machine starts"
+
+["daemon.autostart.manual"]
+other = "this needs root; run:"
+
+["daemon.autostart.failed"]
+other = "could not change how the daemon starts: {{.Err}}"
+
+["daemon.autostart.elevatedHint"]
+other = "run it from a terminal opened with \"Run as administrator\""
+
+["daemon.autostart.unsupported"]
+other = "starting the daemon at boot is not supported on {{.OS}}"
+
+["daemon.autostart.noPolicy"]
+other = "no saved connection has a restart policy, so the daemon would start with nothing to open; set one with qalum config connection modify <name> --restart always"
+
+["daemon.autostart.note.elevated"]
+other = "it runs as you, whether or not anybody is logged on, without storing your password"
+
+["daemon.autostart.note.linger"]
+other = "lingering lets your user services start at boot without a login; loginctl disable-linger turns it off for all of them"
+
+["daemon.autostart.note.lingerKept"]
+other = "lingering was left on: other user services may need it"
+
+["daemon.autostart.note.root"]
+other = "the daemon runs as you; only installing it needs root"
+
+["connection.restart.invalid"]
+other = "--restart {{.Value}} is not a restart policy; use no, always or unless-stopped"
+
+["connection.restart.localConfig"]
+other = "a restart policy belongs in the user config, which the daemon reads: add --global"
+
+["daemon.stop.notRunning"]
+other = "not running"
+
+["daemon.stop.stopped"]
+other = "stopped; every tunnel it held is closed"
+
+["doctor.configHome.missing"]
+other = "not yet created ({{.Path}})"
+
+["doctor.conn.httpsNoVerify"]
+other = "https upstream with TLS verification disabled"
+
+["doctor.conn.noPort"]
+other = "no local port configured"
+
+["doctor.daemon.noSocket"]
+other = "cannot determine the daemon socket path: {{.Err}}"
+
+["doctor.daemon.notRunning"]
+other = "not running; it starts on the next connect"
+
+["doctor.daemon.running"]
+other = "running at {{.Sock}}"
+
+["doctor.daemon.stale"]
+other = "stale socket at {{.Sock}}, left by a daemon that crashed or a reboot; the next connect removes it, or run qalum daemon restart"
+
+["doctor.daemon.unresponsive"]
+other = "something is at {{.Sock}} but does not answer ({{.Err}}); run qalum daemon restart"
+
+["doctor.daemon.legacy"]
+other = "the daemon at {{.Sock}} is from qalum 0.6.0 or earlier, which this version cannot stop; end the qalum process yourself (Task Manager on Windows, kill on Linux and macOS)"
+
+["doctor.daemon.incompatible"]
+other = "the daemon at {{.Sock}} is from another qalum version; run qalum daemon restart"
+
+["doctor.failed"]
+other = "doctor: one or more checks failed"
+
+["doctor.port.listening"]
+other = "{{.Addr}} is listening"
+
+["doctor.port.none"]
+other = "nothing is listening on {{.Addr}}; start the local service first"
+
+["doctor.port.unresolved"]
+other = "could not resolve {{.Host}}; the tunnel will fail to reach it"
+
+["doctor.port.noAnswer"]
+other = "{{.Addr}} did not answer: {{.Err}}"
+
+["doctor.protocol.certRejected"]
+other = "{{.Addr}} is configured with --service-tls-verify and its certificate is not accepted: {{.Reason}}; trust the certificate, set --service-sni to the name it is issued for, or drop --service-tls-verify"
+
+["doctor.protocol.confirmed"]
+other = "{{.Want}} confirmed"
+
+["doctor.protocol.httpsPlain"]
+other = "protocol mismatch: {{.Addr}} is configured as https but answers plain HTTP; run {{.Fix}}"
+
+["doctor.protocol.mismatchFix"]
+other = "{{.Desc}}; run {{.Fix}}"
+
+["doctor.protocol.noAnswer"]
+other = "{{.Addr}} did not answer a probe request in time; could not confirm it speaks HTTP"
+
+["doctor.protocol.notHTTP"]
+other = "{{.Addr}} answers, but not with HTTP; check that the service on port {{.Port}} is a web server"
+
+["doctor.secret.from"]
+other = "credential from {{.Source}}"
+
+["doctor.secret.none"]
+other = "no credential stored (run qalum login)"
+
+["doctor.server.reachable"]
+other = "reachable"
+
+["doctor.server.status"]
+other = "status {{.Code}}"
+
+["doctor.state.counts"]
+other = "{{.Servers}} servers, {{.Connections}} connections"
+
+["cred.deviceKey.pending"]
+other = "a device key (not yet approved)"
+
+["cred.deviceKey.this"]
+other = "this machine's device key ({{.Id}})"
+
+["cred.envToken"]
+other = "the API key in QALUM_TOKEN"
+
+["whoami.credentialFrom"]
+other = "credential from {{.Source}}"
+
+["whoami.noServers.err"]
+other = "no servers configured"
+
+["whoami.noServers.hint"]
+other = "no servers configured; add one with 'qalum config server add <name> --host <host>'"
+
+["whoami.none"]
+other = "no credential (run qalum login {{.Server}})"
+
+["logout.envToken"]
+other = "{{.Name}} uses QALUM_TOKEN, which logout cannot remove; unset it in your environment"
+
+["logout.mayStillList"]
+other = "the server may still list this device; revoke it in the console to be sure"
+
+["logout.noServers"]
+other = "no servers configured"
+
+["logout.none"]
+other = "no stored credential for {{.Name}}"
+
+["logout.removeKeyFailed"]
+other = "remove the device key for {{.Name}}"
+
+["logout.removedKey"]
+other = "removed the device key for {{.Name}}"
+
+["logout.revokedKey"]
+other = "revoked the device key for {{.Name}} on the server and removed it from this machine"
+
+["logout.revokeFailed"]
+other = "could not revoke the device key for {{.Name}} on the server: {{.Err}}"
+
+["login.existingKey"]
+other = "This machine already has an approved key for {{.Server}} ({{.KeyId}}).\nIt keeps working until the new one is approved; then it is replaced here\nand revoked on the server, and tunnels using it reconnect with the new one."
+
+["login.revokedPrevious"]
+other = "Revoked the key this one replaces ({{.KeyId}}) on {{.Server}}."
+
+["login.revokedPreviousAccount"]
+other = "Revoked the key this one replaces ({{.KeyId}}, which acted for {{.Account}}) on {{.Server}}."
+
+["login.revokePreviousFailed"]
+other = "could not revoke the key this one replaces ({{.KeyId}}): {{.Err}}\nIt is still live on the server; revoke it in the console."
+
+["login.kept"]
+other = "This machine is already registered with {{.Server}} as device key {{.KeyId}}; nothing new was registered."
+
+["login.newKeyHint"]
+other = "To act as another account, or to replace this key, run 'qalum login {{.Server}} --new-key'."
+
+["login.labelNotUsed"]
+other = "--label names a new key and was not used; run 'qalum login {{.Server}} --new-key --label <text>' to register one with it."
+
+["login.keyNotAccepted"]
+other = "This machine's key for {{.Server}} ({{.KeyId}}) is no longer accepted: it was revoked,\nor the server does not know it. Registering a new one."
+
+["login.checkFailed"]
+other = "could not check this machine's key for {{.Server}}: {{.Err}}\nNothing was changed. Try again, or run 'qalum login {{.Name}} --new-key' to replace the key anyway."
+
+["login.keyGenFailed"]
+other = "generate a key for {{.Server}}"
+
+["login.keyMode"]
+other = "warning: the private key file is mode {{.Mode}}; it should be readable only by you"
+
+["login.noHost"]
+other = "server {{.Server}} has no host configured"
+
+["login.registered"]
+other = "Registered {{.Host}} with {{.Server}} as device key {{.KeyId}}"
+
+["login.storeFailed"]
+other = "store the approved key"
+
+["login.thisMachine"]
+other = "this machine"
+
+["connect.closing"]
+other = "closing {{.Name}}"
+
+["connect.connectionNotConfigured"]
+other = "connection {{.Name}} not configured"
+
+["connect.alreadyRunning"]
+other = "{{.Name}} is already running ({{.State}}); run qalum disconnect {{.Bare}} first"
+
+["connect.daemonClosed"]
+other = "the daemon closed the connection"
+
+["connect.daemonStopped"]
+other = "the daemon stopped; {{.Name}} is closed"
+
+["connect.noApprovedKey"]
+other = "this machine has no approved device key for {{.Server}}; a registration is waiting for someone to approve it, or run qalum login again"
+
+["connect.noCredential"]
+other = "no credential for {{.Server}}"
+
+["connect.noCredentialHint"]
+other = "run qalum login, or set QALUM_HOST and QALUM_TOKEN"
+
+["connect.notUp"]
+other = "the tunnel did not come up"
+
+["connect.randomExclusive"]
+other = "--random and --no-random are mutually exclusive"
+
+["connect.saveExclusive"]
+other = "--save and --no-save are mutually exclusive"
+
+["connect.saveExisting"]
+other = "connection {{.Name}} is already saved, so --save does not apply (change it with qalum config connection modify)"
+
+["connect.save.prompt"]
+other = "connection {{.Name}} is not saved. Save it?"
+
+["connect.save.failed"]
+other = "could not save connection {{.Name}}: {{.Err}}"
+
+["connect.retrying"]
+other = "not connected {{.Dot}} the daemon is retrying (attempt {{.Attempt}}) {{.Dot}} qalum ps"
+
+["connect.serverNotConfigured"]
+other = "server {{.Name}} not configured"
+
+["connect.tunnelEnded"]
+other = "the tunnel ended"
+
+["hint.checkDaemon"]
+other = "run qalum doctor to check the daemon socket"
+
+["hint.restartDaemon"]
+other = "run qalum daemon restart to replace it with this version's daemon (its tunnels close; reopen them with qalum connect)"
+
+["hint.endLegacyDaemon"]
+other = "this version cannot stop a daemon from qalum 0.6.0 or earlier: end the qalum process yourself (Task Manager on Windows, kill on Linux and macOS), then run the command again"
+
+["hint.closedFromConsole"]
+other = "this tunnel was closed from the console; run connect again to open a new one"
+
+["hint.nothingListening"]
+other = "nothing is listening on 127.0.0.1:{{.Port}}"
+
+["hint.revoked"]
+other = "this credential was revoked; run qalum login {{.Server}}"
+
+["hint.revokedApiKey"]
+other = "this API key was revoked; create a new one in the console and put it in QALUM_TOKEN"
+
+["hint.apiKeyRejected"]
+other = "the server did not accept the API key in QALUM_TOKEN; check it, or create a new one in the console"
+
+["hint.tryAnotherName"]
+other = "try another name, or --random to accept an assigned one"
+
+["hint.tryAnotherNameOnly"]
+other = "try another name"
+
+["hint.noSubstitute"]
+other = "this server does not assign substitute names, so --random has no effect here; try another name"
+
+["ps.fix.noSubstitute"]
+other = "try another name (no substitute names on this server)"
+
+["hint.protocolMismatch"]
+other = "the CLI and the server speak different wire protocols; upgrade the older one to the other's release, and after upgrading the CLI run qalum daemon restart"
+
+["ps.fix.protocolMismatch"]
+other = "run the same qalum release on CLI and server"
+
+# --- messages printed by the packages below the commands ---
+
+["connect.established.server"]
+other = "server    {{.Name}} ({{.Host}})"
+
+["connect.established.appTaken"]
+other = "app       {{.Requested}} {{.Arrow}} {{.Allocated}}   {{.Warn}} {{.Requested}} was already taken"
+
+["connect.established.app"]
+other = "app       {{.Allocated}}"
+
+["connect.established.public"]
+other = "public    {{.Public}}"
+
+["connect.established.forward"]
+other = "forward   {{.Arrow}} {{.Proto}}://127.0.0.1:{{.Port}}"
+
+["connect.established.detached"]
+other = "connected {{.Dot}} detached {{.Dot}} qalum ps"
+
+["connect.established.attached"]
+other = "connected {{.Dot}} attached {{.Dot}} Ctrl-C closes the tunnel"
+
+["connect.publicWarning"]
+other = "the upstream is now publicly reachable; anyone with the URL can reach it"
+
+["upstream.reachability"]
+other = "⚠  the upstream is now publicly reachable; anyone with the URL can reach it"
+
+["upstream.unresolved"]
+other = "⚠  could not resolve {{.Host}}; the tunnel will fail to reach it"
+
+["upstream.otherHost"]
+other = "⚠  forwarding to {{.Ip}} — a host other than this machine"
+
+["upstream.metadata"]
+other = "⚠  {{.Ip}} is a cloud metadata endpoint; exposing it publishes this\n     machine's instance credentials to anyone with the URL"
+
+["upstream.linkLocal"]
+other = "⚠  {{.Ip}} is a link-local address; these carry cloud metadata services\n     that hand out this machine's credentials without authentication"
+
+["login.announce.open"]
+other = "To authorise this machine, open:"
+
+["login.announce.fingerprint"]
+other = "It should show the key fingerprint {{.Fingerprint}}"
+
+["login.announce.noBrowser"]
+other = "could not open a browser here: {{.Err}}"
+
+["login.announce.qrFailed"]
+other = "could not draw the URL as a QR code: {{.Err}}"
+
+["login.rejected"]
+other = "the registration was rejected"
+
+["login.expired"]
+other = "the registration expired; run login again"
+
+["cred.deviceKey.thisFor"]
+other = "this machine's device key ({{.Id}}) for {{.Account}}"
+
+["login.account"]
+other = "This machine acts as {{.Account}}: every tunnel it opens is recorded under that account."
+
+["login.accountHint"]
+other = "Not your account? Run 'qalum logout {{.Server}}': it revokes the key on the server and removes it here."
+
+["login.accountUnknown"]
+other = "could not confirm which account this machine is bound to: {{.Err}}"
+
+["login.confirm.prompt"]
+other = "The account that approved this login asks for a confirmation code.\nType the code shown in the browser:"
+
+["login.confirm.mismatch"]
+other = "That code does not match. Attempts left: {{.Left}}."
+
+["login.confirm.exhausted"]
+other = "no attempts left; the login was rejected. Run qalum login again"
+
+["login.confirm.noInput"]
+other = "no confirmation code was entered; run qalum login again"
+
+["login.failed"]
+other = "the server could not finish this login; run qalum login again"
+
+["login.poll.retrying"]
+other = "lost contact with the server ({{.Err}}); still waiting for the approval"
+
+["login.gone"]
+other = "the server no longer has this login (it may have restarted); run qalum login again"
+
+["login.keyRefused"]
+other = "the server refused the key it had just approved (it may have been revoked from the approval page); this machine is not logged in and its previous key, if any, is unchanged"
+
+["error.missingInput"]
+other = "missing required options: {{.What}}"
+
+["error.destructiveWithoutForce"]
+other = "refusing {{.What}} without --force (non-interactive)"
+
+["error.serverExists"]
+other = "a server named {{.Name}} already exists"
+
+["error.connectionExists"]
+other = "a connection named {{.Name}} already exists"
+
+["help.tpl.default"]
+other = "default"
+
+["connection.add.promptPort"]
+other = "local port to forward to (--service-port):"
+
+["connection.add.invalidPort"]
+other = "{{.Value}} is not a port; enter a number from 1 to 65535"
+
+["connection.remove.prompt"]
+other = "remove the local connection {{.Name}}?"
+
+["server.remove.prompt"]
+other = "remove the saved server {{.Name}}?"
+
+["config.remove.cancelled"]
+other = "cancelled; nothing was removed"
+
+["prompt.notListed"]
+other = "{{.Value}} is not in the list; enter its number or its name"
+
+["prompt.chooseConnection"]
+other = "connection [1-{{.Count}}]:"
+
+["prompt.chooseServer"]
+other = "server [1-{{.Count}}]:"
+
+["prompt.chooseTunnel"]
+other = "tunnel [1-{{.Count}}]:"
+
+["prompt.noConnections"]
+other = "no connections are configured; add one with qalum config connection add <name> --app <prefix> --service-port <port>"
+
+["prompt.noServers"]
+other = "no servers are configured; add one with qalum config server add <name> --host <host>"
+
+["prompt.noTunnels"]
+other = "no tunnels are running"
+
+["prompt.serverName"]
+other = "name for the new server:"
+
+["prompt.connectionName"]
+other = "name for the new connection:"
+
+["prompt.host"]
+other = "control host (--host):"
+
+["prompt.userID"]
+other = "user id:"
+
+["prompt.role"]
+other = "role:"
+
+["prompt.keyID"]
+other = "device key id:"
+
+["prompt.apiKeyID"]
+other = "API key id:"
+
+["admin.user.delete.prompt"]
+other = "delete user {{.ID}}? its tunnels close with it, and this cannot be undone"
+
+["admin.user.suspend.prompt"]
+other = "suspend user {{.ID}}? its tunnels close now"
+
+["admin.user.reject.prompt"]
+other = "reject the registration of {{.ID}}? it is deleted, and this cannot be undone"
+
+["admin.role.revoke.prompt"]
+other = "remove role {{.Role}} from user {{.ID}}?"
+
+["admin.role.delete.prompt"]
+other = "delete role {{.Role}}? every user holding it loses it, and this cannot be undone"
+
+["admin.devicekey.revoke.prompt"]
+other = "revoke device key {{.Key}} of user {{.ID}}? what it holds open closes now"
+
+["admin.apikey.revoke.prompt"]
+other = "revoke API key {{.Key}} of user {{.ID}}? what it holds open closes now"
+
+["admin.cancelled"]
+other = "cancelled; nothing was sent to the server"
+
+["admin.user.modify.nothing"]
+other = "nothing to change; pass --display-name"
+
+["admin.role.update.nothing"]
+other = "nothing to change; pass --name or --description"
+
+["admin.user.setPassword.prompt"]
+other = "set a new password for user {{.ID}}? they are signed out of the console everywhere"
+
+["admin.user.setPassword.mismatch"]
+other = "the two passwords are not the same; nothing was sent to the server"
+
+["admin.user.setPassword.none"]
+other = "no password was given; type it at the prompt, or pipe it in on stdin"
+
+["admin.audit.archive.prompt"]
+other = "archive the audit records before {{.Before}} and move them out of the trail? they stay in the server's archive directory"
+
+["admin.audit.archive.window"]
+other = "the retention window's cutoff"
+
+["admin.audit.export.truncated"]
+other = "the server sent only part of the audit export and no way to fetch the rest (it predates paged exports); narrow --since/--until, or upgrade the server"
+
+["prompt.newPassword"]
+other = "new password:"
+
+["prompt.newPasswordAgain"]
+other = "new password again:"
+
+["prompt.required"]
+other = "Required"
+
+["prompt.yes"]
+other = "Yes"
+
+["prompt.no"]
+other = "No"
+
+["error.invalidServerURL"]
+other = "{{.Value}} is not a server address; use https://host[:port], with no path, query or credentials"
+
+["error.invalidServerName"]
+other = "{{.Name}} cannot be used as a server name: it is empty or contains whitespace"
+
+["error.serverHostTaken"]
+other = "{{.Host}} is already saved as server {{.Name}}"
+
+["login.nameExisting"]
+other = "server {{.Server}} is already saved, so --name does not apply"
+
+["login.nameInvalid"]
+other = "{{.Name}} cannot be used as a server name: it is empty or contains whitespace"
+
+["login.nameTaken"]
+other = "a server named {{.Name}} is already saved"
+
+["login.namePrompt"]
+other = "Name to save this server under [{{.Default}}]:"
+
+["login.nameQuestion"]
+other = "Name to save this server under"
+
+["help.flag.name"]
+other = "name to save the server under; only for a server that is not saved yet"
+
+["help.completion.install"]
+other = "Install tab completion for your shell"
+
+["help.flag.uninstall"]
+other = "remove what install set up"
+
+["help.flag.no-descriptions"]
+other = "disable completion descriptions"
+
+["completion.install.detected"]
+other = "Detected shell: {{.Shell}} (name one to override: {{.Choices}})"
+
+["completion.install.unsupported"]
+other = "unsupported shell {{.Shell}}; choose one of: {{.Choices}}"
+
+["completion.install.noShell"]
+other = "cannot tell which shell you use; name one: qalum completion install <{{.Choices}}>"
+
+["completion.install.noPowershell"]
+other = "could not find PowerShell (pwsh or powershell) to locate its profile"
+
+["completion.install.badBlock"]
+other = "{{.Path}} has the start marker of the qalum completion block but no end marker; fix or remove it by hand. Nothing was changed"
+
+["completion.install.writeFailed"]
+other = "could not write {{.Path}}"
+
+["completion.install.script"]
+other = "Wrote the completion script: {{.Path}}"
+
+["completion.install.rc"]
+other = "Set up loading in {{.Path}}"
+
+["completion.install.done"]
+other = "Done. Open a new {{.Shell}} session for Tab completion to take effect."
+
+["completion.uninstall.rc"]
+other = "Removed loading from {{.Path}}"
+
+["completion.uninstall.script"]
+other = "Removed {{.Path}}"
+
+["completion.uninstall.nothing"]
+other = "Nothing to remove for {{.Shell}}"
+
+["completion.install.notOnPath"]
+other = "Warning: qalum is not on PATH, so Tab completion will not work until it is. This executable is {{.Exe}}; add {{.Dir}} to PATH (qalum did not change PATH)."
+
+["completion.install.otherOnPath"]
+other = "Warning: the qalum on PATH is {{.Found}}, not this executable ({{.Exe}}); Tab completion will ask {{.Found}}."
+
+["completion.install.addToPath"]
+other = "To add it, run:"
+
+# --- local config and automatic ports (CD-090 … CD-099) ---
+
+["help.config.init"]
+other = "Create a local config in this directory"
+
+["help.config.init.flag.server"]
+other = "a saved server to record in the local config"
+
+["help.config.init.flag.service-port"]
+other = "local upstream port, or auto for the port a server started in this directory listens on"
+
+["help.flag.service-dir"]
+other = "with auto: the subdirectory of the local config's root the server is started in"
+
+["help.flag.service-port-range"]
+other = "with auto: the ports to look in, as lo-hi"
+
+["table.source"]
+other = "SOURCE"
+
+["local.serverConflict"]
+other = "{{.File}} says server {{.Name}} is {{.Local}}, but your saved {{.Name}} is {{.User}}; a device key is filed by name, so qalum will not use yours for another address. Rename the server in one of the two."
+
+["local.unreadable"]
+other = "the local config {{.File}} cannot be used: {{.Err}}"
+
+["config.localOnly"]
+other = "{{.Name}} is defined in the local config {{.File}}; run it without --global to change it there"
+
+["config.useShadowed"]
+other = "saved; in this directory the local config {{.File}} still chooses server {{.Name}} (run it without --global to change the local config's choice)"
+
+["init.created"]
+other = "Created {{.File}}"
+
+["init.next"]
+other = "Next: start the local service, then run qalum connect {{.Name}}"
+
+["init.exists"]
+other = "a local config already exists at {{.File}}"
+
+["init.userConfig"]
+other = "{{.File}} is the user config, not a local config; run config init in the directory the local config is for"
+
+["init.shadows"]
+other = "this directory is under the local config at {{.Root}}; from here down the new config is used instead of that one"
+
+["init.noServer"]
+other = "no server is recorded and you have no current one; add --server, or run qalum login first"
+
+["init.invalidPort"]
+other = "{{.Value}} is not a port; give 1-65535, or auto"
+
+["init.flagsNeedName"]
+other = "--app, --service-port, --service-dir and --service-port-range describe a connection; give its name: config init <name>"
+
+["auto.outsideLocal"]
+other = "connection {{.Name}} has servicePort \"auto\", which only a local config may have: the port is looked for among servers started under the local config's root. Give a port, or put the connection in a local config: run it in that directory, without --global (qalum config init creates one)"
+
+["auto.badDir"]
+other = "serviceDir {{.Value}} must be a directory under the local config's root"
+
+["auto.badRange"]
+other = "servicePortRange {{.Value}} must be lo-hi, within 1-65535"
+
+["auto.remoteHost"]
+other = "an automatic port is looked for on this machine, and serviceHost {{.Value}} is another one"
+
+["auto.onlyField"]
+other = "{{.Value}} applies only to servicePort \"auto\""
+
+["auto.unsupported"]
+other = "finding the port automatically is not supported on this system; give servicePort a number"
+
+["auto.listFailed"]
+other = "could not list the listening ports: {{.Err}}"
+
+["auto.none"]
+other = "no server started in {{.Dir}} is listening; start the local service first"
+
+["auto.noneInRange"]
+other = "no server started in {{.Dir}} is listening on {{.Range}}; start the local service first"
+
+["auto.uninspected"]
+other = "{{.Count}} listening processes could not be inspected (another user's, or running as administrator); if the server is one of them, start it as yourself or give servicePort a number"
+
+["auto.choose"]
+other = "{{.Count}} servers started in {{.Dir}} are listening; which one should the tunnel forward to?"
+
+["auto.many"]
+other = "more than one server started in {{.Dir}} is listening:"
+
+["auto.manyHint"]
+other = "narrow it to one with serviceDir or servicePortRange in {{.File}}, or run interactively to choose"
+
+["connect.established.forwardAuto"]
+other = "forward   {{.Arrow}} {{.Proto}}://{{.Addr}}   auto: pid {{.PID}} {{.Process}}, {{.Dir}}"
+
+["doctor.auto.found"]
+other = "auto: port {{.Port}}, pid {{.PID}} {{.Process}}, started in {{.Dir}}"
+
+["doctor.auto.many"]
+other = "auto: servers started in {{.Dir}} listen on {{.Ports}}; connect will ask which, or fail without a terminal"
+
+["ps.status.waitingService"]
+other = "connected {{.Dot}} waiting for the local service"
+
+# --- inspect and replay (CD-100..CD-109) ---
+
+["inspect.notRunning"]
+other = "the daemon is not running; there are no recorded requests"
+
+["inspect.noSuchTunnel"]
+other = "no tunnel named {{.Name}} has a record"
+
+["inspect.noSuchExchange"]
+other = "{{.Name}} has no request #{{.ID}}: it was never recorded, or was dropped to make room"
+
+["inspect.enableNotRunning"]
+other = "no running tunnel named {{.Name}}; open it with qalum connect and --inspect"
+
+["inspect.enabled"]
+other = "recording {{.Name}}'s requests"
+
+["inspect.disabled"]
+other = "stopped recording {{.Name}}'s requests; what was recorded is kept"
+
+["inspect.cleared"]
+other = "cleared {{.Name}}'s recorded requests"
+
+["inspect.controlsExclusive"]
+other = "--enable, --disable and --clear are separate actions; give one"
+
+["inspect.bodyWhich"]
+other = "--body takes req or resp"
+
+["inspect.badID"]
+other = "{{.Value}} is not a request number; use the # column of qalum inspect <name>"
+
+["inspect.needsID"]
+other = "--body, --raw and --curl show one request; give its number"
+
+["inspect.badStatus"]
+other = "{{.Value}} is not a status filter; use a code or a class such as 404, 5xx or 2xx,4xx"
+
+["inspect.badPort"]
+other = "port {{.Value}} is out of range"
+
+["inspect.limitsNegative"]
+other = "--inspect-max-entries and --inspect-max-mb cannot be negative"
+
+["inspect.recording"]
+other = "recording"
+
+["inspect.notRecording"]
+other = "not recording"
+
+["inspect.fill"]
+other = "recorded {{.Count}} · {{.Bytes}}/{{.Max}}"
+
+["inspect.empty"]
+other = "no requests yet; add -f to see them as they arrive"
+
+["inspect.emptyOff"]
+other = "this tunnel is not recording; turn it on with qalum inspect {{.Name}} --enable"
+
+["inspect.messages"]
+other = "{{.Count}} msgs"
+
+["inspect.outcome.in_flight"]
+other = "in flight"
+
+["inspect.outcome.upstream_error"]
+other = "unreachable"
+
+["inspect.outcome.unavailable"]
+other = "no server"
+
+["inspect.outcome.cancelled"]
+other = "cancelled"
+
+["inspect.outcome.aborted"]
+other = "broke off"
+
+["inspect.outcome.upgraded"]
+other = "upgraded"
+
+["inspect.from"]
+other = "from {{.Addr}}"
+
+["inspect.replayOf"]
+other = "replay of #{{.ID}}"
+
+["inspect.request"]
+other = "Request"
+
+["inspect.response"]
+other = "Response"
+
+["inspect.decompressed"]
+other = "decompressed from {{.Enc}}"
+
+["inspect.compressedRaw"]
+other = "{{.Enc}}-compressed, shown as received"
+
+["inspect.truncated"]
+other = "cut off at {{.Kept}} of {{.Size}}"
+
+["inspect.binary"]
+other = "binary, {{.Size}} ({{.Type}})"
+
+["inspect.moreBody"]
+other = "… the rest is not shown; --body {{.Which}} prints all of it"
+
+["inspect.rewritten"]
+other = "rewritten for the caller (CD-003):"
+
+["inspect.websocket"]
+other = "WebSocket · {{.Count}} messages · ↑{{.In}} ↓{{.Out}}"
+
+["inspect.wsDropped"]
+other = "{{.Count}} older messages not kept"
+
+["inspect.wsClosed"]
+other = "closed {{.Code}} {{.Reason}}"
+
+["inspect.wsParseError"]
+other = "recording stopped: {{.Err}}"
+
+["inspect.curlNoBody"]
+other = "the body is binary or was cut off, so the command above leaves it out"
+
+["inspect.web.link"]
+other = "inspector page (sign-in link; works once, for {{.Seconds}} seconds):"
+
+["inspect.web.opened"]
+other = "opened in your browser"
+
+["inspect.web.noBrowser"]
+other = "could not open a browser here; open the link yourself"
+
+["inspect.web.portTaken"]
+other = "port {{.Port}} is in use by another program. Open the inspector page on {{.Free}} instead?"
+
+["inspect.web.portInUse"]
+other = "the inspector page did not start: port {{.Port}} is in use by another program. Recording goes on, and qalum inspect still shows it."
+
+["inspect.web.portHint"]
+other = "qalum inspect --web --port {{.Free}}   (or set \"inspectPort\" in ~/.qalum/config)"
+
+["inspect.web.revoked"]
+other = "inspector page sessions signed out: {{.Count}}"
+
+["replay.badHeader"]
+other = "{{.Value}} is not a header; write it as \"Name: value\""
+
+["replay.bodyFile"]
+other = "cannot read {{.File}}: {{.Err}}"
+
+["replay.notTruncated"]
+other = "#{{.ID}} cannot be replayed as it was: its body was cut off when recorded. Send a whole body with --body-file."
+
+["replay.notUpgrade"]
+other = "#{{.ID}} was an upgrade (WebSocket), which cannot be replayed"
+
+["replay.needsYes"]
+other = "{{.Method}} is not idempotent and nobody can be asked; pass --yes to send it again"
+
+["replay.confirm"]
+other = "Replay #{{.ID}} {{.Method}} → {{.Target}} ({{.Size}})? {{.Method}} is not idempotent: sending it again may repeat its side effects."
+
+["replay.cancelled"]
+other = "not sent"
+
+["replay.failed"]
+other = "the application could not be reached: {{.Err}}"
+
+["replay.original"]
+other = "original #{{.ID}}"
+
+["replay.this"]
+other = "replay #{{.ID}}"
+
+["replay.body"]
+other = "response"
+
+["replay.seeIt"]
+other = "details: {{.Command}}"
+
+["connect.established.inspect"]
+other = "inspect   on {{.Dot}} qalum inspect {{.Name}}"
+
+["connect.established.inspectLocal"]
+other = "inspect   on (from the local config) {{.Dot}} qalum inspect {{.Name}}"
+
+["table.id"]
+other = "#"
+
+["table.time"]
+other = "TIME"
+
+["table.method"]
+other = "METHOD"
+
+["table.path"]
+other = "PATH"
+
+["table.duration"]
+other = "DURATION"
+
+["table.size"]
+other = "SIZE"
+
+["help.inspect"]
+other = "Show the requests a tunnel forwarded"
+
+["help.replay"]
+other = "Send a recorded request to the application again"
+
+["help.inspect.flag.json"]
+other = "emit JSON output"
+
+["help.inspect.flag.follow"]
+other = "show new requests as they finish"
+
+["help.inspect.flag.status"]
+other = "only these statuses, such as 5xx, 404 or 2xx,4xx"
+
+["help.inspect.flag.path"]
+other = "only paths containing this text"
+
+["help.inspect.flag.last"]
+other = "only the most recent N requests"
+
+["help.inspect.flag.enable"]
+other = "start recording a running tunnel's requests"
+
+["help.inspect.flag.disable"]
+other = "stop recording, keeping what was recorded"
+
+["help.inspect.flag.clear"]
+other = "forget every recorded request"
+
+["help.inspect.flag.body"]
+other = "print only one body, req or resp, as received"
+
+["help.inspect.flag.raw"]
+other = "show bodies as received, without decompressing or laying out"
+
+["help.inspect.flag.curl"]
+other = "print a curl command that sends the request again"
+
+["help.inspect.flag.web"]
+other = "open the inspector page in a browser"
+
+["help.inspect.flag.revoke"]
+other = "with --web: sign every browser out of the inspector page"
+
+["help.inspect.flag.no-open"]
+other = "with --web: print the sign-in link without opening a browser"
+
+["help.inspect.flag.port"]
+other = "with --web: the port to start the page on (default inspectPort, or 4653)"
+
+["help.replay.flag.yes"]
+other = "send a request that is not idempotent without asking"
+
+["help.replay.flag.json"]
+other = "emit JSON output"
+
+["help.replay.flag.method"]
+other = "send with this method instead"
+
+["help.replay.flag.path"]
+other = "send to this path (and query) instead"
+
+["help.replay.flag.header"]
+other = "set a header, \"Name: value\"; repeat for more"
+
+["help.replay.flag.remove-header"]
+other = "leave out this header; repeat for more"
+
+["help.replay.flag.body-file"]
+other = "send this file as the body (- for standard input)"
+
+["help.connect.flag.inspect"]
+other = "record this tunnel's requests for qalum inspect"
+
+["help.flag.inspect"]
+other = "record this connection's requests for qalum inspect"
+
+["help.flag.inspect-max-entries"]
+other = "how many recorded requests to keep (0 = 100)"
+
+["help.flag.inspect-max-mb"]
+other = "how many megabytes of recorded requests to keep (0 = 32)"
+
+# --- which config a command writes (CD-093) ---
+
+["help.flag.global"]
+other = "the user config (~/.qalum/config) only, as git config --global"
+
+["help.flag.local"]
+other = "the local config (the nearest .qalum/config) only; under a local config, writes go there anyway"
+
+["help.connect.flag.global"]
+other = "save a new connection to the user config (~/.qalum/config)"
+
+["help.connect.flag.local"]
+other = "save a new connection to the local config (the nearest .qalum/config); the default under one"
+
+["help.connect.flag.no-check"]
+other = "open even if nothing listens on the service port yet (a connection of the user config always does)"
+
+["help.config.connection.add.flag.service-port"]
+other = "local upstream port, or auto in a local config"
+
+["help.config.connection.modify.flag.service-port"]
+other = "local upstream port, or auto in a local config"
+
+["local.none"]
+other = "no local config in {{.Dir}} or any directory above it; create one with qalum config init"
+
+["local.askInit"]
+other = "There is no local config in {{.Dir}} or above it. Create one here (qalum config init)?"
+
+["config.userOnly"]
+other = "{{.Name}} is in the user config, not the local config {{.File}}; add --global to change it"
+
+["config.scopeExclusive"]
+other = "--global and --local are mutually exclusive"
+
+["connect.scopeWithoutSave"]
+other = "--global and --local say where a new connection is saved, and nothing is saved here: {{.Name}} is already saved, or --no-save was given"
+
+# --- Qalum Remote (RM-050..RM-054, RM-063) ---
+
+["help.remote"]
+other = "Let a server's web console open and close connections on this machine"
+
+["help.remote.allow"]
+other = "Allow a local config connection to be opened and closed remotely, or put back one of the user config"
+
+["help.remote.allow.flag.local"]
+other = "the connection of the local config found from this directory up"
+
+["help.remote.allow.flag.global"]
+other = "the connection of the user config (~/.qalum/config)"
+
+["help.remote.allow.flag.server"]
+other = "for a connection of the user config: the server it is put back for (defaults to the current one)"
+
+["help.remote.allow.flag.yes"]
+other = "allow a local config connection without asking; needed where nobody can be asked"
+
+["help.remote.disallow"]
+other = "Take a connection of the user config out of a server's Remote, or withdraw a local config connection's approval"
+
+["help.remote.disallow.flag.local"]
+other = "the connection allowed from the local config found from this directory up"
+
+["help.remote.disallow.flag.global"]
+other = "the connection of the user config (~/.qalum/config)"
+
+["help.remote.disallow.flag.server"]
+other = "for a connection of the user config: the server it is taken out of (defaults to the current one)"
+
+["help.remote.on"]
+other = "Turn Remote on for a server, pairing this machine with it first if needed"
+
+["help.remote.off"]
+other = "Turn Remote off for a server; the tunnels it opened close, and the pairing is kept"
+
+["help.remote.manage"]
+other = "Let a server's web console add, change and remove the user config's connections on this machine, or stop it"
+
+["help.remote.status"]
+other = "Show pairing, whether Remote is on, its connection and the connections it may open and close"
+
+["help.remote.status.flag.server"]
+other = "only this server (default: every server Remote is set up for)"
+
+["help.admin.remote"]
+other = "Qalum Remote: the system default and the paired devices"
+
+["help.admin.remote.default"]
+other = "Show, or set, whether accounts that follow the system default may use Remote"
+
+["help.admin.remote.devices"]
+other = "List every paired device, optionally only those not seen since a time"
+
+["help.admin.remote.devices.flag.seen-before"]
+other = "RFC3339: only devices last seen before this"
+
+["help.admin.remote.revoke"]
+other = "Revoke a device's pairing and delete the device"
+
+["help.admin.user.remote"]
+other = "Set whether a user may use Remote: follow the system default, allow or deny"
+
+["prompt.remoteDeviceID"]
+other = "device id:"
+
+["prompt.remoteAccess"]
+other = "Remote for this user:"
+
+["admin.remote.default.prompt"]
+other = "deny Remote to every account that follows the system default? their pairings are revoked now"
+
+["admin.user.remote.prompt"]
+other = "deny Remote to user {{.ID}}? their pairings are revoked now"
+
+["admin.remote.revoke.prompt"]
+other = "revoke and delete device {{.ID}}? it has to pair again to be used"
+
+["admin.remote.badValue"]
+other = "{{.Value}} is not one of: {{.Allowed}}"
+
+["remote.where.global"]
+other = "the user config"
+
+["remote.where.local"]
+other = "the local config at {{.Dir}}"
+
+["remote.noConnection"]
+other = "no connection named {{.Name}} in {{.Where}}"
+
+["error.noServerChosen"]
+other = "no server selected; pass --server, or choose one with qalum config server use"
+
+["remote.allow.auto"]
+other = "{{.Name}} forwards to an automatic port, which cannot be opened remotely; give it a fixed servicePort"
+
+["remote.allow.noneAllowable"]
+other = "no connection can be allowed: one with an automatic port cannot be controlled remotely"
+
+["remote.allow.unresolved"]
+other = "{{.Host}} cannot be resolved ({{.Err}}); only a target that resolves can be allowed"
+
+["remote.allow.forbidden"]
+other = "{{.Host}} resolves to {{.IP}}, a link-local, unspecified, multicast or cloud metadata address, which remote control never opens"
+
+["remote.allow.summary"]
+other = "every server whose Remote is on will be able to open and close {{.Name}} ({{.Where}}) from its web console:"
+
+["remote.allow.target"]
+other = "  target     {{.Host}}, port {{.Port}}"
+
+["remote.allow.addresses"]
+other = "  addresses  {{.Addresses}}"
+
+["remote.allow.prompt"]
+other = "Allow this?"
+
+["remote.allow.needsYes"]
+other = "nobody can be asked to confirm; pass --yes to allow {{.Name}}"
+
+["remote.allow.cancelled"]
+other = "not allowed; nothing was changed"
+
+["remote.allow.tooMany"]
+other = "{{.Max}} local config connections are already allowed, the most a server can list"
+
+["remote.allow.done"]
+other = "allowed: every server whose Remote is on can open and close {{.Name}} ({{.Where}})"
+
+["remote.allow.notOn"]
+other = "Remote is not on for {{.Server}}; turn it on with qalum remote on --server {{.Server}}"
+
+["remote.allow.noneOn"]
+other = "Remote is not on for any server; turn it on with qalum remote on"
+
+["remote.allow.globalDone"]
+other = "put back: {{.Server}} can open and close {{.Name}} (the user config) again while Remote is on"
+
+["remote.allow.globalAlready"]
+other = "{{.Name}} is a connection of the user config, which {{.Server}} can open and close while Remote is on; nothing to allow"
+
+["remote.disallow.none"]
+other = "{{.Name}} is not allowed for remote control in {{.Where}}"
+
+["remote.disallow.ambiguous"]
+other = "{{.Name}} is allowed in more than one place ({{.List}}); say which with --local in that directory, or --global"
+
+["remote.disallow.choose"]
+other = "{{.Name}} is allowed in more than one place; which one to withdraw?"
+
+["remote.disallow.noneHere"]
+other = "nothing here can be disallowed: no connection of the user config is operable and no local config connection is allowed"
+
+["remote.disallow.done"]
+other = "no longer allowed: no server can open or close {{.Name}} ({{.Where}})"
+
+["remote.disallow.globalDone"]
+other = "taken out: {{.Server}} no longer lists or opens {{.Name}} (the user config); a tunnel its Remote opened is closed. qalum remote allow {{.Name}} puts it back"
+
+["remote.disallow.globalAlready"]
+other = "{{.Name}} is already taken out of {{.Server}}'s Remote"
+
+["remote.on.notLoggedIn"]
+other = "this machine has no approved device key for {{.Server}}; run qalum login {{.Server}} first"
+
+["remote.on.done"]
+other = "Remote is on for {{.Server}}: its web console can open and close the user config's connections and the local config connections you allowed"
+
+["remote.on.hint"]
+other = "see where it stands with qalum remote status --server {{.Server}}"
+
+["remote.pair.start"]
+other = "Pairing this machine with {{.Server}}. Confirm it in the web console, signed in as the account this machine logged in as:"
+
+["remote.pair.code"]
+other = "Enter this code there: {{.Code}}"
+
+["remote.pair.waiting"]
+other = "Waiting for confirmation (Ctrl-C cancels)..."
+
+["remote.pair.cancelled"]
+other = "pairing cancelled; nothing was saved"
+
+["remote.pair.expired"]
+other = "the pairing expired before it was confirmed; run qalum remote on again"
+
+["remote.pair.revoked"]
+other = "the pairing was cancelled in the web console"
+
+["remote.pair.badAnswer"]
+other = "the server's answer to the pairing is not one this CLI understands: {{.Err}}"
+
+["remote.pair.done"]
+other = "paired with {{.Server}} as device {{.Device}}"
+
+["remote.off.done"]
+other = "Remote is off for {{.Server}}; the tunnels it opened are closed, and the pairing is kept"
+
+["remote.off.saved"]
+other = "Remote is off for {{.Server}}; no daemon is running, and the next one starts with it off"
+
+["remote.status.none"]
+other = "Remote is not set up on this machine; turn it on with qalum remote on"
+
+["remote.status.off"]
+other = "Remote is off"
+
+["remote.status.connecting"]
+other = "Remote is on, connecting"
+
+["remote.status.connected"]
+other = "Remote is on, connected since {{.Since}}"
+
+["remote.status.retrying"]
+other = "Remote is on, not connected; retrying"
+
+["remote.status.notRunning"]
+other = "Remote is on; no daemon is running, and the next one connects"
+
+["remote.status.paired"]
+other = "paired as device {{.Device}}"
+
+["remote.status.unpaired"]
+other = "not paired; qalum remote on --server {{.Server}} pairs it"
+
+["remote.status.lastError"]
+other = "last error: {{.Error}}"
+
+["remote.status.noConnections"]
+other = "nothing to open or close: no connection of the user config, and no local config connection allowed"
+
+["remote.status.allowed"]
+other = "allowed: {{.Name}} ({{.Where}}) -> {{.Target}}"
+
+["remote.status.excluded"]
+other = "excluded: {{.Name}} ({{.Where}}) -> {{.Target}}; qalum remote allow {{.Name}} --server {{.Server}} puts it back"
+
+["remote.status.stale"]
+other = "its target changed since it was allowed, or it is gone; not offered until allowed again: qalum remote allow {{.Name}}"
+
+["remote.status.manageOn"]
+other = "connection management: on (the console may add, change and remove the user config's connections)"
+
+["remote.status.manageOff"]
+other = "connection management: off"
+
+["remote.manage.on"]
+other = "{{.Server}}'s console may now add, change and remove the user config's connections on this machine; a connection it saves can only forward to this machine (localhost, 127.0.0.1 or ::1)"
+
+["remote.manage.alreadyOn"]
+other = "{{.Server}}'s console may already add, change and remove the user config's connections on this machine"
+
+["remote.manage.off"]
+other = "{{.Server}}'s console may no longer add, change or remove connections on this machine"
+
+["remote.manage.alreadyOff"]
+other = "{{.Server}}'s console already may not add, change or remove connections on this machine"
+
+["remote.manage.remoteOff"]
+other = "Remote is not on for {{.Server}}; this takes effect once it is: qalum remote on --server {{.Server}}"
+
+["daemon.status.idleRemote"]
+other = "idle       no countdown; Remote is on"
+
+["daemon.status.idleDisabled"]
+other = "idle       no countdown; started with --no-idle-shutdown (boot entry)"
+
+["remote.daemonTooOld"]
+other = "the daemon running for this config home is from a qalum without Remote"
+
+["prompt.renameConnection"]
+other = "new name for {{.Name}}:"
+
+["connection.rename.done"]
+other = "renamed connection {{.Old}} to {{.New}}"
+
+["connection.rename.invalidName"]
+other = "{{.Name}} cannot be a connection name"
+
+["connection.rename.tunnelRunning"]
+other = "a tunnel is running under {{.Name}}; close it first: {{.Command}}"
+
+["connection.rename.shadowedByLocal"]
+other = "the local config {{.File}} also has a connection named {{.Name}}; under it, that one is used instead of this one"
+
+["connection.rename.shadowsUser"]
+other = "the user config also has a connection named {{.Name}}; under the local config {{.File}}, this one is used instead of that one"
+
+["connection.rename.prepareFailed"]
+other = "nothing was renamed: remote.json could not be updated: {{.Err}}"
+
+["connection.rename.remoteFailed"]
+other = "{{.Old}} was renamed to {{.New}} in the config, but remote.json could not be fully updated: {{.Err}}. {{.New}} is excluded from every server {{.Old}} was excluded from; {{.Old}}'s records in remote.json were not removed, and a local config connection is not allowed under the new name until qalum remote allow"
+
+["connection.rename.stateFailed"]
+other = "{{.Old}} was renamed to {{.New}} in the config and in remote.json, but daemon-state.json could not be updated: {{.Err}}. Whether it was stopped, and the server it last ran on, stay under the old name"
+
+# --- CLI plugins (CD-129) ---
+
+["help.tpl.pluginMark"]
+other = "* marks a plugin: a separate program, not a built-in command"
+
+["help.tpl.invalidPlugins"]
+other = "Invalid Plugins:"
+
+["plugin.invalid.name"]
+other = "the name must be a lower-case letter followed by lower-case letters and digits (^[a-z][a-z0-9]*$)"
+
+["plugin.invalid.builtin"]
+other = "a built-in command has this name"
+
+["plugin.invalid.metadataFailed"]
+other = "could not get its metadata ({{.Command}}): {{.Err}}"
+
+["plugin.invalid.metadataInvalid"]
+other = "its metadata is not valid JSON: {{.Err}}"
+
+["plugin.invalid.schemaVersion"]
+other = "SchemaVersion {{.Version}} is not supported: it must be 0.x.y or 1.x.y"
+
+["plugin.dir.relative"]
+other = "cliPluginsExtraDirs: not an absolute path; ignored"
+
+["plugin.dir.unreadable"]
+other = "plugin directory cannot be read: {{.Err}}"
+
+["plugin.dir.executable"]
+other = "the directory of the qalum executable is unknown, so its cli-plugins is not searched: {{.Err}}"
+
+["plugin.runFailed"]
+other = "plugin {{.Name}} ({{.Path}}) could not be run: {{.Err}}"

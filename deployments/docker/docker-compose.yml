@@ -1,0 +1,45 @@
+# D1 — Docker (CI path, no edge proxy)
+#
+# TLS-001/TLS-002: qalum-server runs directly on loopback. No port 443
+# ownership. No proxy hop assumed. The server operates over plain HTTP for
+# local/CI testing — public TLS is a Deployment responsibility.
+#
+# Run: docker compose up -d
+# Then: qalum connect demo --server http://127.0.0.1:18080
+#
+# EP-012 NOTE: trustedProxies is empty here (no proxy hop). Adjust to match
+# the real network if placing this behind a proxy.
+
+# An explicit project name so the deployment never inherits the directory's.
+# It must also differ from every other deployment's: same project + same
+# service name means `docker compose up` here REPLACES that deployment's
+# container, silently swapping its config and its networks.
+name: qalum
+
+services:
+  qalum-server:
+    image: qalum-server:latest
+    build:
+      context: ../..
+      dockerfile: deployments/docker/Dockerfile
+    ports:
+      - "127.0.0.1:18080:18080"  # public listener — loopback only (G-1)
+      - "127.0.0.1:18081:18081"  # admin listener — OBS-003 separate
+    volumes:
+      # config.container.yaml, not config.yaml.example: a published port
+      # NATs to the container bridge address, so a container-loopback bind
+      # is unreachable from the host. See that file's header.
+      - ./config.container.yaml:/etc/qalum/config.yaml:ro
+      - qalum-data:/var/lib/qalum
+    # No `-config` flag on purpose: the image sets
+    # QALUM_SERVER_CONFIG=/etc/qalum/config.yaml, and a flag here would
+    # outrank it — making a QALUM_SERVER_CONFIG override silently inert.
+    # Override the path with `environment:`, not `command:`.
+    healthcheck:
+      test: ["CMD", "wget", "-q", "--spider", "http://127.0.0.1:18081/healthz"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+
+volumes:
+  qalum-data:

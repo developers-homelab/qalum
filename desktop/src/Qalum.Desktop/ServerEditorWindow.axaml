@@ -1,0 +1,11 @@
+<Window xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:l="using:Qalum.Desktop.Localization" x:Class="Qalum.Desktop.ServerEditorWindow" Title="{l:T serverEditor.window}" Width="520" SizeToContent="Height" CanResize="False" WindowStartupLocation="CenterOwner">
+  <StackPanel Margin="28" Spacing="14">
+    <TextBlock Text="{Binding ServerEditor.Title}" FontSize="22" FontWeight="SemiBold" />
+    <TextBlock x:Name="EditorIntro" Text="{Binding ServerEditor.Intro}" Classes="muted" TextWrapping="Wrap" />
+    <StackPanel Spacing="6"><TextBlock Text="{l:T common.name}" /><TextBox x:Name="NameInput" Text="{Binding ServerEditor.Name}" IsEnabled="{Binding ServerEditor.IsNew}" PlaceholderText="work" AutomationProperties.Name="{l:T serverEditor.nameName}" /></StackPanel>
+    <StackPanel Spacing="6"><TextBlock Text="{l:T serverEditor.host}" /><TextBox x:Name="HostInput" Text="{Binding ServerEditor.Host}" PlaceholderText="https://qalum.example.com" AutomationProperties.Name="{l:T serverEditor.hostName}" /></StackPanel>
+    <CheckBox x:Name="LoginAfterSaveInput" Content="{l:T serverEditor.loginAfterSave}" IsChecked="{Binding ServerEditor.LoginAfterSave}" IsVisible="{Binding ServerEditor.OffersLogin}" AutomationProperties.Name="{l:T serverEditor.loginAfterSave}" />
+    <TextBlock x:Name="EditorStatus" Text="{Binding ServerEditor.Status}" Foreground="{DynamicResource Danger}" TextWrapping="Wrap" />
+    <StackPanel Orientation="Horizontal" Spacing="10" HorizontalAlignment="Right"><Button Content="{l:T common.cancel}" IsCancel="True" Command="{Binding CancelServerEditCommand}" /><Button x:Name="SaveButton" Content="{l:T common.save}" Classes="primary" IsDefault="True" Command="{Binding SaveServerCommand}" IsEnabled="{Binding ServerEditor.CanSave}" /></StackPanel>
+  </StackPanel>
+</Window>

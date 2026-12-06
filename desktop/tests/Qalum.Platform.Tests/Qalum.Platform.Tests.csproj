@@ -1,0 +1,17 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <IsPackable>false</IsPackable>
+    <IsTestProject>true</IsTestProject>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.14.1" />
+    <PackageReference Include="xunit" Version="2.9.3" />
+    <PackageReference Include="xunit.runner.visualstudio" Version="3.1.4" PrivateAssets="all" />
+    <!-- Compile the UI-independent services directly: platform checks need no renderer or OS registration. -->
+    <Compile Include="../../src/Qalum.Desktop/Services/*.cs" Exclude="../../src/Qalum.Desktop/Services/AppearanceService.cs" Link="Services/%(Filename)%(Extension)" />
+    <!-- The services word some texts in Desktop's language: the catalogues (no renderer needed) come along. -->
+    <Compile Include="../../src/Qalum.Desktop/Localization/Text.cs" Link="Localization/Text.cs" />
+    <EmbeddedResource Include="../../src/Qalum.Desktop/Localization/*.json" Link="Localization/%(Filename)%(Extension)" LogicalName="Qalum.Desktop.Localization.%(Filename).json" />
+    <Using Include="Xunit" />
+  </ItemGroup>
+</Project>

@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>qalum inspect</title>
+<link rel="stylesheet" href="/assets/app.css">
+</head>
+<body>
+<header class="bar">
+  <div class="brand"><span class="dot" aria-hidden="true"></span>qalum <span class="muted" data-t="title">inspect</span></div>
+  <label class="tunnel-pick"><span class="sr" data-t="tunnel">Tunnel</span>
+    <select id="tunnel"></select>
+  </label>
+  <div id="route" class="route mono"></div>
+  <span id="recording" class="pill"></span>
+  <div class="spacer"></div>
+  <button id="clear" type="button" data-t="clear">Clear</button>
+  <div class="export">
+    <button id="export-json" type="button" data-t="exportJson">Export JSON</button>
+    <button id="export-har" type="button" data-t="exportHar">Export HAR</button>
+  </div>
+</header>
+<main class="split">
+  <section class="list" aria-labelledby="list-title">
+    <h2 id="list-title" class="sr" data-t="requests">Requests</h2>
+    <div class="filter"><input id="filter" type="search" autocomplete="off" data-tp="filter"></div>
+    <p id="empty" class="empty" hidden></p>
+    <ol id="rows" class="rows"></ol>
+    <div class="more" hidden><button id="more" type="button" data-t="loadMore">Load more</button></div>
+  </section>
+  <section id="detail" class="detail" aria-live="polite"></section>
+</main>
+<div id="modal" class="modal" hidden></div>
+<script src="/assets/app.js"></script>
+</body>
+</html>

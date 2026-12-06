@@ -1,0 +1,271 @@
+# Release pipeline for qalum (docs/RELEASING.md).
+#
+# Triggered by pushing a release tag:
+#   X.Y, X.Y.0       release X.Y.0
+#   X.Y.0-beta.N     beta N of X.Y.0
+#   X.Y.Z            bug-fix release (Z >= 1) on top of release X.Y
+#
+# Publishes:
+#   - Binaries & Desktop archives + SHA256SUMS to GitHub Releases
+#   - Multi-arch server image (linux/amd64, linux/arm64) to GHCR:
+#     ghcr.io/<owner>/qalum-server:<version> (plus :<X.Y> for tag X.Y)
+
+name: release
+
+on:
+  push:
+    tags:
+      - '[0-9]*'
+
+permissions:
+  contents: read
+
+jobs:
+  version:
+    name: validate tag & version
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    outputs:
+      version: ${{ steps.check.outputs.version }}
+      image_tags: ${{ steps.check.outputs.image_tags }}
+      prerelease: ${{ steps.check.outputs.prerelease }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - name: validate release tag
+        id: check
+        run: |
+          sh ci/release-version.sh "${GITHUB_REF_NAME}"
+          version="$(cat .release/version)"
+          image_tags="$(cat .release/qalum-server.tags)"
+          prerelease=false
+          case "$version" in
+            *-beta.*) prerelease=true ;;
+          esac
+          {
+            echo "version=$version"
+            echo "image_tags=$image_tags"
+            echo "prerelease=$prerelease"
+          } >> "$GITHUB_OUTPUT"
+
+  test:
+    name: verify Go & Desktop tests
+    needs: version
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+
+      - name: gofmt, vet, unit tests
+        run: |
+          unformatted="$(gofmt -l .)"
+          if [ -n "$unformatted" ]; then
+            echo "::error::gofmt would reformat these files:"
+            echo "$unformatted"
+            exit 1
+          fi
+          go vet ./...
+          go vet -tags integration ./...
+          go test -count=1 ./...
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+
+      - name: desktop tests
+        working-directory: desktop
+        run: dotnet test Qalum.Desktop.slnx -c Release --artifacts-path artifacts/ci-test
+
+  build-go:
+    name: build Go binaries & console
+    needs: [version, test]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: web/console/package-lock.json
+
+      - name: build web console
+        working-directory: web/console
+        run: |
+          npm ci
+          npm run build
+
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+
+      - name: verify embedded console (CN-072)
+        run: QALUM_RELEASE=1 go test -count=1 ./internal/console/assets/
+
+      - name: build release binaries
+        env:
+          RELEASE_VERSION: ${{ needs.version.outputs.version }}
+        run: |
+          mkdir -p .release
+          printf '%s\n' "$RELEASE_VERSION" > .release/version
+          sh ci/build-binaries.sh cli
+          sh ci/build-binaries.sh compose
+          sh ci/build-binaries.sh server
+
+      - name: upload Go release files
+        uses: actions/upload-artifact@v7
+        with:
+          name: go-release-files
+          path: .release/files/*
+          if-no-files-found: error
+
+      - name: upload server image binaries
+        uses: actions/upload-artifact@v7
+        with:
+          name: server-image-bins
+          path: .release/image
+          if-no-files-found: error
+
+  build-desktop:
+    name: build Desktop packages
+    needs: [version, test]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+
+      - name: publish & package Desktop (6 RIDs)
+        env:
+          RELEASE_VERSION: ${{ needs.version.outputs.version }}
+        run: |
+          sh desktop/scripts/publish.sh "$RELEASE_VERSION"
+          python3 desktop/scripts/package.py --version "$RELEASE_VERSION" --output .release/files
+
+      - name: upload Desktop packages
+        uses: actions/upload-artifact@v7
+        with:
+          name: desktop-release-files
+          path: .release/files/*
+          if-no-files-found: error
+
+  release-image:
+    name: push GHCR image
+    needs: [version, build-go]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: download server image binaries
+        uses: actions/download-artifact@v8
+        with:
+          name: server-image-bins
+          path: .release/image
+
+      - name: resolve GHCR tags
+        id: meta
+        env:
+          OWNER: ${{ github.repository_owner }}
+          IMAGE_TAGS: ${{ needs.version.outputs.image_tags }}
+        run: |
+          owner_lc="$(printf '%s' "$OWNER" | tr '[:upper:]' '[:lower:]')"
+          repo="ghcr.io/${owner_lc}/qalum-server"
+          {
+            echo "tags<<EOF"
+            printf '%s\n' "$IMAGE_TAGS" | tr ',' '\n' | while IFS= read -r t; do
+              [ -n "$t" ] && printf '%s:%s\n' "$repo" "$t"
+            done
+            echo "EOF"
+          } >> "$GITHUB_OUTPUT"
+
+      - name: set up QEMU
+        uses: docker/setup-qemu-action@v4
+        with:
+          platforms: arm64
+
+      - name: set up Docker Buildx
+        uses: docker/setup-buildx-action@v4
+
+      - name: log in to GHCR
+        uses: docker/login-action@v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: build & push release image
+        uses: docker/build-push-action@v7
+        with:
+          context: .
+          file: deployments/docker/Dockerfile
+          target: release
+          platforms: linux/amd64,linux/arm64
+          push: true
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: |
+            org.opencontainers.image.source=https://github.com/${{ github.repository }}
+            org.opencontainers.image.licenses=Apache-2.0
+            org.opencontainers.image.version=${{ needs.version.outputs.version }}
+
+  github-release:
+    name: publish GitHub Release
+    needs: [version, build-go, build-desktop, release-image]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: download Go release files
+        uses: actions/download-artifact@v8
+        with:
+          name: go-release-files
+          path: .release/files
+
+      - name: download Desktop packages
+        uses: actions/download-artifact@v8
+        with:
+          name: desktop-release-files
+          path: .release/files
+
+      - name: generate SHA256SUMS
+        run: |
+          cd .release/files
+          sha256sum qalum-* > SHA256SUMS
+          cat SHA256SUMS
+
+      - name: create or update GitHub Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ github.ref_name }}
+          VERSION: ${{ needs.version.outputs.version }}
+          PRERELEASE: ${{ needs.version.outputs.prerelease }}
+        run: |
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" .release/files/* --clobber
+          else
+            extra=""
+            if [ "$PRERELEASE" = "true" ]; then
+              extra="--prerelease"
+            fi
+            # shellcheck disable=SC2086
+            gh release create "$TAG" .release/files/* \
+              --title "v$VERSION" \
+              --notes-file RELEASE-NOTE.md \
+              $extra
+          fi

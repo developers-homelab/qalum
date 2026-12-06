@@ -1,0 +1,267 @@
+# en.toml — the compose plugin's English messages (CD-063). English is the
+# fallback for a key another catalogue lacks (CD-064); every key here must be
+# in zh-TW.toml and ja.toml too (CD-065, i18n_test.go).
+
+["metadata.short"]
+other = "Run the stack of connections a qalum-compose.yaml describes"
+
+["usage.main"]
+other = '''
+Usage:  qalum compose [-f <file>] <command> [options]
+
+Run the stack a qalum-compose.yaml describes: its connections, opened
+together in dependency order by the qalum daemon.
+
+Commands:
+  up       Add the stack and open its connections
+  down     Close the stack's tunnels
+  ps       List the stack's connections and their state
+  logs     Show the logs of the stack's tunnels
+  config   Show the stack as the daemon reads it; add and open nothing
+
+Options:
+  -f, --file <file>   The stack file (default: the nearest qalum-compose.yaml
+                      in the current directory or above it)
+  -h, --help          Show this help
+
+Run 'qalum compose <command> --help' for a command's options.'''
+
+["usage.up"]
+other = '''
+Usage:  qalum compose up [options] [<connection>...]
+
+Add the stack to the daemon and open its connections in dependency order:
+those named and what they depend on, or every connection without a profile
+and those of --profile. Attached by default: the tunnels' states and logs
+follow, and Ctrl-C closes the tunnels this run opened.
+
+Options:
+  -d, --detach           Return once all are connected; the daemon keeps them
+      --profile <name>   Also open the connections of this profile (repeatable)
+      --server <name>    The server for every connection
+  -f, --file <file>      The stack file'''
+
+["usage.down"]
+other = '''
+Usage:  qalum compose down [options]
+
+Close the stack's tunnels in reverse dependency order, whoever opened them.
+The stack stays added and can go up again.
+
+Options:
+      --remove-orphans   Also close the tunnels of connections no longer in the file
+  -f, --file <file>      The stack file'''
+
+["usage.ps"]
+other = '''
+Usage:  qalum compose ps [options]
+
+List the stack's connections: tunnel, state and public address.
+
+Options:
+  -f, --file <file>   The stack file'''
+
+["usage.logs"]
+other = '''
+Usage:  qalum compose logs [options] [<connection>...]
+
+Show the logs of the stack's open tunnels, each line after its connection.
+
+Options:
+  -f, --follow        Keep following new lines until Ctrl-C
+      --file <file>   The stack file (or -f before the command:
+                      qalum compose -f <file> logs)'''
+
+["usage.config"]
+other = '''
+Usage:  qalum compose config [options]
+
+Show the stack as the daemon reads and checks it, as JSON. Nothing is added
+or opened.
+
+Options:
+  -f, --file <file>   The stack file'''
+
+["usage.flag"]
+other = "{{.Err}}"
+
+["usage.unknownCommand"]
+other = "unknown command \"{{.Name}}\" for \"qalum compose\""
+
+["usage.emptyValue"]
+other = "{{.Flag}} needs a value"
+
+["usage.emptyConnection"]
+other = "a connection name cannot be empty"
+
+["usage.noArguments"]
+other = "qalum compose {{.Command}} takes no connection names: {{.Args}}"
+
+["cwd.unreadable"]
+other = "cannot read the current directory: {{.Err}}"
+
+["daemon.noEndpoint"]
+other = "cannot work out where the qalum daemon listens: {{.Err}}"
+
+["daemon.notRunning"]
+other = "the qalum daemon is not running. Start it, then run this again:"
+
+["daemon.tooOld"]
+other = "the running qalum daemon speaks API {{.Min}} to {{.Max}}; qalum compose needs {{.Want}}. Restart the daemon so the qalum installed now runs it:"
+
+["daemon.tooNew"]
+other = "the running qalum daemon speaks API {{.Min}} to {{.Max}}; this qalum compose speaks {{.Want}}. Install the plugin that comes with this qalum."
+
+["daemon.failed"]
+other = "could not talk to the qalum daemon at {{.Endpoint}}: {{.Err}}"
+
+["stack.fileNotFound"]
+other = "{{.File}} was not found"
+
+["stack.noFileFound"]
+other = "no qalum-compose.yaml in {{.Dir}} or a directory above it; name the file with -f <file>"
+
+["stack.invalid"]
+other = "the stack file is not valid: {{.Err}}"
+
+["stack.exists"]
+other = "another stack file already has this name; write a different name in the file: {{.Err}}"
+
+["stack.nameChanged"]
+other = "the name in the stack file is not the stack's any more; remove the stack (Qalum Desktop) and add it again: {{.Err}}"
+
+["stack.notFound"]
+other = "the daemon has no such stack: {{.Err}}"
+
+["up.alreadyRunning"]
+other = "the tunnel's name is taken: {{.Err}}"
+
+["up.serverNotFound"]
+other = "no such server: {{.Err}}"
+
+["up.noKey"]
+other = "the server has no key on this machine: {{.Err}}"
+
+["up.loginFirst"]
+other = "Log in to {{.Server}} first, then run this again:"
+
+["up.ambiguous"]
+other = "{{.Connection}}: more than one server listens under the stack's directory:"
+
+["up.ambiguousCannotAsk"]
+other = "cannot ask which one here; narrow it with serviceDir or servicePortRange in the stack file, or run this in a terminal"
+
+["up.ambiguousPrompt"]
+other = "Which one, for this run? [1-{{.Max}}]: "
+
+["up.ambiguousNotAChoice"]
+other = "'{{.Answer}}' is not a choice: give a number from 1 to {{.Max}}."
+
+["input.ended"]
+other = "no answer: the input ended"
+
+["up.done"]
+other = "stack {{.Name}} is up"
+
+["up.tooManyAttempts"]
+other = "the daemon kept refusing the stack; nothing more was tried"
+
+["up.closing"]
+other = "closing the tunnels this run of {{.Name}} opened"
+
+["up.streamEnded"]
+other = "the daemon ended the stream without saying why"
+
+["up.streamLost"]
+other = "lost the daemon's stream: {{.Err}}"
+
+["up.daemonStopped"]
+other = "the qalum daemon stopped; its tunnels are closed"
+
+["up.ended"]
+other = "the stack's run ended"
+
+["up.attempt"]
+other = "(attempt {{.Attempt}})"
+
+["state.closed"]
+other = "closed"
+
+["state.connecting"]
+other = "connecting"
+
+["state.connected"]
+other = "connected"
+
+["state.reconnecting"]
+other = "reconnecting"
+
+["state.failed"]
+other = "failed"
+
+["state.stopped"]
+other = "stopped"
+
+["down.notAdded"]
+other = "stack {{.Name}} is not added to the daemon; there is nothing to close"
+
+["down.done"]
+other = "stack {{.Name}} is down"
+
+["down.orphansLeft"]
+one = "{{.Count}} tunnel of this stack is no longer in the file and stays open; --remove-orphans closes it"
+other = "{{.Count}} tunnels of this stack are no longer in the file and stay open; --remove-orphans closes them"
+
+["ps.notAdded"]
+other = "stack {{.Name}} is not added to the daemon yet; qalum compose up adds it"
+
+["ps.fileError"]
+other = "the stack file cannot be used now: {{.Err}}"
+
+["ps.header.connection"]
+other = "CONNECTION"
+
+["ps.header.tunnel"]
+other = "TUNNEL"
+
+["ps.header.state"]
+other = "STATE"
+
+["ps.header.public"]
+other = "PUBLIC ADDRESS"
+
+["ps.orphan"]
+other = "(orphan)"
+
+["logs.none"]
+other = "no tunnel of stack {{.Name}} is open"
+
+["logs.unknownConnection"]
+other = "{{.Connection}} is not a connection of stack {{.Name}}"
+
+["logs.gone"]
+other = "{{.Connection}}: its tunnel is no longer open"
+
+["login.start"]
+other = "logging in to {{.Server}}"
+
+["login.streamEnded"]
+other = "the login ended without an outcome"
+
+["login.approve"]
+other = "Approve this device at:"
+
+["login.fingerprint"]
+other = "key fingerprint: {{.Fingerprint}}"
+
+["login.askCode"]
+other = "The confirmation code the approver was shown: "
+
+["login.askName"]
+other = "A name for this server [{{.Default}}]: "
+
+["login.done"]
+other = "logged in to {{.Server}}"
+
+["login.failed"]
+other = "could not log in to {{.Server}}: {{.Err}}"

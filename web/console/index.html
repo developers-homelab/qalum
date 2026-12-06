@@ -1,0 +1,19 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="referrer" content="no-referrer" />
+    <!-- Named explicitly so the browser does not fall back to /favicon.ico,
+         which is outside the console path space and answers 404 on every page
+         load -- one line of access log per visit, for nothing. -->
+    <link rel="icon" type="image/svg+xml" href="/console/favicon.svg" />
+    <meta name="theme-color" content="#e9f4fc" />
+    <script src="/console/appearance-init.js"></script>
+    <title>Qalum Console</title>
+  </head>
+  <body>
+    <div id="app"></div>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

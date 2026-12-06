@@ -1,0 +1,9 @@
+<Window xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:l="using:Qalum.Desktop.Localization" x:Class="Qalum.Desktop.AppearanceWindow" Title="{l:T appearance.title}" Width="560" SizeToContent="Height" CanResize="False" WindowStartupLocation="CenterOwner">
+  <StackPanel Margin="28" Spacing="20">
+    <StackPanel Spacing="7"><TextBlock Text="{l:T appearance.title}" FontSize="24" FontWeight="SemiBold" /><TextBlock Text="{l:T appearance.intro}" Classes="muted" /></StackPanel>
+    <StackPanel Spacing="10"><TextBlock Text="{l:T appearance.daylight}" Classes="section" /><ComboBox x:Name="DaylightPicker" SelectedIndex="{Binding DaylightIndex}" HorizontalAlignment="Stretch" AutomationProperties.Name="{l:T appearance.daylight}"><ComboBoxItem Content="{l:T appearance.auto}" /><ComboBoxItem Content="{l:T appearance.dawn}" /><ComboBoxItem Content="{l:T appearance.day}" /><ComboBoxItem Content="{l:T appearance.dusk}" /><ComboBoxItem Content="{l:T appearance.night}" /></ComboBox><TextBlock Text="{l:T appearance.daylightHelp}" Classes="muted" TextWrapping="Wrap" /></StackPanel>
+    <Border Height="1" Background="{DynamicResource Line}" />
+    <StackPanel Spacing="5"><CheckBox Content="{l:T appearance.motion}" IsChecked="{Binding Motion}" /><TextBlock Text="{l:T appearance.motionHelp}" Classes="muted" TextWrapping="Wrap" /></StackPanel>
+    <Button Content="{l:T appearance.done}" Classes="primary" HorizontalAlignment="Right" Click="Done" />
+  </StackPanel>
+</Window>

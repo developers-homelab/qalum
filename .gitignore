@@ -1,0 +1,50 @@
+# Workflow run state (per-run, not source)
+.workflow/
+
+
+# Test artifacts and local DBs
+*.db
+*.db-wal
+*.db-shm
+*.bak
+
+# Build output
+/bin/
+/dist/
+/.release/
+*.exe
+
+# OS/editor
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+
+*.log
+
+# Local environment (D1 R-10)
+.env
+.env.local
+# Console frontend build output (CN-070/CN-071). Only .gitkeep is committed:
+# the built files are artifacts, and a repository that carries them ends up
+# reviewing minified diffs. `npm run build` in web/console writes here.
+/internal/console/assets/dist/*
+!/internal/console/assets/dist/.gitkeep
+/web/console/node_modules/
+/web/console/test-results/
+/web/console/playwright-report/
+/.pnpm-store/
+
+# QC screenshots are temporary and stay out of git; the dated records (*.md) are tracked.
+**/qc/**/*.png
+**/qc/**/*.jpg
+**/qc/**/*.jpeg
+**/qc/**/*.gif
+**/qc/**/*.webp
+
+# Desktop build and package artifacts
+/desktop/**/bin/
+/desktop/**/obj/
+/desktop/artifacts/
+/desktop/.dotnet/
+/desktop/TestResults/

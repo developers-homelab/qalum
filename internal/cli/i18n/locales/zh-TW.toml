@@ -1,0 +1,1995 @@
+# zh-TW.toml — 繁體中文
+
+["connection.add.missingPort"]
+other = "缺少必要選項:--service-port"
+
+["connection.add.saved"]
+other = "連線 \"{{.Name}}\" 已儲存"
+
+["connection.remove.confirmation"]
+other = "移除本機連線 \"{{.Name}}\" 不會釋放其在伺服器上的前綴"
+
+["server.add.saved"]
+other = "伺服器 \"{{.Name}}\" 已儲存"
+
+["connect.failed.auth"]
+other = "伺服器拒絕認證"
+
+["connect.failed.unreachable"]
+other = "無法連線到伺服器"
+
+["doctor.protocolMismatch.http"]
+other = "127.0.0.1:{{.Port}} 需要 TLS,但連線 \"{{.Name}}\" 設為 http"
+
+
+["catalog.draft"]
+other = "此訊息目前僅在 en 定義"
+
+# --- help (commands and flags; keys derive from the command path) ---
+
+["help.tpl.usage"]
+other = "用法:"
+
+["help.tpl.aliases"]
+other = "別名:"
+
+["help.tpl.examples"]
+other = "範例:"
+
+["help.tpl.availableCommands"]
+other = "可用的指令:"
+
+["help.tpl.flags"]
+other = "旗標:"
+
+["help.tpl.globalFlags"]
+other = "全域旗標:"
+
+["help.tpl.more"]
+other = "執行 \"{{.Path}} [command] --help\" 查看指令的詳細說明。"
+
+["help.tpl.helpFor"]
+other = "顯示 {{.Path}} 的說明"
+
+["help.help"]
+other = "顯示任一指令的說明"
+
+["help.completion"]
+other = "產生指定 shell 的自動補全腳本"
+
+["help.completion.bash"]
+other = "產生 bash 的自動補全腳本"
+
+["help.completion.zsh"]
+other = "產生 zsh 的自動補全腳本"
+
+["help.completion.fish"]
+other = "產生 fish 的自動補全腳本"
+
+["help.completion.powershell"]
+other = "產生 powershell 的自動補全腳本"
+
+["help.root"]
+other = "QALUM 用戶端 — 持續的對外通道"
+
+["help.admin"]
+other = "管理 server（需要對應的權限）"
+
+["help.admin.apikey"]
+other = "API 金鑰"
+
+["help.admin.apikey.list"]
+other = "列出某位使用者的 API 金鑰"
+
+["help.admin.apikey.revoke"]
+other = "撤銷 API 金鑰，並關閉它持有的連線"
+
+["help.admin.audit"]
+other = "稽核紀錄"
+
+["help.admin.audit.export"]
+other = "以 JSON Lines 匯出稽核紀錄 (AUD-014)"
+
+["help.admin.audit.verify"]
+other = "重新計算雜湊鏈，並回報第一個斷點 (AUD-011)"
+
+["help.admin.audit.archive"]
+other = "把某個時間之前的稽核紀錄封存到 server 的 audit.archive.dir，再移出稽核軌跡 (ID-067)"
+
+["help.admin.devicekey"]
+other = "裝置金鑰"
+
+["help.admin.devicekey.list"]
+other = "列出某位使用者的裝置金鑰"
+
+["help.admin.devicekey.revoke"]
+other = "撤銷裝置金鑰，並關閉它持有的連線"
+
+["help.admin.role"]
+other = "角色與其權限"
+
+["help.admin.role.create"]
+other = "建立自訂角色"
+
+["help.admin.role.create.flag.description"]
+other = "角色的用途說明"
+
+["help.admin.role.delete"]
+other = "刪除自訂角色；持有它的使用者會失去它，它的權限也一併刪除"
+
+["help.admin.role.grant"]
+other = "指派角色"
+
+["help.admin.role.list"]
+other = "列出角色與其權限"
+
+["help.admin.role.revoke"]
+other = "移除角色"
+
+["help.admin.role.update"]
+other = "變更自訂角色的名稱或說明"
+
+["help.admin.role.update.flag.description"]
+other = "新的說明"
+
+["help.admin.role.update.flag.name"]
+other = "新的名稱"
+
+["help.admin.session"]
+other = "通道工作階段"
+
+["help.admin.session.list"]
+other = "列出工作階段"
+
+["help.admin.user"]
+other = "使用者"
+
+["help.admin.user.approve"]
+other = "核准待審的註冊"
+
+["help.admin.user.delete"]
+other = "刪除使用者，其通道一併關閉 (AUTH-061)"
+
+["help.admin.user.list"]
+other = "列出使用者"
+
+["help.admin.user.pending"]
+other = "等待核准的註冊 (AUTH-054)"
+
+["help.admin.user.reject"]
+other = "拒絕待審的註冊"
+
+["help.admin.user.resume"]
+other = "恢復被停用的使用者"
+
+["help.admin.user.show"]
+other = "顯示一位使用者"
+
+["help.admin.user.suspend"]
+other = "停用使用者並關閉其通道"
+
+["help.admin.user.modify"]
+other = "變更使用者的顯示名稱"
+
+["help.admin.user.modify.flag.display-name"]
+other = "新的顯示名稱"
+
+["help.admin.user.set-password"]
+other = "設定本地帳號的密碼；對方在所有地方的主控台登入都會被登出"
+
+["help.app"]
+other = "server 上的 app 登記"
+
+["help.config"]
+other = "管理本機設定"
+
+["help.config.connection"]
+other = "管理已儲存的連線"
+
+["help.config.connection.add"]
+other = "儲存一筆連線"
+
+["help.config.connection.list"]
+other = "列出已儲存的連線"
+
+["help.config.connection.modify"]
+other = "修改已儲存的連線"
+
+["help.config.connection.rename"]
+other = "重新命名已儲存的連線"
+
+["help.config.connection.remove"]
+other = "刪除已儲存的連線"
+
+["help.config.lang"]
+other = "設定顯示語言"
+
+["help.config.server"]
+other = "管理已儲存的 server"
+
+["help.config.server.add"]
+other = "儲存一台 server"
+
+["help.config.server.list"]
+other = "列出已儲存的 server"
+
+["help.config.server.modify"]
+other = "修改已儲存的 server"
+
+["help.config.server.remove"]
+other = "刪除已儲存的 server"
+
+["help.config.server.use"]
+other = "選擇預設 server"
+
+["help.connect"]
+other = "開啟通道"
+
+["help.connect.flag.detach"]
+other = "在背景執行；通道會比這個指令活得更久"
+
+["help.connect.flag.json"]
+other = "輸出 NDJSON 事件"
+
+["help.daemon"]
+other = "管理 qalum 背景程式"
+
+["help.daemon.restart"]
+other = "停止背景程式並啟動全新的一個"
+
+["help.daemon.start"]
+other = "背景程式沒在執行時啟動它"
+
+["help.daemon.autostart"]
+other = "開機時啟動背景程式"
+
+["help.daemon.autostart.enable"]
+other = "開機時就啟動這個設定目錄的背景程式，不需要先登入"
+
+["help.daemon.autostart.disable"]
+other = "不再於開機時啟動背景程式"
+
+["help.daemon.autostart.status"]
+other = "說明背景程式是否在開機時啟動"
+
+["help.daemon.status"]
+other = "顯示背景程式的狀態"
+
+["help.daemon.stop"]
+other = "關閉所有通道並停止背景程式"
+
+["help.disconnect"]
+other = "關閉通道"
+
+["help.doctor"]
+other = "診斷本機環境"
+
+["help.domain"]
+other = "server 上的網域登記"
+
+["help.login"]
+other = "向 server 註冊這台機器"
+
+["help.logout"]
+other = "移除已儲存的金鑰"
+
+["help.logs"]
+other = "顯示通道的紀錄"
+
+["help.ps"]
+other = "列出執行中的通道"
+
+["help.version"]
+other = "顯示版本"
+
+["help.whoami"]
+other = "顯示每台 server 已儲存的金鑰，以及它存在哪裡"
+
+["help.flag.active"]
+other = "只列出目前開啟中的通道 (ID-060)"
+
+["help.flag.all"]
+other = "關閉所有通道"
+
+["help.flag.app"]
+other = "想要的公開前綴"
+
+["help.flag.detach"]
+other = "這條連線一律在背景執行，不必再加 -d"
+
+["help.flag.restart"]
+other = "背景程式啟動時如何處理這條連線：no|always|unless-stopped"
+
+["help.flag.follow"]
+other = "新的紀錄一出現就持續輸出"
+
+["help.flag.force"]
+other = "略過確認"
+
+["help.flag.host"]
+other = "control host（例如 control.example.com）"
+
+["help.flag.interactive"]
+other = "允許互動式提示"
+
+["help.flag.json"]
+other = "輸出 JSON"
+
+["help.flag.label"]
+other = "在主控台中顯示在這個裝置旁的標籤"
+
+["help.flag.lang"]
+other = "顯示語言 (en|zh-TW|ja)；優先於 QALUM_LANG 與已儲存的設定"
+
+["help.flag.new-key"]
+other = "即使這台機器的金鑰仍然有效，也登記一把新的；被取代的金鑰會被撤銷"
+
+["help.flag.no-browser"]
+other = "只印出登入網址，不開啟瀏覽器"
+
+["help.flag.no-header"]
+other = "不印出欄位標題"
+
+["help.flag.no-interactive"]
+other = "絕不提示；缺少輸入視為錯誤 (CD-031)"
+
+["help.flag.no-random"]
+other = "寧可失敗，也不接受被替換的前綴 (CD-009)"
+
+["help.flag.principal"]
+other = "只列出某一個主體"
+
+["help.flag.qrcode"]
+other = "同時把登入網址顯示成 QR code，並且不開啟瀏覽器"
+
+["help.flag.random"]
+other = "接受被替換成 <requested>-<random> 的前綴 (CD-009)"
+
+["help.flag.random-fallback"]
+other = "覆蓋 config.randomFallback (accept|reject)"
+
+["help.flag.save"]
+other = "不詢問，直接儲存這個連線（只適用於尚未儲存的名稱）"
+
+["help.flag.no-save"]
+other = "不要詢問是否儲存這個連線"
+
+["help.flag.reason"]
+other = "撤銷的原因；記在金鑰上與稽核紀錄裡"
+
+["help.flag.server"]
+other = "server 名稱（預設為目前的 server）"
+
+["help.flag.service-host"]
+other = "要轉發到的主機；允許非 loopback 位址，並會發出警告 (CD-024)"
+
+["help.flag.service-port"]
+other = "本機上游連接埠"
+
+["help.flag.service-protocol"]
+other = "http|https"
+
+["help.flag.service-sni"]
+other = "TLS 伺服器名稱"
+
+["help.flag.service-tls-verify"]
+other = "驗證上游的憑證"
+
+["help.flag.since"]
+other = "RFC3339 起始時間"
+
+["help.flag.before"]
+other = "RFC3339：封存發生在這個時間之前的紀錄；預設為保留期限的截止點"
+
+["help.flag.dry-run"]
+other = "只說明會做什麼，不做任何變更"
+
+["help.flag.status"]
+other = "active|pending|suspended"
+
+["help.flag.timeout"]
+other = "等待核准的最長時間"
+
+["help.flag.type"]
+other = "事件類型"
+
+["help.flag.until"]
+other = "RFC3339 結束時間"
+
+["help.flag.user"]
+other = "只列出某一位使用者"
+
+# --- messages printed by the commands ---
+
+["table.name"]
+other = "名稱"
+
+["table.server"]
+other = "伺服器"
+
+["table.requested"]
+other = "要求的名稱"
+
+["table.public"]
+other = "公開網址"
+
+["table.local"]
+other = "本機"
+
+["table.mode"]
+other = "模式"
+
+["table.status"]
+other = "狀態"
+
+["table.host"]
+other = "主機"
+
+["table.current"]
+other = "目前"
+
+["table.app"]
+other = "App 名稱"
+
+["table.port"]
+other = "埠"
+
+["error.loadConfig"]
+other = "讀取設定失敗"
+
+["error.saveConfig"]
+other = "儲存設定失敗"
+
+["error.noSuchConnection"]
+other = "沒有名為 {{.Name}} 的連線"
+
+["error.noSuchServer"]
+other = "沒有名為 {{.Name}} 的 server"
+
+["error.nothingToChange"]
+other = "沒有要修改的內容；請至少給一個選項"
+
+["lang.current"]
+other = "{{.Lang}}（目前）"
+
+["lang.set"]
+other = "已設定語言：{{.Tag}}"
+
+["lang.unsupported"]
+other = "不支援的語言 {{.Tag}}；支援：{{.Supported}}"
+
+["ps.empty"]
+other = "目前沒有執行中的通道。用 'qalum connect <name>' 開啟一條。"
+
+["ps.noDaemon"]
+other = "設定目錄 {{.Home}} 沒有背景程式在執行，所以沒有任何通道。用 'qalum connect <name>' 開啟一條。"
+
+["ps.mode.attached"]
+other = "前景"
+
+["ps.mode.detached"]
+other = "背景"
+
+["ps.status.connected"]
+other = "已連線"
+
+["ps.status.connectedReqs"]
+other = "已連線 {{.Dot}} {{.Count}} 個請求"
+
+["ps.status.connecting"]
+other = "連線中"
+
+["ps.status.reconnecting"]
+other = "重新連線中 {{.Dot}} 第 {{.Attempt}} 次 {{.Dot}} {{.Next}}"
+
+["ps.status.stopped"]
+other = "已停止"
+
+["ps.failed.auth"]
+other = "伺服器拒絕認證"
+
+["ps.failed.revoked"]
+other = "金鑰已被撤銷"
+
+["ps.failed.closedByOwner"]
+other = "已從主控台關閉"
+
+["ps.failed.prefixRefused"]
+other = "名稱遭拒"
+
+["ps.failed.unreachable"]
+other = "無法連線到伺服器"
+
+["ps.failed.unavailable"]
+other = "伺服器暫時無法回應"
+
+["ps.failed.protocolMismatch"]
+other = "CLI 與 server 版本不相容"
+
+["ps.fix.replaceApiKey"]
+other = "在 QALUM_TOKEN 換上新的 API 金鑰"
+
+["disconnect.closed"]
+other = "已關閉 {{.Name}}"
+
+["disconnect.noSuchTunnel"]
+other = "沒有名為 {{.Name}} 的執行中通道"
+
+["disconnect.noDaemonAll"]
+other = "背景程式沒有在執行，所以沒有通道可以關閉"
+
+["disconnect.noDaemonHint"]
+other = "若要改為刪除已儲存的連線：qalum config connection remove {{.Name}}"
+
+["disconnect.noDaemonOne"]
+other = "背景程式沒有在執行，所以沒有 {{.Name}} 的通道可以關閉"
+
+["disconnect.noneRunning"]
+other = "沒有執行中的通道"
+
+["disconnect.required"]
+other = "disconnect 需要通道名稱或 --all"
+
+["daemon.logs.notRunning"]
+other = "背景程式沒有在執行，所以沒有通道紀錄可以顯示"
+
+["daemon.logs.noSuchTunnel"]
+other = "沒有名為 {{.Name}} 的通道"
+
+["daemon.busy"]
+other = "背景程式正在執行（{{.Sock}}），但沒有及時回應"
+
+["daemon.gone"]
+other = "背景程式在回答之前就關閉了連線；執行 qalum daemon status 看它是否還在執行"
+
+["daemon.incompatible"]
+other = "這個設定目錄的背景程式支援 API v{{.DaemonMin}} 到 v{{.DaemonMax}}，這一版 qalum 支援 v{{.ClientMin}} 到 v{{.ClientMax}}，沒有雙方都支援的版本"
+
+["daemon.legacy"]
+other = "這個設定目錄的背景程式是舊版 qalum 啟動的，使用這一版已經不再支援的協定"
+
+["daemon.restart.closedTunnels"]
+other = "這些通道隨舊的背景程式一起關閉了：{{.Names}}"
+
+["daemon.restart.nothing"]
+other = "原本沒有在執行"
+
+["daemon.restart.reopen"]
+other = "用 qalum connect <name> 重新開啟"
+
+["daemon.restart.startFailed"]
+other = "啟動全新的背景程式失敗"
+
+["daemon.restart.started"]
+other = "已啟動全新的背景程式"
+
+["daemon.start.already"]
+other = "背景程式已在執行（{{.Sock}}）"
+
+["daemon.start.started"]
+other = "已啟動背景程式（{{.Sock}}）"
+
+["daemon.start.failed"]
+other = "啟動背景程式失敗"
+
+["daemon.restart.stillAnswering"]
+other = "舊的背景程式在 {{.Timeout}} 後仍在回應"
+
+["daemon.restart.stopped"]
+other = "已停止"
+
+["daemon.status.idleCountdown"]
+other = "閒置       {{.In}} 後關閉，除非有通道開啟"
+
+["daemon.status.idleNone"]
+other = "閒置       沒有倒數；通道都在運作"
+
+["daemon.status.idleSubscribers"]
+other = "閒置       沒有倒數；有 {{.Count}} 個程式正在追蹤背景程式的事件"
+
+["daemon.status.notRunning"]
+other = "未執行"
+
+["daemon.status.running"]
+other = "執行中     pid {{.Pid}}"
+
+["daemon.status.socket"]
+other = "socket     {{.Socket}}"
+
+["daemon.status.tunnels"]
+other = "通道數     {{.Count}}"
+
+["daemon.status.version"]
+other = "版本       {{.Version}}"
+
+["daemon.autostart.enabled"]
+other = "{{.Home}} 的背景程式現在會在開機時啟動"
+
+["daemon.autostart.disabled"]
+other = "{{.Home}} 的背景程式不再於開機時啟動"
+
+["daemon.autostart.statusOn"]
+other = "{{.Home}} 的背景程式會在開機時啟動"
+
+["daemon.autostart.statusOff"]
+other = "{{.Home}} 的背景程式不會在開機時啟動"
+
+["daemon.autostart.manual"]
+other = "這一步需要 root；請執行："
+
+["daemon.autostart.failed"]
+other = "無法變更背景程式的啟動方式：{{.Err}}"
+
+["daemon.autostart.elevatedHint"]
+other = "請在以「以系統管理員身分執行」開啟的終端機裡執行"
+
+["daemon.autostart.unsupported"]
+other = "{{.OS}} 不支援開機時啟動背景程式"
+
+["daemon.autostart.noPolicy"]
+other = "沒有任何已存的連線設了重啟政策，開機啟動的背景程式沒有東西可開；用 qalum config connection modify <名稱> --restart always 設定"
+
+["daemon.autostart.note.elevated"]
+other = "它以你的身分執行，不論是否有人登入，也不保存你的密碼"
+
+["daemon.autostart.note.linger"]
+other = "lingering 讓你的使用者服務不必登入就在開機時啟動；loginctl disable-linger 會對所有使用者服務關閉它"
+
+["daemon.autostart.note.lingerKept"]
+other = "lingering 保持開啟：其他使用者服務可能需要它"
+
+["daemon.autostart.note.root"]
+other = "背景程式以你的身分執行；只有安裝需要 root"
+
+["connection.restart.invalid"]
+other = "--restart {{.Value}} 不是重啟政策；請用 no、always 或 unless-stopped"
+
+["connection.restart.localConfig"]
+other = "重啟政策要寫在使用者層設定（~/.qalum/config），背景程式只讀那一份：請加 --global"
+
+["daemon.stop.notRunning"]
+other = "未執行"
+
+["daemon.stop.stopped"]
+other = "已停止；它持有的所有通道都已關閉"
+
+["doctor.configHome.missing"]
+other = "尚未建立（{{.Path}}）"
+
+["doctor.conn.httpsNoVerify"]
+other = "https 上游，但關閉了 TLS 驗證"
+
+["doctor.conn.noPort"]
+other = "沒有設定本機連接埠"
+
+["doctor.daemon.noSocket"]
+other = "無法判斷背景程式的 socket 路徑：{{.Err}}"
+
+["doctor.daemon.notRunning"]
+other = "未執行；下次 connect 時會啟動"
+
+["doctor.daemon.running"]
+other = "執行中，位於 {{.Sock}}"
+
+["doctor.daemon.stale"]
+other = "{{.Sock}} 有殘留的 socket，是當機或重新開機的背景程式留下的；下次 connect 會移除它，或執行 qalum daemon restart"
+
+["doctor.daemon.unresponsive"]
+other = "{{.Sock}} 有東西但沒有回應（{{.Err}}）；請執行 qalum daemon restart"
+
+["doctor.daemon.legacy"]
+other = "{{.Sock}} 的背景程式屬於 qalum 0.6.0 以前的版本，這一版無法停止它；請自行結束那個 qalum 行程（Windows 用工作管理員，Linux、macOS 用 kill）"
+
+["doctor.daemon.incompatible"]
+other = "{{.Sock}} 的背景程式屬於另一個 qalum 版本；請執行 qalum daemon restart"
+
+["doctor.failed"]
+other = "doctor：有一項以上的檢查失敗"
+
+["doctor.port.listening"]
+other = "{{.Addr}} 正在監聽"
+
+["doctor.port.none"]
+other = "{{.Addr}} 上沒有任何服務在監聽；請先啟動本機服務"
+
+["doctor.port.unresolved"]
+other = "無法解析 {{.Host}}；通道將連不到它"
+
+["doctor.port.noAnswer"]
+other = "{{.Addr}} 沒有回應：{{.Err}}"
+
+["doctor.protocol.certRejected"]
+other = "{{.Addr}} 設定了 --service-tls-verify，但它的憑證不被接受：{{.Reason}}；請信任該憑證、把 --service-sni 設成憑證簽發的名稱，或拿掉 --service-tls-verify"
+
+["doctor.protocol.confirmed"]
+other = "已確認為 {{.Want}}"
+
+["doctor.protocol.httpsPlain"]
+other = "協定不符：{{.Addr}} 設定為 https，但回應的是純 HTTP；請執行 {{.Fix}}"
+
+["doctor.protocol.mismatchFix"]
+other = "{{.Desc}}；請執行 {{.Fix}}"
+
+["doctor.protocol.noAnswer"]
+other = "{{.Addr}} 沒有在時限內回應探測請求；無法確認它使用 HTTP"
+
+["doctor.protocol.notHTTP"]
+other = "{{.Addr}} 有回應，但不是 HTTP；請確認連接埠 {{.Port}} 上的服務是網頁伺服器"
+
+["doctor.secret.from"]
+other = "金鑰來自 {{.Source}}"
+
+["doctor.secret.none"]
+other = "沒有儲存金鑰（請執行 qalum login）"
+
+["doctor.server.reachable"]
+other = "連得上"
+
+["doctor.server.status"]
+other = "狀態 {{.Code}}"
+
+["doctor.state.counts"]
+other = "{{.Servers}} 台 server、{{.Connections}} 筆連線"
+
+["cred.deviceKey.pending"]
+other = "一把裝置金鑰（尚未核准）"
+
+["cred.deviceKey.this"]
+other = "這台機器的裝置金鑰（{{.Id}}）"
+
+["cred.envToken"]
+other = "QALUM_TOKEN 裡的 API 金鑰"
+
+["whoami.credentialFrom"]
+other = "金鑰來自 {{.Source}}"
+
+["whoami.noServers.err"]
+other = "尚未設定任何 server"
+
+["whoami.noServers.hint"]
+other = "尚未設定任何 server；用 'qalum config server add <name> --host <host>' 新增一台"
+
+["whoami.none"]
+other = "沒有金鑰（請執行 qalum login {{.Server}}）"
+
+["logout.envToken"]
+other = "{{.Name}} 使用 QALUM_TOKEN，logout 無法移除；請在你的環境中取消設定"
+
+["logout.mayStillList"]
+other = "server 上可能仍列著這個裝置；請到主控台撤銷以確保安全"
+
+["logout.noServers"]
+other = "尚未設定任何 server"
+
+["logout.none"]
+other = "{{.Name}} 沒有已儲存的金鑰"
+
+["logout.removeKeyFailed"]
+other = "移除 {{.Name}} 的裝置金鑰失敗"
+
+["logout.removedKey"]
+other = "已移除 {{.Name}} 的裝置金鑰"
+
+["logout.revokedKey"]
+other = "已在 server 上撤銷 {{.Name}} 的裝置金鑰，並從這台機器移除"
+
+["logout.revokeFailed"]
+other = "無法在 server 上撤銷 {{.Name}} 的裝置金鑰：{{.Err}}"
+
+["login.existingKey"]
+other = "這台機器已經有 {{.Server}} 的核准金鑰（{{.KeyId}}）。\n新的金鑰核准之前，舊的仍可使用；核准後這裡會換成新的，舊的會在 server 上撤銷，\n用它開著的通道會改用新的金鑰重新連上。"
+
+["login.revokedPrevious"]
+other = "已在 {{.Server}} 上撤銷被取代的金鑰（{{.KeyId}}）。"
+
+["login.revokedPreviousAccount"]
+other = "已在 {{.Server}} 上撤銷被取代的金鑰（{{.KeyId}}，原本代表 {{.Account}}）。"
+
+["login.revokePreviousFailed"]
+other = "無法撤銷被取代的金鑰（{{.KeyId}}）：{{.Err}}\n它在 server 上仍然有效，請到主控台撤銷。"
+
+["login.kept"]
+other = "這台機器已經以 device key {{.KeyId}} 登記在 {{.Server}}；沒有登記新的金鑰。"
+
+["login.newKeyHint"]
+other = "要改用另一個帳號，或換掉這把金鑰，請執行 'qalum login {{.Server}} --new-key'。"
+
+["login.labelNotUsed"]
+other = "--label 是給新金鑰的名稱，這次沒有用到；要登記一把帶這個標籤的金鑰，請執行 'qalum login {{.Server}} --new-key --label <文字>'。"
+
+["login.keyNotAccepted"]
+other = "這台機器在 {{.Server}} 的金鑰（{{.KeyId}}）已不被接受：它已被撤銷，\n或 server 不認得它。將登記一把新的。"
+
+["login.checkFailed"]
+other = "無法確認這台機器在 {{.Server}} 的金鑰：{{.Err}}\n沒有做任何變更。請再試一次，或執行 'qalum login {{.Name}} --new-key' 直接換掉金鑰。"
+
+["login.keyGenFailed"]
+other = "為 {{.Server}} 產生金鑰失敗"
+
+["login.keyMode"]
+other = "警告：私鑰檔案的權限是 {{.Mode}}；應該只有你自己能讀取"
+
+["login.noHost"]
+other = "server {{.Server}} 沒有設定 host"
+
+["login.registered"]
+other = "已將 {{.Host}} 註冊到 {{.Server}}，裝置金鑰為 {{.KeyId}}"
+
+["login.storeFailed"]
+other = "儲存已核准的金鑰失敗"
+
+["login.thisMachine"]
+other = "這台機器"
+
+["connect.closing"]
+other = "正在關閉 {{.Name}}"
+
+["connect.connectionNotConfigured"]
+other = "連線 {{.Name}} 尚未設定"
+
+["connect.alreadyRunning"]
+other = "{{.Name}} 已在執行中（{{.State}}）；要重新連線請先執行 qalum disconnect {{.Bare}}"
+
+["connect.daemonClosed"]
+other = "背景程式關閉了連線"
+
+["connect.daemonStopped"]
+other = "背景程式已停止；{{.Name}} 已關閉"
+
+["connect.noApprovedKey"]
+other = "這台機器沒有 {{.Server}} 的已核准裝置金鑰；有一筆註冊正在等人核准，或請再次執行 qalum login"
+
+["connect.noCredential"]
+other = "沒有 {{.Server}} 的金鑰"
+
+["connect.noCredentialHint"]
+other = "請執行 qalum login，或設定 QALUM_HOST 與 QALUM_TOKEN"
+
+["connect.notUp"]
+other = "通道沒有建立起來"
+
+["connect.randomExclusive"]
+other = "--random 與 --no-random 不能同時使用"
+
+["connect.saveExclusive"]
+other = "--save 與 --no-save 不能同時使用"
+
+["connect.saveExisting"]
+other = "連線 {{.Name}} 已經儲存，所以 --save 不適用（要修改請用 qalum config connection modify）"
+
+["connect.save.prompt"]
+other = "連線 {{.Name}} 尚未儲存。要儲存嗎？"
+
+["connect.save.failed"]
+other = "無法儲存連線 {{.Name}}：{{.Err}}"
+
+["connect.retrying"]
+other = "尚未連線 {{.Dot}} 背景程式正在重試（第 {{.Attempt}} 次）{{.Dot}} qalum ps"
+
+["connect.serverNotConfigured"]
+other = "server {{.Name}} 尚未設定"
+
+["connect.tunnelEnded"]
+other = "通道已結束"
+
+["hint.checkDaemon"]
+other = "執行 qalum doctor 檢查背景程式的 socket"
+
+["hint.restartDaemon"]
+other = "執行 qalum daemon restart，換成這一版的背景程式（它的通道會關閉，之後用 qalum connect 重新開啟）"
+
+["hint.endLegacyDaemon"]
+other = "這一版無法停止 qalum 0.6.0 以前版本的背景程式：請自行結束那個 qalum 行程（Windows 用工作管理員，Linux、macOS 用 kill），再重新執行命令"
+
+["hint.closedFromConsole"]
+other = "這條通道已從主控台關閉；再執行一次 connect 即可開新的"
+
+["hint.nothingListening"]
+other = "127.0.0.1:{{.Port}} 上沒有任何服務在監聽"
+
+["hint.revoked"]
+other = "這把金鑰已被撤銷；請執行 qalum login {{.Server}}"
+
+["hint.revokedApiKey"]
+other = "這把 API 金鑰已被撤銷；請到主控台建立一把新的，並設定到 QALUM_TOKEN"
+
+["hint.apiKeyRejected"]
+other = "伺服器不接受 QALUM_TOKEN 裡的 API 金鑰；請確認它，或到主控台建立一把新的"
+
+["hint.tryAnotherName"]
+other = "換一個名稱，或加 --random 接受系統指派的名稱"
+
+["hint.tryAnotherNameOnly"]
+other = "換一個名稱"
+
+["hint.noSubstitute"]
+other = "這台 server 不提供替換名稱，--random 在這裡沒有作用；請換一個名稱"
+
+["ps.fix.noSubstitute"]
+other = "換一個名稱（這台 server 不提供替換名稱）"
+
+["hint.protocolMismatch"]
+other = "CLI 與 server 的通道協定不同；把較舊的一方升級到另一方的版本，升級 CLI 後請執行 qalum daemon restart"
+
+["ps.fix.protocolMismatch"]
+other = "CLI 與 server 換成同一版 qalum"
+
+# --- messages printed by the packages below the commands ---
+
+["connect.established.server"]
+other = "server     {{.Name}} ({{.Host}})"
+
+["connect.established.appTaken"]
+other = "app        {{.Requested}} {{.Arrow}} {{.Allocated}}   {{.Warn}} {{.Requested}} 已被佔用"
+
+["connect.established.app"]
+other = "app        {{.Allocated}}"
+
+["connect.established.public"]
+other = "公開網址   {{.Public}}"
+
+["connect.established.forward"]
+other = "轉發到     {{.Arrow}} {{.Proto}}://127.0.0.1:{{.Port}}"
+
+["connect.established.detached"]
+other = "已連線 {{.Dot}} 背景執行 {{.Dot}} qalum ps"
+
+["connect.established.attached"]
+other = "已連線 {{.Dot}} 前景執行 {{.Dot}} 按 Ctrl-C 關閉通道"
+
+["connect.publicWarning"]
+other = "上游現在已對外公開；任何拿到網址的人都連得到它"
+
+["upstream.reachability"]
+other = "⚠  上游現在已對外公開；任何拿到網址的人都連得到它"
+
+["upstream.unresolved"]
+other = "⚠  無法解析 {{.Host}}；通道將連不到它"
+
+["upstream.otherHost"]
+other = "⚠  轉發到 {{.Ip}} — 不是這台機器的主機"
+
+["upstream.metadata"]
+other = "⚠  {{.Ip}} 是雲端 metadata 端點；把它公開會讓任何拿到網址的人\n     取得這台機器的執行個體認證資訊"
+
+["upstream.linkLocal"]
+other = "⚠  {{.Ip}} 是 link-local 位址；這類位址提供雲端 metadata 服務，\n     不需驗證就會交出這台機器的認證資訊"
+
+["login.announce.open"]
+other = "要授權這台機器，請開啟："
+
+["login.announce.fingerprint"]
+other = "頁面上應該會顯示金鑰指紋 {{.Fingerprint}}"
+
+["login.announce.noBrowser"]
+other = "這裡無法開啟瀏覽器：{{.Err}}"
+
+["login.announce.qrFailed"]
+other = "無法把網址畫成 QR code：{{.Err}}"
+
+["login.rejected"]
+other = "這筆註冊被拒絕了"
+
+["login.expired"]
+other = "這筆註冊已過期；請再執行一次 login"
+
+["cred.deviceKey.thisFor"]
+other = "這台機器的裝置金鑰（{{.Id}}），帳號 {{.Account}}"
+
+["login.account"]
+other = "這台機器以 {{.Account}} 的身分運作：它開的每一條通道都記在這個帳號名下。"
+
+["login.accountHint"]
+other = "不是你的帳號？執行 'qalum logout {{.Server}}'：它會在 server 上撤銷這把金鑰，並從這裡移除。"
+
+["login.accountUnknown"]
+other = "無法確認這台機器綁定到哪個帳號：{{.Err}}"
+
+["login.confirm.prompt"]
+other = "核准這次登入的帳號要求確認碼。\n請輸入瀏覽器上顯示的確認碼："
+
+["login.confirm.mismatch"]
+other = "確認碼不符（還剩 {{.Left}} 次）。"
+
+["login.confirm.exhausted"]
+other = "已沒有剩餘次數，這次登入已被拒絕；請再執行一次 qalum login"
+
+["login.confirm.noInput"]
+other = "沒有輸入確認碼；請再執行一次 qalum login"
+
+["login.failed"]
+other = "伺服器無法完成這次登入；請再執行一次 qalum login"
+
+["login.poll.retrying"]
+other = "暫時連不上伺服器（{{.Err}}）；繼續等待核准"
+
+["login.gone"]
+other = "伺服器已經沒有這次登入（可能重新啟動過）；請再執行一次 qalum login"
+
+["login.keyRefused"]
+other = "伺服器拒絕了剛核准的金鑰（可能在核准頁上被立即撤銷）；這台機器沒有登入，原本的金鑰（如果有）維持不變"
+
+["error.missingInput"]
+other = "缺少必要的選項：{{.What}}"
+
+["error.destructiveWithoutForce"]
+other = "沒有 --force 時拒絕執行 {{.What}}（非互動模式）"
+
+["error.serverExists"]
+other = "已經有名為 {{.Name}} 的 server"
+
+["error.connectionExists"]
+other = "已經有名為 {{.Name}} 的連線"
+
+["help.tpl.default"]
+other = "預設值"
+
+["connection.add.promptPort"]
+other = "要轉送到本機的哪個 port（--service-port）："
+
+["connection.add.invalidPort"]
+other = "{{.Value}} 不是 port；請輸入 1 到 65535 之間的數字"
+
+["connection.remove.prompt"]
+other = "要移除本機連線 {{.Name}} 嗎？"
+
+["server.remove.prompt"]
+other = "要移除已儲存的伺服器 {{.Name}} 嗎？"
+
+["config.remove.cancelled"]
+other = "已取消，沒有移除任何東西"
+
+["prompt.notListed"]
+other = "{{.Value}} 不在清單上；請輸入編號或名稱"
+
+["prompt.chooseConnection"]
+other = "連線 [1-{{.Count}}]："
+
+["prompt.chooseServer"]
+other = "伺服器 [1-{{.Count}}]："
+
+["prompt.chooseTunnel"]
+other = "通道 [1-{{.Count}}]："
+
+["prompt.noConnections"]
+other = "還沒有設定任何連線；用 qalum config connection add <name> --app <prefix> --service-port <port> 新增一個"
+
+["prompt.noServers"]
+other = "還沒有設定任何伺服器；用 qalum config server add <name> --host <host> 新增一個"
+
+["prompt.noTunnels"]
+other = "目前沒有執行中的通道"
+
+["prompt.serverName"]
+other = "新伺服器的名稱："
+
+["prompt.connectionName"]
+other = "新連線的名稱："
+
+["prompt.host"]
+other = "控制主機（--host）："
+
+["prompt.userID"]
+other = "使用者 id："
+
+["prompt.role"]
+other = "角色："
+
+["prompt.keyID"]
+other = "device key id："
+
+["prompt.apiKeyID"]
+other = "API key id："
+
+["admin.user.delete.prompt"]
+other = "要刪除使用者 {{.ID}} 嗎？該使用者的通道會一起關閉，而且無法復原"
+
+["admin.user.suspend.prompt"]
+other = "要停用使用者 {{.ID}} 嗎？該使用者的通道會立刻關閉"
+
+["admin.user.reject.prompt"]
+other = "要拒絕 {{.ID}} 的註冊嗎？這筆註冊會被刪除，而且無法復原"
+
+["admin.role.revoke.prompt"]
+other = "要移除使用者 {{.ID}} 的角色 {{.Role}} 嗎？"
+
+["admin.role.delete.prompt"]
+other = "要刪除角色 {{.Role}} 嗎？持有它的使用者都會失去它，而且無法復原"
+
+["admin.devicekey.revoke.prompt"]
+other = "要撤銷使用者 {{.ID}} 的 device key {{.Key}} 嗎？它開著的通道會立刻關閉"
+
+["admin.apikey.revoke.prompt"]
+other = "要撤銷使用者 {{.ID}} 的 API key {{.Key}} 嗎？它開著的通道會立刻關閉"
+
+["admin.cancelled"]
+other = "已取消，沒有送出任何請求"
+
+["admin.user.modify.nothing"]
+other = "沒有要改的項目；請加上 --display-name"
+
+["admin.role.update.nothing"]
+other = "沒有要改的項目；請加上 --name 或 --description"
+
+["admin.user.setPassword.prompt"]
+other = "要為使用者 {{.ID}} 設定新密碼嗎？對方在所有地方的主控台登入都會被登出"
+
+["admin.user.setPassword.mismatch"]
+other = "兩次輸入的密碼不一樣；沒有送出任何請求"
+
+["admin.user.setPassword.none"]
+other = "沒有收到密碼；請在提示時輸入，或從 stdin 傳入"
+
+["admin.audit.archive.prompt"]
+other = "要把 {{.Before}} 之前的稽核紀錄封存，並移出稽核軌跡嗎？紀錄會留在 server 的封存目錄"
+
+["admin.audit.archive.window"]
+other = "保留期限的截止點"
+
+["admin.audit.export.truncated"]
+other = "server 只送出部分稽核匯出，而且沒有提供讀取其餘部分的方式（這台 server 的版本早於分頁匯出）；請縮小 --since／--until，或升級 server"
+
+["prompt.newPassword"]
+other = "新密碼："
+
+["prompt.newPasswordAgain"]
+other = "再輸入一次新密碼："
+
+["prompt.required"]
+other = "必填"
+
+["prompt.yes"]
+other = "是"
+
+["prompt.no"]
+other = "否"
+
+["error.invalidServerURL"]
+other = "{{.Value}} 不是 server 位址；請用 https://host[:port]，不可帶路徑、query 或帳密"
+
+["error.invalidServerName"]
+other = "{{.Name}} 不能當 server 名稱：是空的，或含有空白"
+
+["error.serverHostTaken"]
+other = "{{.Host}} 已經存成 server {{.Name}}"
+
+["login.nameExisting"]
+other = "server {{.Server}} 已經儲存，所以 --name 不適用"
+
+["login.nameInvalid"]
+other = "{{.Name}} 不能當 server 名稱：是空的，或含有空白"
+
+["login.nameTaken"]
+other = "已經有名為 {{.Name}} 的 server"
+
+["login.namePrompt"]
+other = "要把這台 server 存成什麼名稱？[{{.Default}}]："
+
+["login.nameQuestion"]
+other = "要把這台 server 存成什麼名稱？"
+
+["help.flag.name"]
+other = "這台 server 儲存的名稱；只適用於尚未儲存的 server"
+
+["help.completion.install"]
+other = "為你的 shell 安裝 Tab 補全"
+
+["help.flag.uninstall"]
+other = "移除 install 所設定的內容"
+
+["help.flag.no-descriptions"]
+other = "不顯示補全的說明文字"
+
+["completion.install.detected"]
+other = "偵測到的 shell：{{.Shell}}（要改用別的請直接指定：{{.Choices}}）"
+
+["completion.install.unsupported"]
+other = "不支援的 shell {{.Shell}}；請從這些擇一：{{.Choices}}"
+
+["completion.install.noShell"]
+other = "無法判斷你用的是哪種 shell；請直接指定：qalum completion install <{{.Choices}}>"
+
+["completion.install.noPowershell"]
+other = "找不到 PowerShell（pwsh 或 powershell），無法得知它的 profile 位置"
+
+["completion.install.badBlock"]
+other = "{{.Path}} 有 qalum 補全區塊的開始標記，卻沒有結束標記；請手動修正或移除。沒有改動任何檔案"
+
+["completion.install.writeFailed"]
+other = "無法寫入 {{.Path}}"
+
+["completion.install.script"]
+other = "已寫入補全腳本：{{.Path}}"
+
+["completion.install.rc"]
+other = "已在 {{.Path}} 設定載入"
+
+["completion.install.done"]
+other = "完成。開一個新的 {{.Shell}} 視窗後 Tab 補全才會生效。"
+
+["completion.uninstall.rc"]
+other = "已從 {{.Path}} 移除載入設定"
+
+["completion.uninstall.script"]
+other = "已移除 {{.Path}}"
+
+["completion.uninstall.nothing"]
+other = "{{.Shell}} 沒有需要移除的內容"
+
+["completion.install.notOnPath"]
+other = "警告：PATH 裡找不到 qalum，要等它的目錄加進 PATH 後 Tab 補全才會生效。這個執行檔是 {{.Exe}}；請把 {{.Dir}} 加進 PATH（qalum 沒有改動 PATH）。"
+
+["completion.install.otherOnPath"]
+other = "警告：PATH 上的 qalum 是 {{.Found}}，不是這個執行檔（{{.Exe}}）；Tab 補全會去問 {{.Found}}。"
+
+["completion.install.addToPath"]
+other = "要加進去，請執行："
+
+# --- local config and automatic ports (CD-090 … CD-099) ---
+
+["help.config.init"]
+other = "在這個目錄建立目錄層設定"
+
+["help.config.init.flag.server"]
+other = "要記錄進目錄層設定的已存 server"
+
+["help.config.init.flag.service-port"]
+other = "本機上游埠，或 auto：使用在這個目錄裡啟動的 server 正在 listen 的埠"
+
+["help.flag.service-dir"]
+other = "搭配 auto：server 在目錄層根目錄的哪個子目錄啟動"
+
+["help.flag.service-port-range"]
+other = "搭配 auto：要在哪些埠裡找，寫成 lo-hi"
+
+["table.source"]
+other = "來源"
+
+["local.serverConflict"]
+other = "{{.File}} 說 server {{.Name}} 是 {{.Local}}，但你存的 {{.Name}} 是 {{.User}}；device key 依名稱存放，qalum 不會拿你的金鑰去連另一個位址。請把其中一邊的 server 改名。"
+
+["local.unreadable"]
+other = "目錄層設定 {{.File}} 無法使用：{{.Err}}"
+
+["config.localOnly"]
+other = "{{.Name}} 定義在目錄層設定 {{.File}}；要修改請拿掉 --global 再執行"
+
+["config.useShadowed"]
+other = "已儲存；但在這個目錄裡，目錄層設定 {{.File}} 仍然指定 server {{.Name}}（不加 --global 執行才會改目錄層的選擇）"
+
+["init.created"]
+other = "已建立 {{.File}}"
+
+["init.next"]
+other = "下一步：啟動本機服務，再執行 qalum connect {{.Name}}"
+
+["init.exists"]
+other = "目錄層設定已經存在：{{.File}}"
+
+["init.userConfig"]
+other = "{{.File}} 是使用者層設定，不是目錄層設定；請到要放目錄層設定的目錄裡執行 config init"
+
+["init.shadows"]
+other = "這個目錄位在 {{.Root}} 的目錄層之下；從這裡往下會改用新的設定，不再用那一份"
+
+["init.noServer"]
+other = "沒有記錄 server，你也沒有目前的 server；請加 --server，或先執行 qalum login"
+
+["init.invalidPort"]
+other = "{{.Value}} 不是埠號；請給 1-65535，或 auto"
+
+["init.flagsNeedName"]
+other = "--app、--service-port、--service-dir、--service-port-range 描述的是一條連線，請給它名稱：config init <name>"
+
+["auto.outsideLocal"]
+other = "連線 {{.Name}} 的 servicePort 是 \"auto\"，只有目錄層設定可以這樣寫：埠是在目錄層根目錄裡啟動的 server 之中找出來的。請給一個埠號，或把這條連線放進目錄層設定：在那個目錄裡、不加 --global 執行（沒有目錄層設定時先 qalum config init）"
+
+["auto.badDir"]
+other = "serviceDir {{.Value}} 必須是目錄層根目錄之下的目錄"
+
+["auto.badRange"]
+other = "servicePortRange {{.Value}} 必須寫成 lo-hi，範圍在 1-65535"
+
+["auto.remoteHost"]
+other = "自動埠只在這台機器上找，而 serviceHost {{.Value}} 是另一台"
+
+["auto.onlyField"]
+other = "{{.Value}} 只適用於 servicePort \"auto\""
+
+["auto.unsupported"]
+other = "這個系統不支援自動找埠；請把 servicePort 設成埠號"
+
+["auto.listFailed"]
+other = "無法列出正在 listen 的埠：{{.Err}}"
+
+["auto.none"]
+other = "沒有在 {{.Dir}} 啟動的 server 正在 listen；請先啟動本機服務"
+
+["auto.noneInRange"]
+other = "沒有在 {{.Dir}} 啟動的 server 在 {{.Range}} 上 listen；請先啟動本機服務"
+
+["auto.uninspected"]
+other = "有 {{.Count}} 個正在 listen 的行程無法檢查（別的使用者的，或以系統管理員身分執行）；如果 server 是其中之一，請用你自己的身分啟動它，或把 servicePort 設成埠號"
+
+["auto.choose"]
+other = "有 {{.Count}} 個在 {{.Dir}} 啟動的 server 正在 listen；通道要轉發到哪一個？"
+
+["auto.many"]
+other = "有不只一個在 {{.Dir}} 啟動的 server 正在 listen："
+
+["auto.manyHint"]
+other = "請在 {{.File}} 用 serviceDir 或 servicePortRange 縮小到只剩一個，或以互動模式執行來選擇"
+
+["connect.established.forwardAuto"]
+other = "forward   {{.Arrow}} {{.Proto}}://{{.Addr}}   自動：pid {{.PID}} {{.Process}}，{{.Dir}}"
+
+["doctor.auto.found"]
+other = "自動：埠 {{.Port}}，pid {{.PID}} {{.Process}}，在 {{.Dir}} 啟動"
+
+["doctor.auto.many"]
+other = "自動：在 {{.Dir}} 啟動的 server 在 {{.Ports}} 上 listen；connect 會詢問要用哪一個，沒有終端機時會失敗"
+
+["ps.status.waitingService"]
+other = "已連線 {{.Dot}} 等待本機服務"
+
+# --- inspect and replay (CD-100..CD-109) ---
+
+["inspect.notRunning"]
+other = "daemon 沒有在執行，沒有任何請求紀錄"
+
+["inspect.noSuchTunnel"]
+other = "沒有名為 {{.Name}} 的通道紀錄"
+
+["inspect.noSuchExchange"]
+other = "{{.Name}} 沒有 #{{.ID}} 這筆請求：沒有記錄過，或已因保留上限被移除"
+
+["inspect.enableNotRunning"]
+other = "沒有名為 {{.Name}} 的執行中通道；請用 qalum connect 加 --inspect 開啟"
+
+["inspect.enabled"]
+other = "開始記錄 {{.Name}} 的請求"
+
+["inspect.disabled"]
+other = "已停止記錄 {{.Name}} 的請求，已記錄的內容保留"
+
+["inspect.cleared"]
+other = "已清除 {{.Name}} 的請求紀錄"
+
+["inspect.controlsExclusive"]
+other = "--enable、--disable、--clear 是不同的動作，只能擇一"
+
+["inspect.bodyWhich"]
+other = "--body 只接受 req 或 resp"
+
+["inspect.badID"]
+other = "{{.Value}} 不是請求編號，請用 qalum inspect <name> 列表的 # 欄"
+
+["inspect.needsID"]
+other = "--body、--raw、--curl 用於單筆請求，請指定編號"
+
+["inspect.badStatus"]
+other = "{{.Value}} 不是狀態篩選；請用狀態碼或類別，例如 404、5xx、2xx,4xx"
+
+["inspect.badPort"]
+other = "port {{.Value}} 超出範圍"
+
+["inspect.limitsNegative"]
+other = "--inspect-max-entries 與 --inspect-max-mb 不可為負數"
+
+["inspect.recording"]
+other = "記錄中"
+
+["inspect.notRecording"]
+other = "未記錄"
+
+["inspect.fill"]
+other = "{{.Count}} 筆 · {{.Bytes}}／{{.Max}}"
+
+["inspect.empty"]
+other = "還沒有請求；加 -f 可以即時看到新的請求"
+
+["inspect.emptyOff"]
+other = "這條通道沒有在記錄；用 qalum inspect {{.Name}} --enable 開啟"
+
+["inspect.messages"]
+other = "{{.Count}} 則訊息"
+
+["inspect.outcome.in_flight"]
+other = "進行中"
+
+["inspect.outcome.upstream_error"]
+other = "連不到服務"
+
+["inspect.outcome.unavailable"]
+other = "無服務"
+
+["inspect.outcome.cancelled"]
+other = "已取消"
+
+["inspect.outcome.aborted"]
+other = "中斷"
+
+["inspect.outcome.upgraded"]
+other = "已升級"
+
+["inspect.from"]
+other = "來自 {{.Addr}}"
+
+["inspect.replayOf"]
+other = "重播自 #{{.ID}}"
+
+["inspect.request"]
+other = "請求"
+
+["inspect.response"]
+other = "回應"
+
+["inspect.decompressed"]
+other = "已從 {{.Enc}} 解壓"
+
+["inspect.compressedRaw"]
+other = "{{.Enc}} 壓縮，顯示原始內容"
+
+["inspect.truncated"]
+other = "已截斷：保留 {{.Kept}}，共 {{.Size}}"
+
+["inspect.binary"]
+other = "二進位資料，{{.Size}}（{{.Type}}）"
+
+["inspect.moreBody"]
+other = "… 其餘未顯示，用 --body {{.Which}} 看全部"
+
+["inspect.rewritten"]
+other = "轉送時改寫（CD-003）："
+
+["inspect.websocket"]
+other = "WebSocket · {{.Count}} 則訊息 · ↑{{.In}} ↓{{.Out}}"
+
+["inspect.wsDropped"]
+other = "較早的 {{.Count}} 則訊息未保留"
+
+["inspect.wsClosed"]
+other = "已關閉 {{.Code}} {{.Reason}}"
+
+["inspect.wsParseError"]
+other = "已停止記錄：{{.Err}}"
+
+["inspect.curlNoBody"]
+other = "body 是二進位或已被截斷，上面的指令沒有包含 body"
+
+["inspect.web.link"]
+other = "檢視網頁（登入連結，{{.Seconds}} 秒內有效、只能用一次）："
+
+["inspect.web.opened"]
+other = "已在瀏覽器開啟"
+
+["inspect.web.noBrowser"]
+other = "無法在這裡開啟瀏覽器，請自行開啟上面的連結"
+
+["inspect.web.portTaken"]
+other = "port {{.Port}} 已被其他程式使用。改用 {{.Free}} 開啟檢視網頁？"
+
+["inspect.web.portInUse"]
+other = "檢視網頁沒有開啟：port {{.Port}} 已被其他程式使用。請求仍照常記錄，qalum inspect 一樣看得到。"
+
+["inspect.web.portHint"]
+other = "qalum inspect --web --port {{.Free}}   （或在 ~/.qalum/config 設定 \"inspectPort\"）"
+
+["inspect.web.revoked"]
+other = "已撤銷 {{.Count}} 個檢視網頁登入"
+
+["replay.badHeader"]
+other = "{{.Value}} 不是標頭，請寫成 \"Name: value\""
+
+["replay.bodyFile"]
+other = "無法讀取 {{.File}}：{{.Err}}"
+
+["replay.notTruncated"]
+other = "#{{.ID}} 無法原樣重播：記錄時 body 被截斷。請用 --body-file 提供完整的 body。"
+
+["replay.notUpgrade"]
+other = "#{{.ID}} 是升級連線（WebSocket），無法重播"
+
+["replay.needsYes"]
+other = "{{.Method}} 不是冪等請求，且目前無法詢問；確定要重送請加 --yes"
+
+["replay.confirm"]
+other = "重播 #{{.ID}} {{.Method}} → {{.Target}}（{{.Size}}）？{{.Method}} 不是冪等請求，重送可能重複產生副作用（例如重複入帳）。"
+
+["replay.cancelled"]
+other = "未送出"
+
+["replay.failed"]
+other = "連不到本機服務：{{.Err}}"
+
+["replay.original"]
+other = "原本 #{{.ID}}"
+
+["replay.this"]
+other = "重播 #{{.ID}}"
+
+["replay.body"]
+other = "回應"
+
+["replay.seeIt"]
+other = "詳情：{{.Command}}"
+
+["connect.established.inspect"]
+other = "請求檢視   已開啟 {{.Dot}} qalum inspect {{.Name}}"
+
+["connect.established.inspectLocal"]
+other = "請求檢視   已開啟（來自目錄層設定）{{.Dot}} qalum inspect {{.Name}}"
+
+["table.id"]
+other = "#"
+
+["table.time"]
+other = "時間"
+
+["table.method"]
+other = "方法"
+
+["table.path"]
+other = "路徑"
+
+["table.duration"]
+other = "耗時"
+
+["table.size"]
+other = "大小"
+
+["help.inspect"]
+other = "顯示通道轉送過的請求"
+
+["help.replay"]
+other = "把記錄的請求再送一次給本機服務"
+
+["help.inspect.flag.json"]
+other = "輸出 JSON"
+
+["help.inspect.flag.follow"]
+other = "即時顯示完成的新請求"
+
+["help.inspect.flag.status"]
+other = "只顯示這些狀態，例如 5xx、404、2xx,4xx"
+
+["help.inspect.flag.path"]
+other = "只顯示路徑包含這段文字的請求"
+
+["help.inspect.flag.last"]
+other = "只顯示最近 N 筆"
+
+["help.inspect.flag.enable"]
+other = "開始記錄執行中通道的請求"
+
+["help.inspect.flag.disable"]
+other = "停止記錄，保留已記錄的內容"
+
+["help.inspect.flag.clear"]
+other = "清除所有請求紀錄"
+
+["help.inspect.flag.body"]
+other = "只輸出一個 body（req 或 resp）"
+
+["help.inspect.flag.raw"]
+other = "原樣顯示 body，不解壓、不排版"
+
+["help.inspect.flag.curl"]
+other = "輸出可以重送這筆請求的 curl 指令"
+
+["help.inspect.flag.web"]
+other = "在瀏覽器開啟檢視網頁"
+
+["help.inspect.flag.revoke"]
+other = "搭配 --web：撤銷所有瀏覽器的檢視網頁登入"
+
+["help.inspect.flag.no-open"]
+other = "搭配 --web：只印出登入連結，不開啟瀏覽器"
+
+["help.inspect.flag.port"]
+other = "搭配 --web：檢視網頁的 port（預設為 inspectPort 或 4653）"
+
+["help.replay.flag.yes"]
+other = "重送非冪等請求時不詢問"
+
+["help.replay.flag.json"]
+other = "輸出 JSON"
+
+["help.replay.flag.method"]
+other = "改用這個方法送出"
+
+["help.replay.flag.path"]
+other = "改送到這個路徑（含 query）"
+
+["help.replay.flag.header"]
+other = "設定標頭，格式 \"Name: value\"，可重複"
+
+["help.replay.flag.remove-header"]
+other = "拿掉這個標頭，可重複"
+
+["help.replay.flag.body-file"]
+other = "以這個檔案作為 body 送出（- 表示標準輸入）"
+
+["help.connect.flag.inspect"]
+other = "記錄這條通道的請求，供 qalum inspect 查看"
+
+["help.flag.inspect"]
+other = "記錄這個連線的請求，供 qalum inspect 查看"
+
+["help.flag.inspect-max-entries"]
+other = "保留多少筆請求紀錄（0 表示 100）"
+
+["help.flag.inspect-max-mb"]
+other = "請求紀錄最多保留多少 MB（0 表示 32）"
+
+# --- which config a command writes (CD-093) ---
+
+["help.flag.global"]
+other = "只用使用者層設定（~/.qalum/config），同 git config --global"
+
+["help.flag.local"]
+other = "只用目錄層設定（最近的 .qalum/config）；在目錄層之下寫入本來就寫這裡"
+
+["help.connect.flag.global"]
+other = "把新的連線存進使用者層設定（~/.qalum/config）"
+
+["help.connect.flag.local"]
+other = "把新的連線存進目錄層設定（最近的 .qalum/config）；在目錄層之下這是預設"
+
+["help.connect.flag.no-check"]
+other = "service port 還沒有服務在監聽也照樣開（使用者層的連線一律如此）"
+
+["help.config.connection.add.flag.service-port"]
+other = "本機上游埠；在目錄層設定裡也可以寫 auto"
+
+["help.config.connection.modify.flag.service-port"]
+other = "本機上游埠；在目錄層設定裡也可以寫 auto"
+
+["local.none"]
+other = "{{.Dir}} 及其上層目錄都沒有目錄層設定；請先用 qalum config init 建立"
+
+["local.askInit"]
+other = "{{.Dir}} 及其上層目錄都沒有目錄層設定。要在這裡建立（qalum config init）嗎？"
+
+["config.userOnly"]
+other = "{{.Name}} 在使用者層設定裡，不在目錄層設定 {{.File}}；要修改請加 --global"
+
+["config.scopeExclusive"]
+other = "--global 與 --local 不能同時使用"
+
+["connect.scopeWithoutSave"]
+other = "--global、--local 指定的是新連線存到哪裡，但這次不會儲存任何東西：{{.Name}} 已經存過了，或給了 --no-save"
+
+# --- Qalum Remote (RM-050..RM-054, RM-063) ---
+
+["help.remote"]
+other = "讓 server 的 Web 主控台開關這台機器上的連線"
+
+["help.remote.allow"]
+other = "允許目錄層的連線被遠端開關，或恢復被排除的使用者層連線"
+
+["help.remote.allow.flag.local"]
+other = "目前目錄往上找到的目錄層設定裡的連線"
+
+["help.remote.allow.flag.global"]
+other = "使用者層設定（~/.qalum/config）裡的連線"
+
+["help.remote.allow.flag.server"]
+other = "使用者層的連線：要恢復給哪台 server（省略時用目前的 server）"
+
+["help.remote.allow.flag.yes"]
+other = "不詢問直接允許目錄層的連線；沒有人可以回答時必須加上"
+
+["help.remote.disallow"]
+other = "把使用者層的連線從某台 server 的 Remote 排除，或取消目錄層連線的允許"
+
+["help.remote.disallow.flag.local"]
+other = "從目前目錄往上找到的目錄層設定允許的那條連線"
+
+["help.remote.disallow.flag.global"]
+other = "使用者層設定（~/.qalum/config）裡的連線"
+
+["help.remote.disallow.flag.server"]
+other = "使用者層的連線：要從哪台 server 排除（省略時用目前的 server）"
+
+["help.remote.on"]
+other = "為 server 開啟 Remote；還沒配對就先配對"
+
+["help.remote.off"]
+other = "為 server 關閉 Remote；它開的通道會關閉，配對保留"
+
+["help.remote.manage"]
+other = "允許或停止讓 server 的 Web 主控台新增、修改、刪除這台機器使用者層的連線"
+
+["help.remote.status"]
+other = "顯示配對、Remote 是否開啟、連線狀態，以及可以遠端開關的連線"
+
+["help.remote.status.flag.server"]
+other = "只看這台 server（預設：所有設定過 Remote 的 server）"
+
+["help.admin.remote"]
+other = "Qalum Remote：系統預設與已配對的裝置"
+
+["help.admin.remote.default"]
+other = "查看或設定跟隨系統預設的帳號能否使用 Remote"
+
+["help.admin.remote.devices"]
+other = "列出所有已配對的裝置，可只列某個時間之後沒再上線的"
+
+["help.admin.remote.devices.flag.seen-before"]
+other = "RFC3339：只列最後上線時間早於此時的裝置"
+
+["help.admin.remote.revoke"]
+other = "撤銷裝置的配對並刪除該裝置"
+
+["help.admin.user.remote"]
+other = "設定使用者能否使用 Remote：跟隨系統預設、允許或拒絕"
+
+["prompt.remoteDeviceID"]
+other = "裝置 id："
+
+["prompt.remoteAccess"]
+other = "這個使用者的 Remote 權限："
+
+["admin.remote.default.prompt"]
+other = "要對所有跟隨系統預設的帳號拒絕 Remote 嗎？他們的配對會立刻撤銷"
+
+["admin.user.remote.prompt"]
+other = "要對使用者 {{.ID}} 拒絕 Remote 嗎？該使用者的配對會立刻撤銷"
+
+["admin.remote.revoke.prompt"]
+other = "要撤銷並刪除裝置 {{.ID}} 嗎？之後要重新配對才能使用"
+
+["admin.remote.badValue"]
+other = "{{.Value}} 不是可用的值：{{.Allowed}}"
+
+["remote.where.global"]
+other = "使用者層"
+
+["remote.where.local"]
+other = "目錄層 {{.Dir}}"
+
+["remote.noConnection"]
+other = "{{.Where}}裡沒有名為 {{.Name}} 的連線"
+
+["error.noServerChosen"]
+other = "沒有選定 server；請加上 --server，或用 qalum config server use 選一台"
+
+["remote.allow.auto"]
+other = "{{.Name}} 轉送到自動 port，不能從遠端開啟；請改成固定的 servicePort"
+
+["remote.allow.noneAllowable"]
+other = "沒有可以允許的連線：自動 port 的連線不能遠端控制"
+
+["remote.allow.unresolved"]
+other = "無法解析 {{.Host}}（{{.Err}}）；只有解析得到的目標才能允許"
+
+["remote.allow.forbidden"]
+other = "{{.Host}} 解析到 {{.IP}}，屬於 link-local、未指定、multicast 或雲端 metadata 位址，遠端控制一律不開"
+
+["remote.allow.summary"]
+other = "Remote 開著的每台 server 都將可以從 Web 主控台開關 {{.Name}}（{{.Where}}）："
+
+["remote.allow.target"]
+other = "  目標       {{.Host}}，埠 {{.Port}}"
+
+["remote.allow.addresses"]
+other = "  位址       {{.Addresses}}"
+
+["remote.allow.prompt"]
+other = "要允許嗎？"
+
+["remote.allow.needsYes"]
+other = "沒有人可以確認；要允許 {{.Name}} 請加上 --yes"
+
+["remote.allow.cancelled"]
+other = "沒有允許，什麼都沒改"
+
+["remote.allow.tooMany"]
+other = "已經允許了 {{.Max}} 條目錄層的連線，一台 server 最多就列這麼多"
+
+["remote.allow.done"]
+other = "已允許：Remote 開著的每台 server 都可以開關 {{.Name}}（{{.Where}}）"
+
+["remote.allow.notOn"]
+other = "{{.Server}} 的 Remote 還沒開啟；用 qalum remote on --server {{.Server}} 開啟"
+
+["remote.allow.noneOn"]
+other = "還沒有任何 server 開啟 Remote；用 qalum remote on 開啟"
+
+["remote.allow.globalDone"]
+other = "已恢復：Remote 開啟時，{{.Server}} 又可以開關 {{.Name}}（使用者層）"
+
+["remote.allow.globalAlready"]
+other = "{{.Name}} 是使用者層的連線，Remote 開啟時 {{.Server}} 本來就可以開關；不需要允許"
+
+["remote.disallow.none"]
+other = "{{.Where}}的 {{.Name}} 沒有被允許遠端控制"
+
+["remote.disallow.ambiguous"]
+other = "{{.Name}} 在不只一處被允許（{{.List}}）；請在那個目錄裡加 --local，或用 --global 指定"
+
+["remote.disallow.choose"]
+other = "{{.Name}} 在不只一處被允許，要取消哪一個？"
+
+["remote.disallow.noneHere"]
+other = "這裡沒有可以取消的項目：使用者層沒有可操作的連線，目錄層也沒有允許的連線"
+
+["remote.disallow.done"]
+other = "已取消允許：任何 server 都不能再開關 {{.Name}}（{{.Where}}）"
+
+["remote.disallow.globalDone"]
+other = "已排除：{{.Server}} 不再列出或開啟 {{.Name}}（使用者層），它從遠端開的通道會關閉。用 qalum remote allow {{.Name}} 恢復"
+
+["remote.disallow.globalAlready"]
+other = "{{.Name}} 已經從 {{.Server}} 的 Remote 排除"
+
+["remote.on.notLoggedIn"]
+other = "這台機器沒有 {{.Server}} 核准過的 device key；請先執行 qalum login {{.Server}}"
+
+["remote.on.done"]
+other = "已為 {{.Server}} 開啟 Remote：它的 Web 主控台可以開關使用者層的連線，以及你允許的目錄層連線"
+
+["remote.on.hint"]
+other = "用 qalum remote status --server {{.Server}} 查看狀態"
+
+["remote.pair.start"]
+other = "正在把這台機器與 {{.Server}} 配對。請以這台機器登入的帳號登入 Web 主控台並確認："
+
+["remote.pair.code"]
+other = "在那裡輸入這組代碼：{{.Code}}"
+
+["remote.pair.waiting"]
+other = "等待確認中（Ctrl-C 取消）……"
+
+["remote.pair.cancelled"]
+other = "已取消配對，什麼都沒有儲存"
+
+["remote.pair.expired"]
+other = "配對在確認前就過期了；請再執行一次 qalum remote on"
+
+["remote.pair.revoked"]
+other = "配對已在 Web 主控台取消"
+
+["remote.pair.badAnswer"]
+other = "server 對配對的回應不是這個 CLI 看得懂的格式：{{.Err}}"
+
+["remote.pair.done"]
+other = "已與 {{.Server}} 配對，裝置為 {{.Device}}"
+
+["remote.off.done"]
+other = "已為 {{.Server}} 關閉 Remote；它開的通道已關閉，配對保留"
+
+["remote.off.saved"]
+other = "已為 {{.Server}} 關閉 Remote；目前沒有背景程式在執行，下一個啟動時會維持關閉"
+
+["remote.status.none"]
+other = "這台機器還沒設定 Remote；用 qalum remote on 開啟"
+
+["remote.status.off"]
+other = "Remote 已關閉"
+
+["remote.status.connecting"]
+other = "Remote 已開啟，連線中"
+
+["remote.status.connected"]
+other = "Remote 已開啟，自 {{.Since}} 起已連線"
+
+["remote.status.retrying"]
+other = "Remote 已開啟，尚未連上；重試中"
+
+["remote.status.notRunning"]
+other = "Remote 已開啟；目前沒有背景程式在執行，下一個啟動時會連線"
+
+["remote.status.paired"]
+other = "已配對，裝置為 {{.Device}}"
+
+["remote.status.unpaired"]
+other = "尚未配對；qalum remote on --server {{.Server}} 會進行配對"
+
+["remote.status.lastError"]
+other = "最後錯誤：{{.Error}}"
+
+["remote.status.noConnections"]
+other = "沒有可以開關的連線：使用者層沒有連線，目錄層也沒有允許的連線"
+
+["remote.status.allowed"]
+other = "可操作：{{.Name}}（{{.Where}}）-> {{.Target}}"
+
+["remote.status.excluded"]
+other = "已排除：{{.Name}}（{{.Where}}）-> {{.Target}}；用 qalum remote allow {{.Name}} --server {{.Server}} 恢復"
+
+["remote.status.stale"]
+other = "允許之後目標已變更或連線已不在，重新允許前不會提供給主控台：qalum remote allow {{.Name}}"
+
+["remote.status.manageOn"]
+other = "管理連線：開啟（主控台可以新增、修改、刪除使用者層的連線）"
+
+["remote.status.manageOff"]
+other = "管理連線：關閉"
+
+["remote.manage.on"]
+other = "{{.Server}} 的主控台現在可以新增、修改、刪除這台機器使用者層的連線；它存的連線只能轉送到這台機器（localhost、127.0.0.1 或 ::1）"
+
+["remote.manage.alreadyOn"]
+other = "{{.Server}} 的主控台已經可以新增、修改、刪除這台機器使用者層的連線"
+
+["remote.manage.off"]
+other = "{{.Server}} 的主控台不能再新增、修改、刪除這台機器的連線"
+
+["remote.manage.alreadyOff"]
+other = "{{.Server}} 的主控台本來就不能新增、修改、刪除這台機器的連線"
+
+["remote.manage.remoteOff"]
+other = "{{.Server}} 的 Remote 還沒開啟；開啟後才會生效：qalum remote on --server {{.Server}}"
+
+["daemon.status.idleRemote"]
+other = "閒置       沒有倒數；Remote 已開啟"
+
+["daemon.status.idleDisabled"]
+other = "閒置       沒有倒數；以 --no-idle-shutdown 啟動（開機項目）"
+
+["remote.daemonTooOld"]
+other = "這個設定目錄的背景程式是還沒有 Remote 的舊版 qalum 啟動的"
+
+["prompt.renameConnection"]
+other = "{{.Name}} 的新名稱："
+
+["connection.rename.done"]
+other = "已將連線 {{.Old}} 改名為 {{.New}}"
+
+["connection.rename.invalidName"]
+other = "{{.Name}} 不能當連線名稱"
+
+["connection.rename.tunnelRunning"]
+other = "{{.Name}} 有通道正在執行；請先關閉：{{.Command}}"
+
+["connection.rename.shadowedByLocal"]
+other = "目錄層設定 {{.File}} 也有名為 {{.Name}} 的連線；在它之下，用的是那一條而不是這一條"
+
+["connection.rename.shadowsUser"]
+other = "使用者層設定也有名為 {{.Name}} 的連線；在目錄層設定 {{.File}} 之下，用的是這一條而不是那一條"
+
+["connection.rename.prepareFailed"]
+other = "沒有改名：無法更新 remote.json：{{.Err}}"
+
+["connection.rename.remoteFailed"]
+other = "設定裡的 {{.Old}} 已改名為 {{.New}}，但 remote.json 沒有全部更新：{{.Err}}。{{.New}} 已從 {{.Old}} 被排除的每台 server 排除；remote.json 裡 {{.Old}} 的紀錄沒有移除；目錄層設定的連線要再執行 qalum remote allow 才會以新名稱允許"
+
+["connection.rename.stateFailed"]
+other = "設定與 remote.json 裡的 {{.Old}} 已改名為 {{.New}}，但無法更新 daemon-state.json：{{.Err}}。是否曾被停止、上次開在哪台 server，仍記在舊名稱下"
+
+# --- CLI plugins (CD-129) ---
+
+["help.tpl.pluginMark"]
+other = "標 * 的是 plugin：獨立的程式，不是內建指令"
+
+["help.tpl.invalidPlugins"]
+other = "無效的 plugin:"
+
+["plugin.invalid.name"]
+other = "名稱必須以小寫英文字母開頭，其後只有小寫英文字母與數字（^[a-z][a-z0-9]*$）"
+
+["plugin.invalid.builtin"]
+other = "與內建指令同名"
+
+["plugin.invalid.metadataFailed"]
+other = "取不到 metadata（{{.Command}}）：{{.Err}}"
+
+["plugin.invalid.metadataInvalid"]
+other = "metadata 不是有效的 JSON：{{.Err}}"
+
+["plugin.invalid.schemaVersion"]
+other = "不支援 SchemaVersion {{.Version}}：必須是 0.x.y 或 1.x.y"
+
+["plugin.dir.relative"]
+other = "cliPluginsExtraDirs：不是絕對路徑，已略過"
+
+["plugin.dir.unreadable"]
+other = "無法讀取 plugin 目錄：{{.Err}}"
+
+["plugin.dir.executable"]
+other = "找不到 qalum 執行檔所在的目錄，因此不搜尋該處的 cli-plugins：{{.Err}}"
+
+["plugin.runFailed"]
+other = "無法執行 plugin {{.Name}}（{{.Path}}）：{{.Err}}"

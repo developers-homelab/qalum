@@ -1,0 +1,18 @@
+@layer layout {
+  .app-shell { min-height: 100dvh; }
+  .app-body { min-width: 0; }
+  .app-main { padding: 0 1.25rem 2rem; min-width: 0; }
+  .page { max-inline-size: 82rem; margin-inline: auto; }
+  .app-main:focus { outline: none; }
+  .skip-link { position: fixed; left: 1rem; top: 1rem; z-index: 40; padding: .75rem 1rem; background: var(--c-surface); border: 2px solid var(--c-focus); border-radius: 8px; transform: translateY(-200%); }
+  .skip-link:focus { transform: none; }
+  .stack { display: flex; flex-direction: column; gap: var(--space-4); }
+  .cluster { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
+  .spacer { flex: 1; }
+  .panel { background: var(--c-surface); border: 1px solid var(--c-line); border-radius: var(--radius-3); padding: var(--space-5); box-shadow: var(--shadow-1); }
+  @media (min-width: 64rem) {
+    .app-body { margin-left: 15rem; }
+    .app-main { padding: 0 1.75rem 2.5rem; }
+  }
+  @media (max-width: 30rem) { .app-main { padding-inline: 1rem; } }
+}

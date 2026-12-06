@@ -1,0 +1,73 @@
+<Window xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:l="using:Qalum.Desktop.Localization" x:Class="Qalum.Desktop.ConnectionEditorWindow" Title="{l:T nav.connections}" Width="600" Height="720" MinWidth="520" MinHeight="460" CanResize="True" WindowStartupLocation="CenterOwner">
+  <!-- The buttons sit outside the scrolling form, so they are always visible whatever the window's height. -->
+  <Grid RowDefinitions="*,Auto">
+    <ScrollViewer x:Name="FormScroll"><StackPanel Margin="28,28,28,12" Spacing="14">
+      <TextBlock Text="{Binding ConnectionEditor.Title}" FontSize="22" FontWeight="SemiBold" />
+      <TextBlock x:Name="EditorIntro" Text="{Binding ConnectionEditor.Intro}" Classes="muted" TextWrapping="Wrap" />
+      <StackPanel Spacing="6">
+        <TextBlock Text="{l:T common.name}" />
+        <TextBox x:Name="NameInput" Text="{Binding ConnectionEditor.Name}" IsEnabled="{Binding ConnectionEditor.NameEditable}" PlaceholderText="my-app" AutomationProperties.Name="{l:T remote.colName}" />
+        <!-- The daemon refuses to rename a connection whose tunnel runs (409 tunnel_running). -->
+        <TextBlock x:Name="RenameBlockedNote" Text="{l:T connectionEditor.renameBlocked}" Classes="muted" TextWrapping="Wrap" IsVisible="{Binding ConnectionEditor.RenameBlocked}" />
+      </StackPanel>
+
+      <Border Height="1" Background="{DynamicResource Line}" Margin="0,4" />
+      <TextBlock x:Name="PublicSection" Text="{l:T connectionEditor.public}" Classes="section" />
+      <StackPanel Spacing="6">
+        <TextBlock Text="{l:T connectionEditor.app}" />
+        <TextBox x:Name="AppInput" Text="{Binding ConnectionEditor.App}" AutomationProperties.Name="{l:T connectionEditor.appName}" />
+        <TextBlock Text="{l:T connectionEditor.appHelp}" Classes="muted" TextWrapping="Wrap" />
+      </StackPanel>
+
+      <Border Height="1" Background="{DynamicResource Line}" Margin="0,4" />
+      <TextBlock x:Name="LocalServiceSection" Text="{l:T tunnels.colLocal}" Classes="section" />
+      <Grid ColumnDefinitions="*,160">
+        <StackPanel Spacing="6" Margin="0,0,12,0">
+          <TextBlock Text="{l:T connectionEditor.host}" />
+          <TextBox x:Name="HostInput" Text="{Binding ConnectionEditor.ServiceHost}" AutomationProperties.Name="{l:T connectionEditor.hostName}" />
+          <TextBlock Text="{l:T connectionEditor.hostHelp}" Classes="muted" TextWrapping="Wrap" />
+        </StackPanel>
+        <StackPanel Grid.Column="1" Spacing="6">
+          <TextBlock Text="{l:T connectionEditor.port}" />
+          <TextBox x:Name="PortInput" Text="{Binding ConnectionEditor.ServicePort}" IsEnabled="{Binding ConnectionEditor.FixedPort}" AutomationProperties.Name="{l:T connectionEditor.portName}" />
+        </StackPanel>
+      </Grid>
+      <!-- Automatic port (CD-094 … CD-096): only a local config may hold one, so only its form offers it. -->
+      <StackPanel x:Name="AutoPortOptions" Spacing="10" IsVisible="{Binding ConnectionEditor.AllowsAuto}">
+        <CheckBox x:Name="AutoPortInput" Content="{l:T connectionEditor.auto}" IsChecked="{Binding ConnectionEditor.ServiceAuto}" />
+        <TextBlock Text="{l:T connectionEditor.autoHelp}" Classes="muted" TextWrapping="Wrap" />
+        <Grid ColumnDefinitions="*,160" IsVisible="{Binding ConnectionEditor.ServiceAuto}">
+          <StackPanel Spacing="6" Margin="0,0,12,0"><TextBlock Text="{l:T connectionEditor.serviceDir}" /><TextBox x:Name="ServiceDirInput" Text="{Binding ConnectionEditor.ServiceDir}" PlaceholderText="web" AutomationProperties.Name="{l:T connectionEditor.serviceDir}" /></StackPanel>
+          <StackPanel Grid.Column="1" Spacing="6"><TextBlock Text="{l:T connectionEditor.portRange}" /><TextBox x:Name="PortRangeInput" Text="{Binding ConnectionEditor.ServicePortRange}" PlaceholderText="5173-5199" AutomationProperties.Name="{l:T connectionEditor.portRange}" /></StackPanel>
+        </Grid>
+      </StackPanel>
+      <StackPanel Spacing="6">
+        <TextBlock Text="{l:T connectionEditor.tls}" />
+        <ComboBox x:Name="ProtocolInput" ItemsSource="{Binding ConnectionEditor.ProtocolOptions}" SelectedIndex="{Binding ConnectionEditor.ProtocolIndex}" HorizontalAlignment="Stretch" AutomationProperties.Name="{l:T connectionEditor.tls}">
+          <ComboBox.ItemTemplate><DataTemplate><TextBlock Text="{Binding Label}" /></DataTemplate></ComboBox.ItemTemplate>
+        </ComboBox>
+        <TextBlock Text="{l:T connectionEditor.tlsHelp}" Classes="muted" TextWrapping="Wrap" />
+      </StackPanel>
+      <StackPanel x:Name="TlsOptions" Spacing="14" IsVisible="{Binding ConnectionEditor.UsesTls}">
+        <StackPanel Spacing="6"><TextBlock Text="{l:T connectionEditor.sni}" /><TextBox x:Name="SniInput" Text="{Binding ConnectionEditor.ServiceSni}" AutomationProperties.Name="{l:T connectionEditor.sni}" /></StackPanel>
+        <CheckBox x:Name="TlsVerifyInput" Content="{l:T connectionEditor.tlsVerify}" IsChecked="{Binding ConnectionEditor.TlsVerify}" />
+      </StackPanel>
+
+      <Border Height="1" Background="{DynamicResource Line}" Margin="0,4" />
+      <TextBlock Text="{l:T connectionEditor.other}" Classes="section" />
+      <CheckBox Content="{l:T connectionEditor.detach}" IsChecked="{Binding ConnectionEditor.Detach}" />
+      <StackPanel Spacing="6"><TextBlock Text="{l:T connectionEditor.restart}" /><ComboBox ItemsSource="{Binding ConnectionEditor.RestartOptions}" SelectedIndex="{Binding ConnectionEditor.RestartIndex}" HorizontalAlignment="Stretch" AutomationProperties.Name="{l:T connectionEditor.restart}"><ComboBox.ItemTemplate><DataTemplate><TextBlock Text="{Binding Label}" /></DataTemplate></ComboBox.ItemTemplate></ComboBox></StackPanel>
+      <CheckBox x:Name="InspectInput" Content="{l:T connectionEditor.inspect}" IsChecked="{Binding ConnectionEditor.Inspect}" />
+      <Grid x:Name="InspectLimits" ColumnDefinitions="*,*" IsVisible="{Binding ConnectionEditor.Inspect}">
+        <StackPanel Spacing="6" Margin="0,0,12,0"><TextBlock Text="{l:T connectionEditor.inspectEntries}" /><TextBox Text="{Binding ConnectionEditor.InspectMaxEntries}" AutomationProperties.Name="{l:T connectionEditor.inspectEntriesName}" /></StackPanel>
+        <StackPanel Grid.Column="1" Spacing="6"><TextBlock Text="{l:T connectionEditor.inspectMb}" /><TextBox Text="{Binding ConnectionEditor.InspectMaxMb}" AutomationProperties.Name="{l:T connectionEditor.inspectMbName}" /></StackPanel>
+      </Grid>
+    </StackPanel></ScrollViewer>
+    <Border Grid.Row="1" BorderBrush="{DynamicResource Line}" BorderThickness="0,1,0,0" Padding="28,12,28,20">
+      <StackPanel Spacing="10">
+        <TextBlock x:Name="EditorStatus" Text="{Binding ConnectionEditor.Status}" Foreground="{DynamicResource Danger}" TextWrapping="Wrap" />
+        <StackPanel Orientation="Horizontal" Spacing="10" HorizontalAlignment="Right"><Button x:Name="CancelButton" Content="{l:T common.cancel}" IsCancel="True" Command="{Binding CancelConnectionEditCommand}" /><Button x:Name="SaveButton" Content="{l:T common.save}" Classes="primary" IsDefault="True" Command="{Binding SaveConnectionCommand}" IsEnabled="{Binding ConnectionEditor.CanSave}" /></StackPanel>
+      </StackPanel>
+    </Border>
+  </Grid>
+</Window>

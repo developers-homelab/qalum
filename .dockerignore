@@ -1,0 +1,21 @@
+# Kept out of the build context of deployments/docker/Dockerfile.
+#
+# The release pipeline (.github/workflows/release.yml) builds the image while other steps write
+# into the same workspace: binaries under .release/, the console's
+# node_modules and its build output. None of that may reach the image, and a
+# context that changes while it is sent is not a reproducible build.
+#
+# The one exception is .release/image/: the binaries the release target packs
+# (the Dockerfile's release stage). The build-go job writes them, and the
+# release-image job starts only after it (.github/workflows/release.yml).
+.git/
+.release/*
+!.release/image/
+.tags
+design/
+desktop/
+web/console/node_modules/
+web/console/test-results/
+web/console/playwright-report/
+internal/console/assets/dist/*
+!internal/console/assets/dist/.gitkeep

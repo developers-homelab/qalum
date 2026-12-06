@@ -1,0 +1,11 @@
+<Window xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:l="using:Qalum.Desktop.Localization" x:Class="Qalum.Desktop.RemotePairingWindow" Title="{l:T pairing.window}" Width="550" SizeToContent="Height" CanResize="False" WindowStartupLocation="CenterOwner">
+  <StackPanel Margin="28" Spacing="16">
+    <TextBlock Text="{l:T pairing.title}" FontSize="24" FontWeight="SemiBold" />
+    <TextBlock Text="{Binding PairingServer}" Classes="section" />
+    <TextBlock Text="{l:T pairing.intro}" Classes="muted" TextWrapping="Wrap" />
+    <ProgressBar IsIndeterminate="True" Height="3" IsVisible="{Binding PairingRunning}" />
+    <StackPanel Spacing="12" IsVisible="{Binding HasPairingUrl}"><Image Source="{Binding PairingQr}" Width="156" Height="156" /><SelectableTextBlock Text="{Binding PairingCode}" FontSize="28" FontWeight="SemiBold" LetterSpacing="4" HorizontalAlignment="Center" /><SelectableTextBlock Text="{Binding PairingUrl}" FontSize="12" TextWrapping="Wrap" /><Button Content="{l:T pairing.open}" Command="{Binding OpenPairingCommand}" HorizontalAlignment="Center" /></StackPanel>
+    <TextBlock Text="{Binding PairingStatus}" TextWrapping="Wrap" Foreground="{DynamicResource Accent}" />
+    <Button Content="{l:T pairing.close}" Command="{Binding CancelPairingCommand}" HorizontalAlignment="Right" />
+  </StackPanel>
+</Window>

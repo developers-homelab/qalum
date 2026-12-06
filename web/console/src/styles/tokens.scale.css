@@ -1,0 +1,64 @@
+/* Spacing, radii, type, elevation, motion, stacking.
+
+   These replace literals that were improvised per component: radius alone was
+   3px, 4px, 6px and 8px in five different files, and font sizes ran 0.75 /
+   0.8 / 0.85 / 0.9em / 1rem / 1.15rem with no system behind them. */
+
+@layer tokens {
+  :root {
+    /* A 0.25rem grid. Anything not on it is a mistake or a hairline. */
+    --space-1: 0.25rem;
+    --space-2: 0.5rem;
+    --space-3: 0.75rem;
+    --space-4: 1rem;
+    --space-5: 1.5rem;
+    --space-6: 2rem;
+    --space-7: 3rem;
+    --space-8: 4rem;
+    --space-9: 6rem;
+
+    /* Four radii and a pill. The old 3px and 4px both land on radius-1.
+       radius-4 is the window radius: large enough that a rectangle reads as a
+       frame you look through rather than a box. */
+    --radius-1: 4px;
+    --radius-2: 8px;
+    --radius-3: 14px;
+    --radius-4: 22px;
+    --radius-pill: 999px;
+
+    /* 15px body text in rem respects the browser's font-size setting. */
+    --text-xs: 0.75rem;
+    --text-sm: 0.8125rem;
+    --text-base: 0.9375rem;
+    --text-lg: 1.0625rem;
+    --text-xl: 1.75rem;
+    --text-2xl: 2.25rem;
+
+    --leading-tight: 1.25;
+    --leading-normal: 1.5;
+
+    /* No webfont. font-src 'self' would permit a self-hosted one, but it buys
+       a flash of unstyled text and a new asset type in the release gate
+       against a system stack that already reads well in en, zh-TW and ja. */
+    --font-sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+    --font-mono: ui-monospace, SFMono-Regular, Menlo, monospace;
+
+
+    --dur-1: 90ms;
+    --dur-2: 160ms;
+    --dur-3: 280ms;
+    /* The crossfade between daylight phases. Long on purpose: it should read
+       as light changing, not as the interface reacting to something. */
+    --dur-ambient: 1200ms;
+    --ease-out: cubic-bezier(0.2, 0, 0, 1);
+    --ease-inout: cubic-bezier(0.4, 0, 0.2, 1);
+
+    /* The ambient layer is the only negative one, so it sits behind every
+       content surface without any of them needing a stacking context. */
+    --z-ambient: -1;
+    --z-content: 1;
+    --z-header: 10;
+    --z-drawer: 20;
+    --z-dialog: 30;
+  }
+}

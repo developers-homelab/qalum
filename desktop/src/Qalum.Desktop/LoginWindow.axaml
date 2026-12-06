@@ -1,0 +1,20 @@
+<Window xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:l="using:Qalum.Desktop.Localization" x:Class="Qalum.Desktop.LoginWindow" Title="{l:T login.window}" Width="590" Height="750" MinHeight="530" CanResize="True" WindowStartupLocation="CenterOwner">
+  <ScrollViewer><StackPanel Margin="28" Spacing="16">
+    <Grid ColumnDefinitions="*,Auto">
+      <TextBlock x:Name="LoginTitle" Text="{Binding LoginTitle}" FontSize="24" FontWeight="SemiBold" TextWrapping="Wrap" VerticalAlignment="Center" />
+      <!-- The same language picker as the main window's navigation: the console's sign-in page offers one too. -->
+      <ComboBox Grid.Column="1" x:Name="LoginLanguagePicker" ItemsSource="{Binding Languages}" SelectedItem="{Binding SelectedLanguage}" VerticalAlignment="Center" Margin="12,0,0,0" AutomationProperties.Name="{l:T nav.language}" ToolTip.Tip="{l:T nav.language}">
+        <ComboBox.ItemTemplate><DataTemplate><TextBlock Text="{Binding Name}" /></DataTemplate></ComboBox.ItemTemplate>
+      </ComboBox>
+    </Grid>
+    <TextBlock Text="{l:T login.intro}" Classes="muted" TextWrapping="Wrap" />
+    <StackPanel Spacing="6"><TextBlock Text="{l:T login.label}" /><TextBox x:Name="LabelInput" Text="{Binding LoginLabel}" IsEnabled="{Binding !LoginRunning}" AutomationProperties.Name="{l:T login.label}" /></StackPanel>
+    <CheckBox Content="{l:T login.newKey}" IsChecked="{Binding LoginNewKey}" IsEnabled="{Binding !LoginRunning}" FontSize="12" />
+    <Button x:Name="BeginLoginButton" Content="{l:T login.begin}" Classes="primary" Command="{Binding BeginLoginCommand}" IsEnabled="{Binding CanBeginLogin}" HorizontalAlignment="Left" />
+    <ProgressBar IsIndeterminate="True" Height="3" IsVisible="{Binding LoginRunning}" />
+    <Border Background="{DynamicResource Surface}" BorderBrush="{DynamicResource Line}" BorderThickness="1" CornerRadius="9" Padding="16" IsVisible="{Binding HasApproval}"><StackPanel Spacing="12"><Image Source="{Binding LoginQr}" Width="166" Height="166" Stretch="Uniform" /><SelectableTextBlock Text="{Binding LoginUrl}" TextWrapping="Wrap" FontSize="12" /><Button Content="{l:T login.openApproval}" Command="{Binding OpenApprovalCommand}" HorizontalAlignment="Center" /><SelectableTextBlock Text="{Binding Fingerprint}" TextWrapping="Wrap" FontSize="11" /></StackPanel></Border>
+    <StackPanel Spacing="8" IsVisible="{Binding LoginQuestion}"><TextBlock Text="{Binding LoginPrompt}" /><TextBox Text="{Binding LoginAnswer}" AutomationProperties.Name="{l:T login.answer}" /><Button Content="{l:T login.submit}" Classes="primary" Command="{Binding AnswerLoginCommand}" HorizontalAlignment="Right" /></StackPanel>
+    <TextBlock Text="{Binding LoginStatus}" TextWrapping="Wrap" Foreground="{DynamicResource Accent}" />
+    <Button Content="{l:T login.close}" Command="{Binding CancelLoginCommand}" HorizontalAlignment="Right" />
+  </StackPanel></ScrollViewer>
+</Window>

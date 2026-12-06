@@ -1,0 +1,64 @@
+@layer base {
+  html {
+    /* The ambient layer sits at z-index -1 against this. Painting the ground
+       here rather than on body means the sky is never clipped by a short
+       page. */
+    background: var(--c-ground);
+  }
+
+  body {
+    background: transparent;
+    color: var(--c-text);
+    font-family: var(--font-sans);
+    font-size: var(--text-base);
+    line-height: var(--leading-normal);
+    -webkit-font-smoothing: antialiased;
+  }
+
+  h1,
+  h2,
+  h3 {
+    line-height: var(--leading-tight);
+    font-weight: 600;
+    letter-spacing: -0.01em;
+  }
+
+  h1 {
+    font-size: var(--text-xl);
+  }
+
+  h2 {
+    font-size: var(--text-lg);
+  }
+
+  h3 {
+    font-size: var(--text-base);
+  }
+
+  a {
+    color: var(--c-accent);
+    text-decoration-thickness: 1px;
+    text-underline-offset: 0.2em;
+  }
+
+  a:hover {
+    color: var(--c-accent-hover);
+  }
+
+  code {
+    font-family: var(--font-mono);
+    font-size: 0.95em;
+  }
+
+  hr {
+    border: 0;
+    border-top: 1px solid var(--c-line);
+    margin: var(--space-5) 0;
+  }
+
+  ul {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+}

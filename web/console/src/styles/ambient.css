@@ -1,0 +1,15 @@
+/* Ambient light wash gently echoes the active time of day without reducing
+   text contrast on reading surfaces. */
+@layer ambient {
+  :root, :root[data-daylight="day"] { --day-light: #ffeaa8; --day-strength: 0.22; --day-sky-top: #79b8e8; --day-sky-mid: #b9def6; --day-sky-low: #dff1fc; }
+  :root[data-daylight="dawn"] { --day-light: #f6c9a4; --day-strength: 0.26; --day-sky-top: #8eb2d2; --day-sky-mid: #d7dbe7; --day-sky-low: #f7dbc2; }
+  :root[data-daylight="dusk"] { --day-light: #f2a97e; --day-strength: 0.24; --day-sky-top: #2c2547; --day-sky-mid: #6e4a6a; --day-sky-low: #d98d73; }
+  :root[data-daylight="night"] { --day-light: #8eb7d6; --day-strength: 0.14; --day-sky-top: #091326; --day-sky-mid: #132544; --day-sky-low: #1d3961; }
+  .ambient { position: fixed; inset: 0; z-index: -1; overflow: hidden; pointer-events: none; }
+  .ambient::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: radial-gradient(ellipse at 84% 0%, color-mix(in srgb, var(--day-light) 22%, transparent), transparent 58%);
+  }
+}

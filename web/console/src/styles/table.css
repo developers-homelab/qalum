@@ -1,0 +1,135 @@
+/* One table treatment.
+
+   This is a class rather than a bare `table` element selector, and that is the
+   whole point: the global sheet used to style `table`/`th`/`td` directly, and
+   three views (My credentials, Approvals, Roles) each answered with their own
+   copy differing only in padding. A class with modifiers ends that argument.
+
+   .table-scroll is the responsive floor. The console had no media query at
+   all, so an eight-column live view was unusable below about 1000px. A
+   scroller never hides a value, which matters because CN-051 names every
+   column the live view must report -- folding one away would be a spec
+   violation, scrolling to it is not. */
+
+@layer components {
+  .table-scroll {
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    border: 1px solid var(--c-line);
+    border-radius: var(--radius-2);
+    background: var(--c-surface);
+  }
+
+  /* A scrollable region has to be reachable from the keyboard, or its
+     overflowing content is unreachable without a pointer. */
+  .table-scroll:focus-visible {
+    outline-offset: -2px;
+  }
+
+  /* A list that can outgrow the window scrolls inside its own region, at
+     most a window tall, so its column headings stay in view.
+
+     The sticky heading below never worked on its own: overflow-x here makes
+     .table-scroll the heading's scroll container, and with no height of its
+     own that container never scrolls -- the page does, and the heading went
+     with it. Bounding the height is what makes it stick. A narrow or short
+     window keeps the page's own scrolling: a window-high region inside a
+     phone screen leaves nothing to scroll the page with. */
+  @media (min-width: 52.0625rem) and (min-height: 36rem) {
+    .table-scroll--bounded {
+      max-block-size: calc(100dvh - 7rem);
+      overflow-y: auto;
+    }
+  }
+
+  /* Inside a panel the panel is the frame: a second border around the
+     table was the double frame the roles page had. */
+  .panel .table-scroll {
+    border-color: transparent;
+    border-radius: 0;
+  }
+
+  .table {
+    width: 100%;
+    border-collapse: collapse;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .table th,
+  .table td {
+    text-align: left;
+    padding: var(--space-3);
+    border-bottom: 1px solid var(--c-line);
+    vertical-align: top;
+  }
+
+  .table thead th {
+    position: sticky;
+    top: 0;
+    z-index: 1;
+    background: var(--c-surface-raised);
+    color: var(--c-text-muted);
+    font-weight: 500;
+    font-size: var(--text-sm);
+    white-space: nowrap;
+    border-bottom-color: var(--c-line-strong);
+  }
+
+  .table tbody tr:last-child td {
+    border-bottom: none;
+  }
+
+  .table tbody tr:hover td {
+    background: color-mix(in srgb, var(--c-surface-raised) 60%, transparent);
+  }
+
+  .table .num {
+    text-align: right;
+  }
+
+  .table--compact th,
+  .table--compact td {
+    padding: var(--space-2) var(--space-3);
+  }
+
+  .table--middle td {
+    vertical-align: middle;
+  }
+
+  /* A second line inside a cell: the identity under a name, the issuer under
+     a subject, and -- below 52rem -- the columns that fold in from the right.
+     Folding a value into the cell above it still shows it. */
+  .cell-sub {
+    display: block;
+    color: var(--c-text-muted);
+    font-size: var(--text-sm);
+  }
+
+  /* CN-061: a revoked credential stays visible. It is marked with a badge and
+     a rule, never with opacity -- dimming it to 3:1 would be the same as
+     hiding it for anyone who needs the contrast. */
+  .table tr.is-revoked td:first-child {
+    box-shadow: inset 2px 0 0 var(--c-danger);
+  }
+
+  .table-empty {
+    color: var(--c-text-muted);
+    padding: var(--space-6) var(--space-4);
+    text-align: center;
+  }
+
+  /* Below this width the wide tables fold their lower-priority columns into
+     .cell-sub lines inside the cell that owns them. Above it, they are
+     ordinary columns. */
+  @media (max-width: 52rem) {
+    .fold-away {
+      display: none;
+    }
+  }
+
+  @media (min-width: 52.0625rem) {
+    .cell-sub--folded {
+      display: none;
+    }
+  }
+}

@@ -1,0 +1,11 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/Qalum.Api/Qalum.Api.csproj" />
+    <Project Path="src/Qalum.Desktop/Qalum.Desktop.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/Qalum.Api.Tests/Qalum.Api.Tests.csproj" />
+    <Project Path="tests/Qalum.Desktop.Tests/Qalum.Desktop.Tests.csproj" />
+    <Project Path="tests/Qalum.Platform.Tests/Qalum.Platform.Tests.csproj" />
+  </Folder>
+</Solution>

@@ -1,0 +1,260 @@
+# ja.toml — compose plugin の日本語メッセージ（CD-063）。用語は docs/design/GLOSSARY.md に従う：接続、トンネル、
+# キー。stack の日本語訳は GLOSSARY §2a で「待定」のため、ここでは「スタック」を使う。
+
+["metadata.short"]
+other = "qalum-compose.yaml のスタックを開いて管理する"
+
+["usage.main"]
+other = '''
+使い方:  qalum compose [-f <ファイル>] <コマンド> [オプション]
+
+qalum-compose.yaml に書かれたスタックを実行します。その接続は qalum デーモンが依存順にまとめて開きます。
+
+コマンド:
+  up       スタックを追加して接続を開く
+  down     スタックのトンネルを閉じる
+  ps       スタックの接続と状態を一覧する
+  logs     スタックのトンネルのログを表示する
+  config   デーモンが読んだスタックを表示する（追加も開きもしない）
+
+オプション:
+  -f, --file <ファイル>   compose ファイル（既定：現在のディレクトリかその上で最も近い qalum-compose.yaml）
+  -h, --help              このヘルプを表示する
+
+各コマンドのオプション：qalum compose <コマンド> --help'''
+
+["usage.up"]
+other = '''
+使い方:  qalum compose up [オプション] [<接続>...]
+
+スタックをデーモンに追加し、接続を依存順に開きます：指定した接続とその依存先、指定がなければ profile の
+ない全接続と --profile の接続。既定ではアタッチしたまま各トンネルの状態とログを表示し、Ctrl-C でこの実行が
+開いたトンネルを閉じます。
+
+オプション:
+  -d, --detach           全部つながったら戻る（トンネルはデーモンが持つ）
+      --profile <名前>   この profile の接続も開く（繰り返し可）
+      --server <名前>    全接続で使う server
+  -f, --file <ファイル>  compose ファイル'''
+
+["usage.down"]
+other = '''
+使い方:  qalum compose down [オプション]
+
+スタックのトンネルを依存の逆順に閉じます（誰が開いたかによらない）。スタックは登録されたままで、もう一度
+up できます。
+
+オプション:
+      --remove-orphans   ファイルにもうない接続のトンネルも閉じる
+  -f, --file <ファイル>  compose ファイル'''
+
+["usage.ps"]
+other = '''
+使い方:  qalum compose ps [オプション]
+
+スタックの接続を一覧します：トンネル、状態、公開アドレス。
+
+オプション:
+  -f, --file <ファイル>   compose ファイル'''
+
+["usage.logs"]
+other = '''
+使い方:  qalum compose logs [オプション] [<接続>...]
+
+スタックの開いているトンネルのログを、各行の前に接続名を付けて表示します。
+
+オプション:
+  -f, --follow            Ctrl-C まで新しい行を表示し続ける
+      --file <ファイル>   compose ファイル（コマンドの前なら -f：qalum compose -f <ファイル> logs）'''
+
+["usage.config"]
+other = '''
+使い方:  qalum compose config [オプション]
+
+デーモンが読んで検査したスタックを JSON で表示します。追加も開きもしません。
+
+オプション:
+  -f, --file <ファイル>   compose ファイル'''
+
+["usage.flag"]
+other = "{{.Err}}"
+
+["usage.unknownCommand"]
+other = "qalum compose に「{{.Name}}」というコマンドはありません"
+
+["usage.emptyValue"]
+other = "{{.Flag}} には値が必要です"
+
+["usage.emptyConnection"]
+other = "接続名を空にはできません"
+
+["usage.noArguments"]
+other = "qalum compose {{.Command}} は接続名を取りません：{{.Args}}"
+
+["cwd.unreadable"]
+other = "現在のディレクトリを読めません：{{.Err}}"
+
+["daemon.noEndpoint"]
+other = "qalum デーモンの接続先を求められません：{{.Err}}"
+
+["daemon.notRunning"]
+other = "qalum デーモンが動いていません。起動してから、もう一度実行してください："
+
+["daemon.tooOld"]
+other = "実行中の qalum デーモンは API {{.Min}}～{{.Max}} を話します。qalum compose には {{.Want}} が必要です。いまインストールされている qalum で動くよう、デーモンを再起動してください："
+
+["daemon.tooNew"]
+other = "実行中の qalum デーモンは API {{.Min}}～{{.Max}} を話します。この qalum compose は {{.Want}} だけです。この qalum に付属のプラグインをインストールしてください。"
+
+["daemon.failed"]
+other = "{{.Endpoint}} の qalum デーモンと通信できません：{{.Err}}"
+
+["stack.fileNotFound"]
+other = "{{.File}} が見つかりません"
+
+["stack.noFileFound"]
+other = "{{.Dir}} にもその上のディレクトリにも qalum-compose.yaml がありません。-f <ファイル> で指定してください"
+
+["stack.invalid"]
+other = "compose ファイルが正しくありません：{{.Err}}"
+
+["stack.exists"]
+other = "別の compose ファイルがすでにこのスタック名を使っています。ファイルに別の name を書いてください：{{.Err}}"
+
+["stack.nameChanged"]
+other = "compose ファイルの name がこのスタックの名前ではなくなりました。スタックを削除（Qalum Desktop）してから追加し直してください：{{.Err}}"
+
+["stack.notFound"]
+other = "デーモンにそのスタックはありません：{{.Err}}"
+
+["up.alreadyRunning"]
+other = "トンネル名がすでに使われています：{{.Err}}"
+
+["up.serverNotFound"]
+other = "その server はありません：{{.Err}}"
+
+["up.noKey"]
+other = "このマシンにはその server のキーがありません：{{.Err}}"
+
+["up.loginFirst"]
+other = "先に {{.Server}} にログインしてから、もう一度実行してください："
+
+["up.ambiguous"]
+other = "{{.Connection}}：スタックのディレクトリの下で複数の server が listen しています："
+
+["up.ambiguousCannotAsk"]
+other = "ここではどれを使うか尋ねられません。compose ファイルの serviceDir か servicePortRange で絞り込むか、端末で実行してください"
+
+["up.ambiguousPrompt"]
+other = "今回はどれを使いますか？[1-{{.Max}}]: "
+
+["up.ambiguousNotAChoice"]
+other = "「{{.Answer}}」は選択肢ではありません：1 から {{.Max}} の数字を入力してください。"
+
+["input.ended"]
+other = "回答がありません：入力が終わりました"
+
+["up.done"]
+other = "スタック {{.Name}} を開きました"
+
+["up.tooManyAttempts"]
+other = "デーモンがスタックを拒否し続けたため、これ以上は試しません"
+
+["up.closing"]
+other = "{{.Name}} の今回の実行で開いたトンネルを閉じています"
+
+["up.streamEnded"]
+other = "デーモンが理由を告げずにストリームを終えました"
+
+["up.streamLost"]
+other = "デーモンとのストリームが切れました：{{.Err}}"
+
+["up.daemonStopped"]
+other = "qalum デーモンが停止し、そのトンネルは閉じられました"
+
+["up.ended"]
+other = "スタックの実行が終わりました"
+
+["up.attempt"]
+other = "（{{.Attempt}} 回目）"
+
+["state.closed"]
+other = "閉じています"
+
+["state.connecting"]
+other = "接続中"
+
+["state.connected"]
+other = "接続済み"
+
+["state.reconnecting"]
+other = "再接続中"
+
+["state.failed"]
+other = "失敗"
+
+["state.stopped"]
+other = "停止"
+
+["down.notAdded"]
+other = "スタック {{.Name}} はデーモンに追加されていないので、閉じるものはありません"
+
+["down.done"]
+other = "スタック {{.Name}} を閉じました"
+
+["down.orphansLeft"]
+other = "このスタックのトンネル {{.Count}} 本は接続がもうファイルにないまま開いています。--remove-orphans で閉じます"
+
+["ps.notAdded"]
+other = "スタック {{.Name}} はまだデーモンに追加されていません。qalum compose up で追加されます"
+
+["ps.fileError"]
+other = "compose ファイルがいま使えません：{{.Err}}"
+
+["ps.header.connection"]
+other = "接続"
+
+["ps.header.tunnel"]
+other = "トンネル"
+
+["ps.header.state"]
+other = "状態"
+
+["ps.header.public"]
+other = "公開アドレス"
+
+["ps.orphan"]
+other = "（孤立）"
+
+["logs.none"]
+other = "スタック {{.Name}} に開いているトンネルはありません"
+
+["logs.unknownConnection"]
+other = "{{.Connection}} はスタック {{.Name}} の接続ではありません"
+
+["logs.gone"]
+other = "{{.Connection}}：そのトンネルはもう閉じています"
+
+["login.start"]
+other = "{{.Server}} にログインしています"
+
+["login.streamEnded"]
+other = "ログインが結果なしで終わりました"
+
+["login.approve"]
+other = "このデバイスを次の場所で承認してください："
+
+["login.fingerprint"]
+other = "キーのフィンガープリント：{{.Fingerprint}}"
+
+["login.askCode"]
+other = "承認者に表示された確認コード："
+
+["login.askName"]
+other = "この server の名前 [{{.Default}}]："
+
+["login.done"]
+other = "{{.Server}} にログインしました"
+
+["login.failed"]
+other = "{{.Server}} にログインできません：{{.Err}}"

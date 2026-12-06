@@ -1,0 +1,258 @@
+# zh-TW.toml — compose plugin 的正體中文訊息（CD-063）。名詞照 docs/design/GLOSSARY.md：連線組、compose 檔、
+# 連線、通道、金鑰。
+
+["metadata.short"]
+other = "依 qalum-compose.yaml 開啟與管理連線組"
+
+["usage.main"]
+other = '''
+用法：  qalum compose [-f <檔案>] <命令> [選項]
+
+執行 qalum-compose.yaml 描述的連線組：其中的連線由 qalum daemon 依相依順序一起開啟。
+
+命令：
+  up       加入連線組並開啟它的連線
+  down     關閉連線組的通道
+  ps       列出連線組的連線與狀態
+  logs     顯示連線組各通道的日誌
+  config   顯示 daemon 讀到的連線組；不加入、不開啟
+
+選項：
+  -f, --file <檔案>   compose 檔（預設：目前目錄或其上層最近的 qalum-compose.yaml）
+  -h, --help          顯示這份說明
+
+各命令的選項：qalum compose <命令> --help'''
+
+["usage.up"]
+other = '''
+用法：  qalum compose up [選項] [<連線>...]
+
+把連線組加入 daemon，依相依順序開啟連線：指定的連線與它們相依的連線，沒有指定時是沒有 profile 的
+全部連線加上 --profile 的連線。預設不分離：持續顯示各通道的狀態與日誌，按 Ctrl-C 關閉這次開的通道。
+
+選項：
+  -d, --detach           全部連上後就返回，通道由 daemon 持有
+      --profile <名稱>   也開這個 profile 的連線（可重複）
+      --server <名稱>    全部連線使用的 server
+  -f, --file <檔案>      compose 檔'''
+
+["usage.down"]
+other = '''
+用法：  qalum compose down [選項]
+
+依反向相依順序關閉連線組的通道，不論是誰開的。連線組仍然登記著，可以再 up。
+
+選項：
+      --remove-orphans   也關閉已經不在檔案裡的連線的通道
+  -f, --file <檔案>      compose 檔'''
+
+["usage.ps"]
+other = '''
+用法：  qalum compose ps [選項]
+
+列出連線組的連線：通道、狀態與公開網址。
+
+選項：
+  -f, --file <檔案>   compose 檔'''
+
+["usage.logs"]
+other = '''
+用法：  qalum compose logs [選項] [<連線>...]
+
+顯示連線組開著的通道的日誌，每行前面是它的連線名稱。
+
+選項：
+  -f, --follow        持續顯示新的日誌，直到 Ctrl-C
+      --file <檔案>   compose 檔（或在命令前用 -f：qalum compose -f <檔案> logs）'''
+
+["usage.config"]
+other = '''
+用法：  qalum compose config [選項]
+
+以 JSON 顯示 daemon 讀取並檢查後的連線組。不加入、不開啟。
+
+選項：
+  -f, --file <檔案>   compose 檔'''
+
+["usage.flag"]
+other = "{{.Err}}"
+
+["usage.unknownCommand"]
+other = "qalum compose 沒有「{{.Name}}」這個命令"
+
+["usage.emptyValue"]
+other = "{{.Flag}} 需要一個值"
+
+["usage.emptyConnection"]
+other = "連線名稱不能是空的"
+
+["usage.noArguments"]
+other = "qalum compose {{.Command}} 不接受連線名稱：{{.Args}}"
+
+["cwd.unreadable"]
+other = "讀不到目前目錄：{{.Err}}"
+
+["daemon.noEndpoint"]
+other = "算不出 qalum daemon 的端點：{{.Err}}"
+
+["daemon.notRunning"]
+other = "qalum daemon 沒有在執行。請先啟動它，再執行一次："
+
+["daemon.tooOld"]
+other = "執行中的 qalum daemon 支援 API {{.Min}}～{{.Max}}，qalum compose 需要 {{.Want}}。請重新啟動 daemon，讓現在安裝的 qalum 執行它："
+
+["daemon.tooNew"]
+other = "執行中的 qalum daemon 支援 API {{.Min}}～{{.Max}}，這個 qalum compose 只支援 {{.Want}}。請安裝這個 qalum 附帶的 plugin。"
+
+["daemon.failed"]
+other = "無法與 {{.Endpoint}} 的 qalum daemon 溝通：{{.Err}}"
+
+["stack.fileNotFound"]
+other = "找不到 {{.File}}"
+
+["stack.noFileFound"]
+other = "{{.Dir}} 與它的上層目錄都沒有 qalum-compose.yaml；請用 -f <檔案> 指定"
+
+["stack.invalid"]
+other = "compose 檔不合法：{{.Err}}"
+
+["stack.exists"]
+other = "另一個 compose 檔已經使用這個連線組名稱；請在檔案裡寫不同的 name：{{.Err}}"
+
+["stack.nameChanged"]
+other = "compose 檔裡的 name 已經不是這個連線組的名稱；請先移除連線組（Qalum Desktop）再重新加入：{{.Err}}"
+
+["stack.notFound"]
+other = "daemon 沒有這個連線組：{{.Err}}"
+
+["up.alreadyRunning"]
+other = "通道名稱已被占用：{{.Err}}"
+
+["up.serverNotFound"]
+other = "沒有這台 server：{{.Err}}"
+
+["up.noKey"]
+other = "這台機器沒有這台 server 的金鑰：{{.Err}}"
+
+["up.loginFirst"]
+other = "請先登入 {{.Server}}，再執行一次："
+
+["up.ambiguous"]
+other = "{{.Connection}}：連線組目錄底下有不只一個 server 在 listen："
+
+["up.ambiguousCannotAsk"]
+other = "這裡無法詢問要用哪一個；請在 compose 檔用 serviceDir 或 servicePortRange 縮小範圍，或在終端機執行"
+
+["up.ambiguousPrompt"]
+other = "這次要用哪一個？[1-{{.Max}}]："
+
+["up.ambiguousNotAChoice"]
+other = "「{{.Answer}}」不是選項：請輸入 1 到 {{.Max}} 的數字。"
+
+["input.ended"]
+other = "沒有回答：輸入已經結束"
+
+["up.done"]
+other = "連線組 {{.Name}} 已開啟"
+
+["up.tooManyAttempts"]
+other = "daemon 一直拒絕這個連線組；不再嘗試"
+
+["up.closing"]
+other = "正在關閉 {{.Name}} 這次開的通道"
+
+["up.streamEnded"]
+other = "daemon 沒有說明原因就結束了串流"
+
+["up.streamLost"]
+other = "與 daemon 的串流中斷：{{.Err}}"
+
+["up.daemonStopped"]
+other = "qalum daemon 已停止，它的通道都已關閉"
+
+["up.ended"]
+other = "連線組的執行已結束"
+
+["up.attempt"]
+other = "（第 {{.Attempt}} 次嘗試）"
+
+["state.closed"]
+other = "已關閉"
+
+["state.connecting"]
+other = "連線中"
+
+["state.connected"]
+other = "已連線"
+
+["state.reconnecting"]
+other = "重新連線中"
+
+["state.failed"]
+other = "失敗"
+
+["state.stopped"]
+other = "已停止"
+
+["down.notAdded"]
+other = "連線組 {{.Name}} 沒有加入 daemon，沒有要關閉的通道"
+
+["down.done"]
+other = "連線組 {{.Name}} 已關閉"
+
+["down.orphansLeft"]
+other = "這個連線組有 {{.Count}} 條通道的連線已經不在檔案裡，仍然開著；--remove-orphans 會關閉它們"
+
+["ps.notAdded"]
+other = "連線組 {{.Name}} 還沒有加入 daemon；qalum compose up 會加入它"
+
+["ps.fileError"]
+other = "compose 檔現在無法使用：{{.Err}}"
+
+["ps.header.connection"]
+other = "連線"
+
+["ps.header.tunnel"]
+other = "通道"
+
+["ps.header.state"]
+other = "狀態"
+
+["ps.header.public"]
+other = "公開網址"
+
+["ps.orphan"]
+other = "（孤兒）"
+
+["logs.none"]
+other = "連線組 {{.Name}} 沒有開著的通道"
+
+["logs.unknownConnection"]
+other = "{{.Connection}} 不是連線組 {{.Name}} 的連線"
+
+["logs.gone"]
+other = "{{.Connection}}：它的通道已經關閉"
+
+["login.start"]
+other = "正在登入 {{.Server}}"
+
+["login.streamEnded"]
+other = "登入沒有結果就結束了"
+
+["login.approve"]
+other = "請到這裡核准這台裝置："
+
+["login.fingerprint"]
+other = "金鑰指紋：{{.Fingerprint}}"
+
+["login.askCode"]
+other = "核准者看到的確認碼："
+
+["login.askName"]
+other = "這台 server 的名稱 [{{.Default}}]："
+
+["login.done"]
+other = "已登入 {{.Server}}"
+
+["login.failed"]
+other = "無法登入 {{.Server}}：{{.Err}}"

@@ -1,0 +1,2196 @@
+openapi: 3.1.0
+info:
+  title: qalum daemon API
+  version: "1.2"
+  description: |
+    The local API of the qalum daemon: the process that owns a user's
+    tunnels on one machine. The CLI is one client of it; the desktop app and
+    plugins are others.
+
+    **Transport.** The API is served only over the daemon's owner-only IPC
+    endpoint (CD-012): a named pipe on Windows, a `0600` Unix socket
+    elsewhere. `qalum daemon status --json` prints its path as `socket`.
+    There is no TCP listener; nothing on another machine, and no other local
+    user, can reach it.
+
+    **Finding the endpoint.** A client derives it as the CLI does, from the
+    config home alone (CD-012): `QALUM_CONFIG_HOME` or `~/.qalum`, made
+    absolute and cleaned. The daemon serves only its local owner, one per
+    config home, so nothing overrides the endpoint; reaching another daemon
+    means another `QALUM_CONFIG_HOME`. `QALUM_HOST` is only the server
+    an API key belongs to (AUTH-092) and plays no part here.
+
+    - Linux and macOS: `<config home>/run/daemon.sock` (the directory is
+      `0700`). A path longer than the platform's socket limit (107 bytes on
+      Linux, 103 on macOS) is an error; use a shorter `QALUM_CONFIG_HOME`.
+    - Windows: `\\.\pipe\qalum-daemon-<scope>`, where `<scope>` is the
+      first 8 hex digits (4 bytes) of the SHA-256 of the config home's
+      absolute, cleaned path, as a UTF-8 string.
+
+    **1.1** adds writing the user config (`POST|PATCH|DELETE /servers…`,
+    `PUT /current-server`, `POST|PUT|DELETE /connections…`, `POST
+    /connections/{name}/rename`), `GET /servers/{name}`, `GET
+    /connections/{name}`, `GET /diagnostics`, the
+    `config`, `credentials` and `remote` events, and `DELETE
+    /credentials/{server}` in place of 1.0's `POST
+    /credentials/{server}/logout`, which is gone (a pre-release API).
+
+    **1.2** adds the local config (CD-090 … CD-099) and stacks (ST-). A
+    client names a directory with `dir`, an absolute path; the daemon finds
+    the local config by walking up from it (CD-090) and resolves it with the
+    code the CLI uses -- merging (CD-091), foreign-input checks (CD-092),
+    write targets (CD-093) and automatic ports (CD-094 … CD-099). The daemon
+    never uses a working directory of its own and never guesses one. Without
+    `dir` every endpoint reads and writes the user config only, as in 1.1.
+    New: the `dir` and `scope` parameters, `GET|POST /local-config`, the
+    `/stacks` endpoints, `source` on `Connection` and `ServerInfo`, the
+    automatic-port fields on `Connection` and `ConnectionRequest`, `pid`,
+    `no_check` and `overrides` on `ConnectRequest`, `scope`, `dir` and
+    `stack` on `TunnelInfo`, `language` and `interactive` on `Status`, the
+    `stacks` event resource, and `candidates` on `APIError`.
+
+    **Directories.** `dir` must be absolute; the daemon cleans it, and it
+    must name an existing directory (`400` `bad_request` otherwise). It is
+    where the walk starts, not necessarily the root: answers carry the root
+    the walk found (`GET /local-config`, `source`, `TunnelInfo.dir`).
+
+    **Host and origin.** Every request must name `Host: qalum-daemon`.
+    A request naming any other host, or carrying an `Origin` or `Referer`
+    header, is refused with `403`. Example with curl:
+    `curl --unix-socket "$SOCK" http://qalum-daemon/v1.0/info`.
+
+    **Versions.** Paths are prefixed with the API version, `/v1.0/...`. A path
+    without a prefix is served as the newest version the daemon speaks; a
+    client should not rely on that. `GET /_ping` answers with `API-Version`
+    (the newest the daemon speaks) and `Min-API-Version` (the oldest); a client
+    picks the newest version both sides speak. Adding a field does not change
+    the version, so clients must ignore fields they do not know; removing a
+    field or changing what one means does. A version outside the daemon's range
+    is refused with `400` and `error_code` `api_version_unsupported`.
+
+    **Errors.** Every error is a JSON `APIError`: `error` is the daemon's own
+    sentence (English), `error_code` names refusals a client should word for
+    itself, and `exit_code` is the CLI exit code (CD-036) the outcome
+    corresponds to.
+
+    **Streams.** Streaming responses are chunked `application/x-ndjson`: one
+    JSON object per line, flushed as it happens. A client ends a stream by
+    closing the connection. For an attached tunnel (`POST /tunnels` without
+    `detach`), that closes the tunnel.
+servers:
+  - url: http://qalum-daemon/v1.0
+paths:
+  /_ping:
+    get:
+      operationId: ping
+      summary: Check the daemon answers, and which API versions it speaks
+      responses:
+        "200":
+          description: The daemon is there.
+          headers:
+            API-Version:
+              description: The newest API version the daemon speaks.
+              schema: { type: string, example: "1.0" }
+            Min-API-Version:
+              description: The oldest API version the daemon speaks.
+              schema: { type: string, example: "1.0" }
+          content:
+            text/plain:
+              schema: { type: string, example: OK }
+  /version:
+    get:
+      operationId: version
+      summary: The daemon's API range and build
+      responses:
+        "200":
+          description: Versions.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/VersionInfo" }
+  /info:
+    get:
+      operationId: info
+      summary: The daemon's state, as `daemon status` shows it
+      responses:
+        "200":
+          description: State.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Status" }
+  /events:
+    get:
+      operationId: events
+      summary: Follow what changes (CD-117)
+      description: |
+        An NDJSON stream of `DaemonEvent`, from now on, until the client closes
+        it or the daemon stops. There is no snapshot first: subscribe, then
+        `GET /tunnels`, and apply events from there.
+
+        `config` (`resource` `servers` or `connections`), `credentials` and
+        `remote` events say that part changed, and nothing more: list it again.
+        They are sent once per change, whoever made it: at once after a write
+        through this API, and within a few seconds (the daemon looks every 2 s)
+        after the CLI wrote the config itself or a person edited a file.
+
+        While any client follows events, the daemon does not count down to its
+        idle shutdown (CD-013); `GET /info` says so in `idle_paused`.
+
+        A subscriber that falls more than 256 events behind is disconnected
+        rather than sent a stream with a gap in it. Reconnect and list
+        `/tunnels` again.
+      responses:
+        "200":
+          description: The stream.
+          content:
+            application/x-ndjson:
+              schema: { $ref: "#/components/schemas/DaemonEvent" }
+  /shutdown:
+    post:
+      operationId: shutdown
+      summary: Close every tunnel and stop the daemon
+      description: The answer is sent before the daemon stops.
+      responses:
+        "204":
+          description: The daemon is stopping.
+  /tunnels:
+    get:
+      operationId: listTunnels
+      summary: Every tunnel the daemon holds, ordered by name
+      responses:
+        "200":
+          description: The tunnels; an empty array when there are none.
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/TunnelInfo" }
+    post:
+      operationId: createTunnel
+      summary: Open a tunnel and wait for its first outcome
+      description: |
+        The daemon starts the tunnel and answers once it has connected, failed,
+        or started retrying.
+
+        **Detached** (`detach: true`): a connected tunnel answers `201` with the
+        tunnel, and lives until it is closed or the daemon stops.
+
+        **Attached** (`detach: false`): a connected tunnel answers `200` with an
+        NDJSON stream of `ConnectMessage`. The first line carries `tunnel`; log
+        lines follow; an `end` line says why the stream ended when the daemon,
+        not the client, ends it. The tunnel lives exactly as long as this
+        request: closing the connection closes the tunnel. A tunnel that is
+        retrying is streamed too -- its first line's `tunnel.state` is
+        `reconnecting` -- and a client that does not want to wait closes the
+        stream.
+
+        A tunnel that did not connect (failed, or retrying when detached)
+        answers `502` with `error_code` `not_connected`; `tunnel` says why.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/TunnelSpec" }
+      responses:
+        "200":
+          description: Attached; the stream that holds the tunnel open.
+          content:
+            application/x-ndjson:
+              schema: { $ref: "#/components/schemas/ConnectMessage" }
+        "201":
+          description: Detached and connected.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/TunnelInfo" }
+        "400": { $ref: "#/components/responses/Error" }
+        "409":
+          description: A tunnel of this name is already live (`already_running`); `tunnel` is that tunnel.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/APIError" }
+        "502":
+          description: The tunnel did not connect (`not_connected`); `tunnel` says how far it got.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/APIError" }
+    delete:
+      operationId: deleteAllTunnels
+      summary: Close every tunnel
+      responses:
+        "200":
+          description: The tunnels closed, ordered by name.
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/TunnelInfo" }
+  /logins:
+    post:
+      operationId: login
+      summary: Register this machine with a server (`qalum login`, CD-120)
+      description: |
+        The daemon runs the flow `qalum login` runs, and the key it makes is
+        written in the config home's key directory, where the CLI keeps keys;
+        nothing sent carries it. The answer is an NDJSON stream of `LoginEvent`
+        for the life of the login: `started` (with the id), `message` lines
+        (what the CLI would print), `approve` (the URL to approve it at), a
+        `question` when a person has to answer -- the confirmation code the
+        approver was shown, or the name of a server logged in to for the first
+        time -- and finally `done` or `error`.
+
+        Answer a question with `POST /logins/{id}/answer`. Closing the stream,
+        or `DELETE /logins/{id}`, abandons the login: nothing is stored, and the
+        key this machine had stays. One login at a time (`409`
+        `login_in_progress`).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/LoginRequest" }
+      responses:
+        "200":
+          description: The login, as it happens.
+          content:
+            application/x-ndjson:
+              schema: { $ref: "#/components/schemas/LoginEvent" }
+        "400": { $ref: "#/components/responses/Error" }
+        "409": { $ref: "#/components/responses/Error" }
+  /logins/{id}/answer:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string } }
+    post:
+      operationId: answerLogin
+      summary: Answer the question a login is waiting on
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/LoginAnswer" }
+      responses:
+        "204":
+          description: Taken.
+        "404": { $ref: "#/components/responses/Error" }
+        "409": { $ref: "#/components/responses/Error" }
+  /logins/{id}:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string } }
+    delete:
+      operationId: cancelLogin
+      summary: Abandon a login
+      responses:
+        "204":
+          description: Abandoned; its stream ends with an `error`.
+        "404": { $ref: "#/components/responses/Error" }
+  /local-config:
+    get:
+      operationId: findLocalConfig
+      summary: The local config a directory falls under (CD-090)
+      description: |
+        Walks up from `dir` as the CLI does from its working directory. `404`
+        `local_config_not_found` when there is none. A file that exists and
+        cannot be read or parsed is `500` `config_unreadable`, naming it.
+      parameters:
+        - $ref: "#/components/parameters/DirRequired"
+      responses:
+        "200":
+          description: The local config found.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/LocalConfigInfo" }
+        "400": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+        "500": { $ref: "#/components/responses/Error" }
+    post:
+      operationId: initLocalConfig
+      summary: Create a local config, as `qalum config init` does (CD-093)
+      description: |
+        Creates `<dir>/.qalum/config` with the server and connection given,
+        if any; `dir` itself becomes the root. `dir` must exist; only
+        `.qalum` is created in it. Refused: the user's home or the user
+        config's own path (`400` `bad_request`), a local config already there
+        (`409` `local_config_exists`; it is never overwritten). The file is
+        readable by others (it is meant to be committed) and never holds a
+        credential (CD-019). The connection takes the same rules as `POST
+        /connections` with `scope=local`, an automatic port included.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/LocalConfigInitRequest" }
+      responses:
+        "201":
+          description: Created.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/LocalConfigInfo" }
+        "400": { $ref: "#/components/responses/Error" }
+        "409": { $ref: "#/components/responses/Error" }
+        "500": { $ref: "#/components/responses/Error" }
+  /stacks:
+    get:
+      operationId: listStacks
+      summary: The stacks this daemon has (ST-010)
+      responses:
+        "200":
+          description: The stacks, ordered by name; an empty array when there are none.
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/StackInfo" }
+        "500": { $ref: "#/components/responses/Error" }
+    post:
+      operationId: addStack
+      summary: Add a stack from its file (ST-010)
+      description: |
+        `file` names a `qalum-compose.yaml` (any name, absolute); `dir`
+        instead walks up from that directory to the nearest
+        `qalum-compose.yaml` (ST-002). The daemon reads and checks the
+        file (ST-001 … ST-007) and records the stack by name in
+        `stacks.json` (ST-010). The same file again answers `200` with the
+        stack it already is. Refused: no file found (`404`
+        `stack_file_not_found`), a file that is not a valid stack (`400`
+        `stack_invalid`, the sentence says what and where), a name another
+        file already has (`409` `stack_exists`).
+
+        With `dry_run` nothing is recorded: the answer is the stack as the
+        file describes it, for `qalum compose config` (ST-033).
+      parameters:
+        - { name: dry_run, in: query, schema: { type: boolean, default: false } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/StackRequest" }
+      responses:
+        "200":
+          description: Already there, or a dry run.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/StackInfo" }
+        "201":
+          description: Added.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/StackInfo" }
+        "400": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+        "409": { $ref: "#/components/responses/Error" }
+        "500": { $ref: "#/components/responses/Error" }
+  /stacks/{stack}:
+    parameters:
+      - $ref: "#/components/parameters/Stack"
+    get:
+      operationId: getStack
+      summary: One stack, with the state of each of its connections
+      description: |
+        The file is read again. A file that is gone or no longer valid is
+        still a stack: `error` says why, and it can be removed (ST-011).
+      responses:
+        "200":
+          description: The stack.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/StackInfo" }
+        "404": { $ref: "#/components/responses/Error" }
+    delete:
+      operationId: removeStack
+      summary: Take the stack down, then forget it (ST-012)
+      description: Every tunnel of the stack is closed, orphans included; the file is left as it is.
+      responses:
+        "200":
+          description: The stack as it was when removed.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/StackInfo" }
+        "404": { $ref: "#/components/responses/Error" }
+        "500": { $ref: "#/components/responses/Error" }
+  /stacks/{stack}/up:
+    parameters:
+      - $ref: "#/components/parameters/Stack"
+    post:
+      operationId: upStack
+      summary: Open the stack's connections in dependency order (ST-020)
+      description: |
+        The file is read again (ST-011); a `name` in it other than the
+        stack's is `409` `stack_name_changed`. Which connections: those
+        named in `connections`, else every connection without a profile and
+        those of `profiles` (ST-005); a connection named or chosen brings its
+        `depends_on` (ST-004). They open one after another in dependency
+        order, each through the same path as `POST
+        /connections/{name}/connect` (merging, CD-092, automatic ports,
+        closed-port check); the next one opens only once the one before is
+        connected. A connection that fails or starts retrying stops the run:
+        what is open stays open, the answer is the error, and its
+        `connection` names the one that failed (ST-021). One that is already
+        running as this stack's is left alone. A connection not in the file is
+        `404` `connection_not_found` with `connection`; a tunnel name held by
+        a tunnel that is not this stack's is `409` `already_running`, saying
+        whose it is (ST-030). Everything that can be refused before a tunnel
+        opens -- the file, the server and its key, each connection's
+        settings, automatic ports, closed ports, names taken -- is checked
+        first, and such a refusal opens nothing.
+
+        All open on one server (ST-006): `server`, else the file's
+        `currentServer`, else the default the stack's directory has (CD-091).
+        A server of the file is checked as a local config's is (CD-092). A
+        server without a device key is `401` `not_logged_in` with `server`
+        (its name and address); `POST /logins` with both logs in.
+
+        An automatic port with more than one candidate is `409`
+        `auto_port_ambiguous` with `candidates` and `connection`; ask again
+        with `pids` choosing one.
+
+        **Detached** (`detach`, the default): `200` with the stack once all
+        are connected. **Attached**: `200` with an NDJSON stream of
+        `StackMessage`; closing it closes the tunnels this request opened
+        (ST-022). Once the stream has begun, a connection that cannot open or
+        does not connect ends it with `end`, and the tunnels this request
+        opened are closed.
+      requestBody:
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/StackUpRequest" }
+      responses:
+        "200":
+          description: The stack (detached) or the stream (attached).
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/StackInfo" }
+            application/x-ndjson:
+              schema: { $ref: "#/components/schemas/StackMessage" }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+        "409": { $ref: "#/components/responses/Error" }
+        "422": { $ref: "#/components/responses/Error" }
+        "502": { $ref: "#/components/responses/Error" }
+  /stacks/{stack}/down:
+    parameters:
+      - $ref: "#/components/parameters/Stack"
+    post:
+      operationId: downStack
+      summary: Close the stack's tunnels in reverse dependency order (ST-023)
+      description: |
+        Closes the tunnel of each connection of the file that runs as this
+        stack's (`TunnelInfo.stack`), whoever opened it. The stack stays and
+        can go up again. A tunnel of this stack whose connection is no longer
+        in the file is an orphan: left open, unless `remove_orphans`, which
+        closes them first. A file that is gone or invalid has no order: every
+        tunnel of the stack is closed.
+      requestBody:
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/StackDownRequest" }
+      responses:
+        "200":
+          description: The stack, down.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/StackInfo" }
+        "404": { $ref: "#/components/responses/Error" }
+  /servers:
+    parameters:
+      - $ref: "#/components/parameters/Dir"
+      - $ref: "#/components/parameters/Scope"
+    get:
+      operationId: listServers
+      summary: The servers of the user config, and whether this machine holds a device key for each
+      description: |
+        With `dir`, the servers merged with that directory's local config
+        (CD-091), each with its `source`; `scope` lists one of the two only.
+      responses:
+        "200":
+          description: The servers, ordered by name.
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/ServerInfo" }
+        "500": { $ref: "#/components/responses/Error" }
+    post:
+      operationId: addServer
+      summary: Save a server in the user config
+      description: |
+        `qalum config server add <name> --host <host> --global`: the same
+        name and address rules, the address stored normalized. An address
+        another saved server has is refused (`409` `server_host_taken`), as a
+        name already saved is (`409` `server_exists`). Bad names and addresses
+        are `400` `bad_request`.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ServerRequest" }
+      responses:
+        "201":
+          description: Saved.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ServerInfo" }
+        "400": { $ref: "#/components/responses/Error" }
+        "409": { $ref: "#/components/responses/Error" }
+        "500": { $ref: "#/components/responses/Error" }
+  /servers/{name}:
+    parameters:
+      - $ref: "#/components/parameters/Dir"
+      - $ref: "#/components/parameters/Scope"
+      - { name: name, in: path, required: true, description: "A server's saved name.", schema: { type: string } }
+    get:
+      operationId: getServer
+      summary: One server of the user config
+      responses:
+        "200":
+          description: The server.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ServerInfo" }
+        "404": { $ref: "#/components/responses/Error" }
+        "500": { $ref: "#/components/responses/Error" }
+    patch:
+      operationId: modifyServer
+      summary: Change a saved server's address
+      description: |
+        `qalum config server modify <name> --host <host> --global`. A
+        server is not renamed: a `name` other than the path's is `400`.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ServerRequest" }
+      responses:
+        "200":
+          description: Changed.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ServerInfo" }
+        "400": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+        "409": { $ref: "#/components/responses/Error" }
+        "500": { $ref: "#/components/responses/Error" }
+    delete:
+      operationId: removeServer
+      summary: Remove a saved server
+      description: |
+        `qalum config server remove <name> --global --force`. Its device
+        key stays; `DELETE /credentials/{server}` (logout) removes it, so
+        remove the credential first. Not the current server any more if it was.
+      responses:
+        "204":
+          description: Removed.
+        "404": { $ref: "#/components/responses/Error" }
+        "500": { $ref: "#/components/responses/Error" }
+  /current-server:
+    parameters:
+      - $ref: "#/components/parameters/Dir"
+      - $ref: "#/components/parameters/Scope"
+    put:
+      operationId: useServer
+      summary: Choose the server a connection that names none opens on
+      description: "`qalum config server use <name> --global`: by saved name or address."
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/CurrentServerRequest" }
+      responses:
+        "200":
+          description: The server now current.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ServerInfo" }
+        "400": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+        "500": { $ref: "#/components/responses/Error" }
+  /diagnostics:
+    parameters:
+      - $ref: "#/components/parameters/Dir"
+      - $ref: "#/components/parameters/Scope"
+    get:
+      operationId: diagnostics
+      summary: What `qalum doctor` checks that the daemon can check
+      description: |
+        The shape of `qalum doctor --json`, through the same checks:
+        `config_home`, `state_file`, `server:<name>` (a request to each saved
+        server, up to 5 s each), `secret:<name>` (the stored device key only;
+        the daemon never reads `QALUM_TOKEN`), `daemon`, and
+        `connection:<name>` checks for each connection of the user config on a
+        fixed port. With `dir`, as `qalum doctor` run in that directory:
+        its local config is checked too, and automatic ports are looked for
+        (CD-095) without opening anything. Messages are English.
+      responses:
+        "200":
+          description: The checks, in that order.
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/DiagnosticResult" }
+  /credentials:
+    get:
+      operationId: listCredentials
+      summary: Saved device credential metadata for user-global servers
+      description: |
+        One row per saved global server. Reports only the stored device key's
+        state, public key fingerprint, public id and account. Environment
+        tokens, private keys and pairing secrets are never read into responses.
+      responses:
+        "200":
+          description: The credential metadata, ordered by server.
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/CredentialInfo" }
+        "500": { $ref: "#/components/responses/Error" }
+  /credentials/{server}:
+    parameters:
+      - $ref: "#/components/parameters/Server"
+    delete:
+      operationId: logoutCredential
+      summary: Revoke and remove the saved device credential (logout)
+      description: |
+        `qalum logout <server>`, through the same code: tries to revoke
+        the key on its server before removing the local key. If the server is
+        unreachable the local key is still removed, with a warning that
+        server-side revocation remains unconfirmed. `server_clear` is true
+        when revocation succeeded or the server already refused the key.
+        A daemon login or Remote pairing in progress refuses logout with
+        `409` `credential_busy` rather than racing its saved identity.
+        Replaces 1.0's `POST /credentials/{server}/logout`.
+      responses:
+        "200":
+          description: Local removal and server-side revocation outcome.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/CredentialLogoutResult" }
+        "404": { $ref: "#/components/responses/Error" }
+        "409": { $ref: "#/components/responses/Error" }
+        "500": { $ref: "#/components/responses/Error" }
+  /connections:
+    parameters:
+      - $ref: "#/components/parameters/Dir"
+      - $ref: "#/components/parameters/Scope"
+    get:
+      operationId: listConnections
+      summary: The saved connections of the user config
+      description: |
+        Without `dir`, the user config only. With `dir`, merged with that
+        directory's local config (CD-091), each with its `source`, as `config
+        connection list` run there shows them; `scope` lists one of the two.
+      responses:
+        "200":
+          description: The connections, ordered by name.
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/Connection" }
+        "500": { $ref: "#/components/responses/Error" }
+    post:
+      operationId: addConnection
+      summary: Save a connection in the user config
+      description: |
+        `qalum config connection add <name> ... --global`: what the
+        request leaves empty takes that command's defaults (`service_host`
+        `127.0.0.1`, `service_protocol` `http`, `service_sni` `localhost`), and
+        it takes the user config's `randomFallback`. Refused with `400`
+        `bad_request`: no name, a port outside 1-65535, a protocol other than
+        http or https, a restart policy that is not one, a negative inspect
+        limit. A name already saved is `409` `connection_exists`.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ConnectionRequest" }
+      responses:
+        "201":
+          description: Saved.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Connection" }
+        "400": { $ref: "#/components/responses/Error" }
+        "409": { $ref: "#/components/responses/Error" }
+        "500": { $ref: "#/components/responses/Error" }
+  /connections/{name}:
+    parameters:
+      - $ref: "#/components/parameters/Dir"
+      - $ref: "#/components/parameters/Scope"
+      - $ref: "#/components/parameters/Name"
+    get:
+      operationId: getConnection
+      summary: One saved connection of the user config
+      responses:
+        "200":
+          description: The connection.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Connection" }
+        "404": { $ref: "#/components/responses/Error" }
+        "500": { $ref: "#/components/responses/Error" }
+    put:
+      operationId: replaceConnection
+      summary: Replace a saved connection's settings
+      description: |
+        Every setting `ConnectionRequest` covers is replaced, with the same
+        defaults and checks as `POST /connections`; what it does not cover
+        (`randomFallback`) is kept. A connection is not renamed here: a
+        `name` other than the path's is `400`; `POST
+        /connections/{name}/rename` renames. A tunnel already running under
+        the name is not changed; the next open uses the new settings.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ConnectionRequest" }
+      responses:
+        "200":
+          description: Replaced.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Connection" }
+        "400": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+        "500": { $ref: "#/components/responses/Error" }
+    delete:
+      operationId: removeConnection
+      summary: Remove a saved connection
+      description: |
+        `qalum config connection remove <name> --global --force`. A tunnel
+        running under the name keeps running, and no hostname is released on
+        the server (invariant 11).
+      responses:
+        "204":
+          description: Removed.
+        "404": { $ref: "#/components/responses/Error" }
+        "500": { $ref: "#/components/responses/Error" }
+  /connections/{name}/rename:
+    parameters:
+      - $ref: "#/components/parameters/Dir"
+      - $ref: "#/components/parameters/Scope"
+      - $ref: "#/components/parameters/Name"
+    post:
+      operationId: renameConnection
+      summary: Rename a saved connection of the user config
+      description: |
+        `qalum config connection rename <name> <new-name> --global`,
+        through the same Go code. Every setting is kept. What is kept by the
+        connection's name moves with it: in `remote.json`, the servers it is
+        excluded from (`remote disallow --global`; the new name is excluded
+        from them before the config changes, so it is never operable where
+        the old one was not), and in `daemon-state.json`, whether it was
+        stopped on purpose and the server it last ran on (CD-121). Remote
+        addresses a connection of the user config by an id derived from its
+        name (RM-031): the console sees the renamed one as another
+        connection. Refused, with nothing written: `400` `bad_request` (no
+        new name, or only spaces), `404` `connection_not_found`, `409`
+        `connection_exists` (the new name is saved already, the old one
+        included), `409` `tunnel_running` (a tunnel is connecting, connected
+        or reconnecting under the name: `DELETE /tunnels/{name}` first). A
+        write that fails after the config was renamed is `500`
+        `config_unwritable`, and `error` says which files changed; the
+        `config` `connections` event is sent whenever the config changed.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ConnectionRenameRequest" }
+      responses:
+        "200":
+          description: Renamed; the connection under its new name.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Connection" }
+        "400": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+        "409": { $ref: "#/components/responses/Error" }
+        "500": { $ref: "#/components/responses/Error" }
+  /connections/{name}/connect:
+    parameters:
+      - $ref: "#/components/parameters/Dir"
+      - $ref: "#/components/parameters/Scope"
+      - $ref: "#/components/parameters/Name"
+    post:
+      operationId: connectConnection
+      summary: Open a saved connection, with the stored credential
+      description: |
+        The tunnel `qalum connect <name>` opens, through the same path as
+        `POST /tunnels` with the stored credential. A connection names no
+        server: it opens on `server` from the body, else the current server
+        (with `dir`, the merged one, CD-091); with neither, `422`
+        `server_not_found`.
+
+        With `dir`, the connection is looked up as `connect` run in that
+        directory looks it up: the local config's first (CD-091), its server
+        names mapped to the user's (CD-092), and an automatic port looked for
+        under the root (CD-095). One candidate is used; none is `422`
+        `local_port_not_listening`; more than one is `409`
+        `auto_port_ambiguous` with `candidates`, and the client asks again
+        with the `pid` it chose, which must still be a candidate (`409`
+        `auto_port_ambiguous` again, with the candidates there are now, when
+        it is not). A connection of the local config is refused with `422`
+        `local_port_not_listening` while its fixed port is closed, unless
+        `no_check` (as `connect --no-check`); `overrides` do not change
+        that. What `connect` warns about in a terminal is said here: an
+        upstream on another machine or a cloud metadata address, and
+        recording a local config turned on (CD-104), are reported as
+        `warning` events. A connection of the user config is not refused for
+        a closed port: it opens before its service is up, as `connect` opens
+        it.
+      requestBody:
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ConnectRequest" }
+      responses:
+        "200":
+          description: Attached; the stream that holds the tunnel open.
+          content:
+            application/x-ndjson:
+              schema: { $ref: "#/components/schemas/ConnectMessage" }
+        "201":
+          description: Detached and connected.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/TunnelInfo" }
+        "404": { $ref: "#/components/responses/Error" }
+        "409": { $ref: "#/components/responses/Error" }
+        "422": { $ref: "#/components/responses/Error" }
+        "502": { $ref: "#/components/responses/Error" }
+  /tunnels/{name}:
+    parameters:
+      - $ref: "#/components/parameters/Name"
+    get:
+      operationId: getTunnel
+      summary: One tunnel
+      responses:
+        "200":
+          description: The tunnel.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/TunnelInfo" }
+        "404": { $ref: "#/components/responses/Error" }
+    delete:
+      operationId: deleteTunnel
+      summary: Close one tunnel
+      description: The answer comes once the tunnel is closed, not merely asked to close.
+      responses:
+        "200":
+          description: The tunnel as it was when closed.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/TunnelInfo" }
+        "404": { $ref: "#/components/responses/Error" }
+  /tunnels/{name}/logs:
+    parameters:
+      - $ref: "#/components/parameters/Name"
+    get:
+      operationId: tunnelLogs
+      summary: A tunnel's log
+      description: |
+        The lines the daemon kept, as an NDJSON stream of `LogLine`. With
+        `follow=true` the stream stays open and carries new lines until the
+        client closes it or the daemon stops.
+      parameters:
+        - { name: follow, in: query, schema: { type: boolean, default: false } }
+      responses:
+        "200":
+          description: The log.
+          content:
+            application/x-ndjson:
+              schema: { $ref: "#/components/schemas/LogLine" }
+        "404": { $ref: "#/components/responses/Error" }
+  /tunnels/{name}/exchanges:
+    parameters:
+      - $ref: "#/components/parameters/Name"
+    get:
+      operationId: listExchanges
+      summary: The requests a tunnel recorded (CD-101)
+      description: |
+        Without `follow`, one JSON document: the summaries, or with `full=true`
+        every exchange with its payloads. With `follow=true`, an NDJSON stream
+        of `ExchangeMessage`: one `summary` line per recorded exchange, a
+        `stats` line that marks where the history ends, then one `event` line
+        per change until the client closes the stream.
+      parameters:
+        - { name: full, in: query, schema: { type: boolean, default: false } }
+        - { name: follow, in: query, schema: { type: boolean, default: false } }
+      responses:
+        "200":
+          description: The record.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ExchangeList" }
+            application/x-ndjson:
+              schema: { $ref: "#/components/schemas/ExchangeMessage" }
+        "404": { $ref: "#/components/responses/Error" }
+    delete:
+      operationId: clearExchanges
+      summary: Forget every recorded request
+      responses:
+        "200":
+          description: How full the record is now.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Stats" }
+        "404": { $ref: "#/components/responses/Error" }
+  /tunnels/{name}/exchanges/{id}:
+    parameters:
+      - $ref: "#/components/parameters/Name"
+      - $ref: "#/components/parameters/ExchangeID"
+    get:
+      operationId: getExchange
+      summary: One recorded exchange
+      responses:
+        "200":
+          description: The exchange.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ExchangeDetail" }
+        "400": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+  /tunnels/{name}/exchanges/{id}/replay:
+    parameters:
+      - $ref: "#/components/parameters/Name"
+      - $ref: "#/components/parameters/ExchangeID"
+    post:
+      operationId: replayExchange
+      summary: Send a recorded request to the application again (CD-106)
+      requestBody:
+        description: What to change; an empty object sends the request as recorded.
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ReplaySpec" }
+      responses:
+        "201":
+          description: The replay, recorded as a new exchange.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Exchange" }
+        "404": { $ref: "#/components/responses/Error" }
+        "409":
+          description: The request cannot be sent as recorded (`not_replayable`); `error` is `upgrade` or `body_truncated`.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/APIError" }
+        "502":
+          description: The application could not be reached (`replay_failed`); `exchange` is the failed replay.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/APIError" }
+  /tunnels/{name}/recording:
+    parameters:
+      - $ref: "#/components/parameters/Name"
+    put:
+      operationId: setRecording
+      summary: Turn recording on or off (CD-100)
+      description: Turning it on needs a running tunnel; turning it off keeps what was recorded.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/RecordingRequest" }
+      responses:
+        "200":
+          description: How full the record is.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Stats" }
+        "404": { $ref: "#/components/responses/Error" }
+  /inspector/sessions:
+    post:
+      operationId: openInspector
+      summary: Start the inspector page and issue a one-time sign-in link (CD-107)
+      requestBody:
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/InspectorSessionRequest" }
+      responses:
+        "200":
+          description: The page and the link.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/WebInfo" }
+        "409":
+          description: The port is taken (`port_in_use`); `web.free_port` suggests another.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/APIError" }
+    delete:
+      operationId: revokeInspectorSessions
+      summary: Sign every browser out of the inspector page
+      responses:
+        "200":
+          description: How many sessions ended.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/WebInfo" }
+  /remote:
+    get:
+      operationId: listRemote
+      summary: Qalum Remote for each server (RM-054)
+      description: |
+        Every server Remote means anything for on this machine: on in this
+        daemon or in its state file, paired, or named by an approval in
+        `remote.json`. Ordered by server name.
+      responses:
+        "200":
+          description: One entry per server; an empty array when there are none.
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/RemoteStatus" }
+  /remote/{server}:
+    parameters:
+      - $ref: "#/components/parameters/Server"
+    put:
+      operationId: setRemote
+      summary: Turn Remote, or the console's connection management, on or off for a server (RM-051, RM-053, RM-080)
+      description: |
+        `enabled` turns Remote on or off; `manage_connections` lets the
+        server's console add, change and remove connections of the user config
+        (RM-080), or stops it. Either may be sent alone; one left out keeps its
+        value. When both are sent, `enabled` is applied first, and a refusal of
+        it leaves `manage_connections` unchanged.
+
+        On: the daemon opens the Remote channel to the server and keeps it
+        open, reconnecting with backoff, and does not count down to its idle
+        shutdown while Remote is on for any server. The server must be in the
+        user config (`404` `server_not_found`) and paired with
+        (`422` `not_paired`; `qalum remote on` pairs first).
+
+        Off: the channel is closed and every tunnel that server's Remote
+        opened is closed with it; tunnels opened on this machine are not. The
+        pairing is kept.
+
+        Either way the choice is written to the daemon's state file, by the
+        server's name, and a daemon that starts later restores it.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/RemoteRequest" }
+      responses:
+        "200":
+          description: Where Remote stands for the server now.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/RemoteStatus" }
+        "400": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+        "422": { $ref: "#/components/responses/Error" }
+        "500": { $ref: "#/components/responses/Error" }
+  /remote/{server}/pairings:
+    parameters:
+      - $ref: "#/components/parameters/Server"
+    post:
+      operationId: pairRemote
+      summary: Pair this machine with a saved server for Qalum Remote
+      description: |
+        Uses the saved, approved device key to sign the same console requests
+        as `qalum remote on`. No body is needed; `{}` is accepted. The
+        daemon generates the Remote key, streams an `approve` URL and code,
+        polls for approval, then stores the pairing beside the CLI's device
+        keys and sends `done`. A valid pairing bound to the current device key
+        answers `done` immediately. This endpoint does not turn Remote on.
+
+        Closing the stream abandons an unfinished pairing and stores no new
+        key. The wait is bounded by ten minutes and the server's expiry,
+        whichever is first. Only one flow per server audience may run at once
+        (`409` `pairing_in_progress`), including saved aliases of that audience.
+        Private keys and signing material are never returned. A device key
+        replaced or removed while approval is pending cannot complete it.
+
+        Missing server or credential prerequisites are regular API errors;
+        failures after the stream opens are `RemotePairingEvent` error lines.
+      responses:
+        "200":
+          description: Pairing progress, ending with done or error.
+          content:
+            application/x-ndjson:
+              schema: { $ref: "#/components/schemas/RemotePairingEvent" }
+        "400": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+        "409": { $ref: "#/components/responses/Error" }
+        "422": { $ref: "#/components/responses/Error" }
+  /remote/{server}/connections:
+    parameters:
+      - $ref: "#/components/parameters/Server"
+      - $ref: "#/components/parameters/Dir"
+      - $ref: "#/components/parameters/Scope"
+    get:
+      operationId: listRemoteConnectionPermissions
+      summary: Remote permissions for user-global saved connections
+      description: |
+        Sorted by name. Includes every connection of the user config, with
+        its per-server exclusion and configured target eligibility. With
+        `dir` (and `scope=local`), the connections of that directory's local
+        config instead, `allowed` being whether `remote allow` recorded the
+        current target (RM-050); without it no local config is read. `allowed` records the
+        policy, even when `available` is false. A hostname is resolved and
+        checked when allowed and again on every remote open; this listing
+        is not a network reachability check.
+      responses:
+        "200":
+          description: The global connection policies, or an empty array.
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/RemoteConnectionPermission" }
+        "404": { $ref: "#/components/responses/Error" }
+        "500": { $ref: "#/components/responses/Error" }
+  /remote/{server}/connections/{name}:
+    parameters:
+      - $ref: "#/components/parameters/Server"
+      - $ref: "#/components/parameters/Dir"
+      - $ref: "#/components/parameters/Scope"
+      - { name: name, in: path, required: true, schema: { type: string } }
+    put:
+      operationId: setRemoteConnectionPermission
+      summary: Include or exclude a user-global connection for this server
+      description: |
+        The same local policy as `remote allow --global` and `remote disallow
+        --global`: included by default, excluded only for this saved server.
+        Allow refuses automatic ports, invalid targets and any currently
+        resolved address forbidden by RM-052 (`422` `remote_target_unavailable`).
+        Disallow works even for unavailable targets and immediately closes
+        this server's remotely opened run of this global connection. Local
+        CLI-opened tunnels and local config grants remain untouched. With
+        `dir` and `scope=local`, a connection of that local config: allowing
+        records the target host, port and resolved addresses, for every
+        server (`remote allow --local`; the client shows them and asks
+        first), and disallowing removes that record (`remote disallow
+        --local`). Changes
+        are saved in the user's remote.json and wake Remote snapshot updates.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/RemoteConnectionPermissionRequest" }
+      responses:
+        "200":
+          description: The resulting connection permission.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/RemoteConnectionPermission" }
+        "400": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+        "422": { $ref: "#/components/responses/Error" }
+        "500": { $ref: "#/components/responses/Error" }
+components:
+  parameters:
+    Dir:
+      name: dir
+      in: query
+      description: |
+        An absolute directory: read and write as the CLI does when run there
+        (CD-090 … CD-093). Reads merge its local config with the user config;
+        a write goes to its local config when there is one, else to the user
+        config (CD-093). Absent: the user config only.
+      schema: { type: string }
+    DirRequired:
+      name: dir
+      in: query
+      required: true
+      description: An absolute directory to walk up from (CD-090).
+      schema: { type: string }
+    Scope:
+      name: scope
+      in: query
+      description: |
+        With `dir`: `local` reads or writes only its local config (`404`
+        `local_config_not_found` when there is none), `global` only the user
+        config, as `--local` and `--global` do. Without `dir`, `local` is
+        `400` `bad_request` and `global` changes nothing.
+      schema: { type: string, enum: [local, global] }
+    Stack:
+      name: stack
+      in: path
+      required: true
+      description: A stack's name (ST-003).
+      schema: { type: string }
+    Name:
+      name: name
+      in: path
+      required: true
+      description: The tunnel's name, which is its connection's name.
+      schema: { type: string }
+    Server:
+      name: server
+      in: path
+      required: true
+      description: A server's saved name in the user config.
+      schema: { type: string }
+    ExchangeID:
+      name: id
+      in: path
+      required: true
+      schema: { type: integer, format: int64, minimum: 1 }
+  responses:
+    Error:
+      description: Refused; `error_code` says why.
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/APIError" }
+  schemas:
+    APIError:
+      type: object
+      required: [error, exit_code]
+      properties:
+        error: { type: string, description: "The daemon's sentence, in English." }
+        error_code:
+          type: string
+          description: A refusal a client should word for itself.
+          enum: [already_running, no_such_tunnel, no_such_exchange, not_replayable, replay_failed,
+            port_in_use, not_connected, bad_request, api_version_unsupported, forbidden, not_found,
+            server_not_found, connection_not_found, not_logged_in, no_credential, config_unreadable,
+            local_port_not_listening, auto_port_needs_local_config, login_in_progress, no_such_login, no_question,
+            not_paired, pairing_in_progress, invalid_credential, remote_target_unavailable, credential_busy,
+            server_exists, server_host_taken, connection_exists, config_unwritable, tunnel_running,
+            local_config_not_found, local_config_exists, auto_port_ambiguous, stack_not_found, stack_exists,
+            stack_invalid, stack_file_not_found, stack_name_changed]
+        exit_code: { type: integer, description: "The CLI exit code (CD-036) for this outcome." }
+        tunnel: { $ref: "#/components/schemas/TunnelInfo" }
+        exchange: { $ref: "#/components/schemas/Exchange" }
+        web: { $ref: "#/components/schemas/WebInfo" }
+        candidates:
+          type: array
+          description: "With `auto_port_ambiguous`: the servers found (CD-095)."
+          items: { $ref: "#/components/schemas/AutoCandidate" }
+        connection:
+          type: string
+          description: "For a stack: the connection the error is about."
+        server:
+          $ref: "#/components/schemas/ServerRequest"
+          description: |
+            With `not_logged_in` from a stack's `up`: the server without a
+            device key, by the name and address to log in with (`POST /logins`
+            takes both, ST-006).
+      example:
+        error: '"demo" is already connected; run qalum disconnect demo first'
+        error_code: already_running
+        exit_code: 2
+        tunnel:
+          name: demo
+          server: work
+          requested: demo
+          allocated: demo
+          public: https://demo.tunnel.example.com
+          local: 3000
+          state: connected
+          credential: device_key
+          accept_random: false
+          retryable: false
+          requests: 4
+          detached: true
+          since: "2026-11-22T10:00:00Z"
+          inspect: false
+    VersionInfo:
+      type: object
+      required: [api_version, min_api_version, version, os, arch]
+      properties:
+        api_version: { type: string }
+        min_api_version: { type: string }
+        version: { type: string, description: "The daemon's build." }
+        os: { type: string }
+        arch: { type: string }
+      example: { api_version: "1.1", min_api_version: "1.0", version: v0.8.0, os: windows, arch: amd64 }
+    Status:
+      type: object
+      required: [pid, socket, tunnels, idle_in_ms, subscribers, version, since]
+      properties:
+        pid: { type: integer }
+        socket: { type: string, description: "The IPC endpoint this daemon serves." }
+        config_home:
+          type: string
+          description: |
+            The absolute user-data directory selected by the daemon's own
+            config.Home (QALUM_CONFIG_HOME, or ~/.qalum). Identifies the
+            source shared with CLI clients on this socket; no key or config
+            contents are returned. Optional for older daemon builds.
+        tunnels: { type: integer }
+        idle_in_ms:
+          type: integer
+          description: Time left before the idle shutdown (CD-013), or -1 when no countdown is running.
+        idle_paused:
+          type: string
+          enum: [disabled, tunnels, remote, subscribers]
+          description: |
+            Why no countdown is running (CD-014): started with
+            `--no-idle-shutdown`, as the boot entry starts it (CD-122), live
+            tunnels, Remote on for a server (RM-051), or clients following
+            events. Absent while one runs.
+        subscribers: { type: integer, description: "Clients following GET /events." }
+        language:
+          type: string
+          description: |
+            The user config's `language` (CD-091: a personal setting, the user
+            config only), for a plugin to speak as the CLI does; absent when
+            unset. A `--lang` the plugin was given comes first.
+        interactive:
+          type: string
+          description: The user config's `interactive` setting, read the same way; absent when unset.
+        version: { type: string }
+        since: { type: string, format: date-time }
+      example:
+        pid: 4242
+        socket: \\.\pipe\qalum-daemon-6ea74f43
+        config_home: 'C:\Users\me\.qalum'
+        tunnels: 0
+        idle_in_ms: -1
+        idle_paused: subscribers
+        subscribers: 1
+        version: v0.7.0
+        since: "2026-11-22T10:00:00Z"
+    DaemonEvent:
+      type: object
+      required: [type, action, time]
+      description: One line of `GET /events`.
+      properties:
+        type: { type: string, enum: [tunnel, daemon, config, credentials, remote] }
+        action:
+          type: string
+          enum: [created, state, removed, warning, stopping, changed]
+          description: |
+            `tunnel`: `created` (a row of this name, replacing any before it),
+            `state` (a state transition, or where an automatic port forwards),
+            `removed`, `warning` (about a connection opened by name: `warning`
+            says what `connect` would have printed). `daemon`: `stopping`,
+            after which the stream ends. `config`, `credentials`, `remote`:
+            `changed` -- list `/servers` or `/connections` (by `resource`),
+            `/credentials`, or `/remote` and its permissions again.
+        name: { type: string, description: "The tunnel's name, for tunnel events." }
+        resource:
+          type: string
+          enum: [servers, connections, stacks]
+          description: "For `config` events: which part changed (`stacks`: list `/stacks` again)."
+        tunnel: { $ref: "#/components/schemas/TunnelInfo" }
+        warning: { type: string }
+        time: { type: string, format: date-time }
+      example:
+        type: tunnel
+        action: state
+        name: demo
+        time: "2026-11-22T10:00:01.123456789Z"
+        tunnel:
+          name: demo
+          server: work
+          requested: demo
+          allocated: demo
+          public: https://demo.tunnel.example.com
+          local: 3000
+          state: connected
+          credential: device_key
+          retryable: false
+          requests: 0
+          detached: true
+          since: "2026-11-22T10:00:00Z"
+          inspect: false
+    TunnelSpec:
+      type: object
+      required: [name]
+      description: |
+        What a tunnel is asked to be (CD-118), resolved: a server by name, a
+        port as a number. To open a connection of a local config, or one with
+        an automatic port, a client names the directory instead (`POST
+        /connections/{name}/connect?dir=`): the daemon resolves it with the
+        CLI's code and never uses a working directory of its own.
+      properties:
+        name: { type: string }
+        server:
+          type: string
+          description: |
+            The server's name. With the stored credential (the default) it
+            must be a server in the user config; otherwise `404`
+            `server_not_found`.
+        credential: { $ref: "#/components/schemas/CredentialSpec" }
+        app: { type: string, description: "The prefix asked for." }
+        accept_random: { type: boolean, description: "Accept a substitute prefix (CD-009)." }
+        service_host: { type: string }
+        service_port: { type: integer }
+        service_protocol: { type: string, enum: [http, https] }
+        service_sni: { type: string }
+        service_tls_verify: { type: boolean }
+        detach: { type: boolean, description: "Keep the tunnel after this request ends." }
+        auto: { $ref: "#/components/schemas/AutoSpec" }
+        inspect: { $ref: "#/components/schemas/InspectSpec" }
+      example:
+        name: demo
+        server: work
+        credential: { kind: stored }
+        app: demo
+        accept_random: false
+        service_port: 3000
+        service_protocol: http
+        service_sni: ""
+        service_tls_verify: false
+        detach: true
+        inspect: { enabled: true, max_entries: 200, max_bytes: 52428800 }
+    CredentialSpec:
+      type: object
+      required: [kind]
+      description: |
+        How the tunnel authenticates (CD-118). Absent is `stored`.
+
+        `stored`: the daemon looks up `server` in the user config and
+        presents the approved device key this machine holds for it; the key
+        never crosses the socket. `422` `not_logged_in` when a key is stored
+        but was never approved, `422` `no_credential` when none is.
+
+        `token`: an API key the client supplies, with the server address it
+        belongs to. The daemon never reads `QALUM_TOKEN` from its own
+        environment: that belongs to whichever command started it. The token
+        is never written back -- not in a response, an event or a log line.
+      properties:
+        kind: { type: string, enum: [stored, token] }
+        token: { type: string }
+        server_host: { type: string }
+      example: { kind: token, token: pthk_example, server_host: "https://qalum.example.com" }
+    LoginRequest:
+      type: object
+      required: [server]
+      properties:
+        server: { type: string, description: "A saved server's name, or the address of one." }
+        name: { type: string, description: "The name to save a new server under; without it the client is asked." }
+        label: { type: string, description: "The device's name in the console." }
+        new_key: { type: boolean, description: "Register a new key even if the one held still works; the old one is revoked." }
+        timeout_seconds: { type: integer, description: "How long to wait for approval; 0 is 15 minutes." }
+        lang: { type: string, description: "The language of the messages; empty is the daemon's." }
+      example: { server: "https://qalum.example.com", name: work, label: Desktop, timeout_seconds: 600, lang: zh-TW }
+    LoginEvent:
+      type: object
+      required: [type]
+      description: One line of a login. Which properties are set depends on `type`.
+      properties:
+        type: { type: string, enum: [started, message, approve, question, done, error] }
+        id: { type: string, description: "started: the login's id." }
+        stream: { type: string, enum: [out, err], description: "message: a result (out), or progress and advice (err)." }
+        text: { type: string }
+        url: { type: string, description: "approve: where the login is approved." }
+        fingerprint: { type: string }
+        expires_in_seconds: { type: integer }
+        question: { type: string, enum: [code, name], description: "question: the confirmation code the approver was shown, or a new server's name." }
+        default: { type: string, description: "question: the answer an empty answer gives." }
+        server: { type: string, description: "done: the server's name." }
+        key_id: { type: string, description: "done: the key's id -- never the key." }
+        account: { $ref: "#/components/schemas/Account" }
+        kept: { type: boolean, description: "done: the key already held still works; nothing new was registered." }
+        error: { type: string }
+        error_code:
+          type: string
+          description: "error: rejected, expired, failed, gone, key_refused, check_failed, codes_used_up, registration, usage, cancelled, …"
+        exit_code: { type: integer }
+      example: { type: done, server: work, key_id: c060a16af77d8cc445d2a6ed3b703daf, account: { id: p-1, name: alice, display_name: Alice } }
+    LoginAnswer:
+      type: object
+      required: [answer]
+      properties:
+        answer: { type: string }
+      example: { answer: ABCD-EFGH }
+    Account:
+      type: object
+      required: [id]
+      description: Whom a device key acts for (AUTH-016).
+      properties:
+        id: { type: string }
+        name: { type: string }
+        display_name: { type: string }
+      example: { id: p-1, name: alice, display_name: Alice }
+    ServerInfo:
+      type: object
+      required: [name, host, device_key]
+      description: A server of the user config, or of a local config when listed with `dir`. Never a credential.
+      properties:
+        name: { type: string }
+        host: { type: string }
+        source:
+          type: string
+          description: "With `dir`: `user`, or the local config file's absolute path (CD-091)."
+        current: { type: boolean, description: "The server a connection that names none uses." }
+        device_key:
+          type: string
+          enum: [approved, pending, none]
+          description: "`pending`: a login was started and never approved."
+      example: { name: work, host: "https://qalum.example.com", current: true, device_key: approved }
+    Connection:
+      type: object
+      required: [name, service_port]
+      description: A saved connection of the user config, or of a local config when listed with `dir`. It names no server; the server is chosen when it is opened.
+      properties:
+        name: { type: string }
+        source:
+          type: string
+          description: "With `dir`: `user`, or the local config file's absolute path (CD-091)."
+        app: { type: string }
+        service_host: { type: string }
+        service_port: { type: integer, description: "0 when `service_auto`." }
+        service_auto: { type: boolean, description: "An automatic port (CD-094); only in a local config." }
+        service_dir: { type: string, description: "Where an automatic port is looked for, relative to the root (CD-096)." }
+        service_port_range: { type: string, description: "`lo-hi`, narrowing an automatic port (CD-096)." }
+        service_protocol: { type: string }
+        service_sni: { type: string }
+        service_tls_verify: { type: boolean }
+        accept_random: { type: boolean }
+        detach: { type: boolean }
+        inspect: { type: boolean }
+        inspect_max_entries: { type: integer, description: "Requests kept when recording (CD-102); absent is 100." }
+        inspect_max_mb: { type: integer, description: "Megabytes kept when recording (CD-102); absent is 32." }
+        restart:
+          type: string
+          enum: ["no", always, unless-stopped]
+          description: What the daemon does with it when it starts (CD-121); absent is `no`.
+      example: { name: web, app: shop, service_host: "127.0.0.1", service_port: 3000, service_protocol: http, service_sni: localhost,
+        detach: true, inspect: true, inspect_max_entries: 200, inspect_max_mb: 64, restart: unless-stopped }
+    ConnectionRequest:
+      type: object
+      required: [name, service_port]
+      description: |
+        A saved connection as `qalum config connection add` takes it. An
+        empty field takes that command's default. On `PUT`, `name` may be
+        omitted; it is the path's.
+      properties:
+        name: { type: string }
+        app: { type: string, description: "The public prefix asked for." }
+        service_host: { type: string, default: "127.0.0.1" }
+        service_port: { type: integer, minimum: 0, maximum: 65535, description: "1-65535; 0 with `service_auto`." }
+        service_auto: { type: boolean, description: "An automatic port (CD-094). Only for a local config: `400` `bad_request` elsewhere." }
+        service_dir: { type: string, description: "Relative to the root, inside it (CD-096); only with `service_auto`." }
+        service_port_range: { type: string, description: "`lo-hi` (CD-096); only with `service_auto`." }
+        service_protocol: { type: string, enum: [http, https], default: http }
+        service_sni: { type: string, default: localhost }
+        service_tls_verify: { type: boolean }
+        detach: { type: boolean }
+        inspect: { type: boolean }
+        inspect_max_entries: { type: integer, minimum: 0 }
+        inspect_max_mb: { type: integer, minimum: 0 }
+        restart: { type: string, enum: ["no", always, unless-stopped] }
+      example: { name: web, app: shop, service_host: "127.0.0.1", service_port: 3000, service_protocol: https, service_sni: shop.local,
+        service_tls_verify: true, detach: true, inspect: true, inspect_max_entries: 200, inspect_max_mb: 64, restart: always }
+    ConnectionRenameRequest:
+      type: object
+      required: [name]
+      description: "`POST /connections/{name}/rename`: the connection's new name."
+      properties:
+        name: { type: string, description: "The new name; not empty, not only spaces, not saved already." }
+      example: { name: shop }
+    ServerRequest:
+      type: object
+      required: [host]
+      description: "`POST /servers`: `name` and `host`. `PATCH /servers/{name}`: `host`."
+      properties:
+        name: { type: string }
+        host: { type: string, description: "An http:// or https:// URL, or a host name (https)." }
+      example: { name: work, host: "https://qalum.example.com" }
+    CurrentServerRequest:
+      type: object
+      required: [server]
+      properties:
+        server: { type: string, description: "A saved server, by name or address." }
+      example: { server: work }
+    DiagnosticResult:
+      type: object
+      required: [check, status]
+      description: One check, as `qalum doctor --json` prints it.
+      properties:
+        check: { type: string, description: "config_home, state_file, server:<name>, secret:<name>, daemon, connection:<name>, connection:<name>:protocol" }
+        status: { type: string, enum: [ok, warn, fail] }
+        message: { type: string }
+      example: { check: "connection:web", status: ok, message: "127.0.0.1:3000 is listening" }
+    ConnectRequest:
+      type: object
+      properties:
+        detach:
+          type: boolean
+          default: true
+          description: Keep the tunnel after this request ends. Attached (`false`) answers with the stream, as `POST /tunnels` does.
+        server:
+          type: string
+          description: The saved server to open it on, as `qalum connect --server`. Omitted, the current server.
+        pid:
+          type: integer
+          description: The automatic-port candidate chosen after `409` `auto_port_ambiguous` (CD-095).
+        no_check:
+          type: boolean
+          description: Open even while the fixed service port is closed, as `connect --no-check`.
+        overrides: { $ref: "#/components/schemas/ConnectionOverrides" }
+      example: { detach: false, server: work }
+    ConnectionOverrides:
+      type: object
+      description: |
+        What `connect <name> --app ... --service-port ...` changes for this
+        run only; the saved connection is not changed. A field absent changes
+        nothing.
+      properties:
+        app: { type: string }
+        service_host: { type: string }
+        service_port: { type: integer, minimum: 1, maximum: 65535 }
+        service_protocol: { type: string, enum: [http, https] }
+        service_sni: { type: string }
+        service_tls_verify: { type: boolean }
+        random_fallback: { type: string, enum: [accept, reject] }
+        inspect: { type: boolean, description: "`true` records this run (CD-100); `false` changes nothing." }
+      example: { app: shop-preview, service_port: 3001, random_fallback: accept, inspect: true }
+    AutoCandidate:
+      type: object
+      required: [port, pid]
+      description: A server found listening under the root (CD-095).
+      properties:
+        port: { type: integer }
+        host: { type: string }
+        pid: { type: integer }
+        process: { type: string }
+        cwd: { type: string }
+      example: { port: 5173, host: "127.0.0.1", pid: 777, process: node, cwd: /home/me/shop/web }
+    LocalConfigInfo:
+      type: object
+      required: [root, file]
+      properties:
+        root: { type: string, description: "The directory holding `.qalum` (the root)." }
+        file: { type: string, description: "The local config file's absolute path." }
+      example: { root: /home/me/shop, file: /home/me/shop/.qalum/config }
+    LocalConfigInitRequest:
+      type: object
+      required: [dir]
+      properties:
+        dir: { type: string, description: "The directory that becomes the root; absolute, existing." }
+        server: { $ref: "#/components/schemas/ServerRequest" }
+        connection: { $ref: "#/components/schemas/ConnectionRequest" }
+      example:
+        dir: /home/me/shop
+        server: { name: work, host: "https://qalum.example.com" }
+        connection: { name: web, app: shop, service_port: 0, service_auto: true, service_dir: web }
+    AutoSpec:
+      type: object
+      required: [dir, pid]
+      description: "An automatic port (CD-095): where it is looked for and what was found."
+      properties:
+        dir: { type: string }
+        port_min: { type: integer }
+        port_max: { type: integer }
+        pid: { type: integer }
+        process: { type: string }
+        cwd: { type: string }
+      example: { dir: /home/me/shop, port_min: 3000, port_max: 3999, pid: 777, process: node, cwd: /home/me/shop/web }
+    InspectSpec:
+      type: object
+      required: [enabled]
+      properties:
+        enabled: { type: boolean }
+        max_entries: { type: integer }
+        max_bytes: { type: integer, format: int64 }
+      example: { enabled: true, max_entries: 200, max_bytes: 52428800 }
+    TunnelInfo:
+      type: object
+      required: [name, server, requested, local, state, retryable, requests, detached, inspect]
+      description: What a tunnel is, as one `ps` row.
+      properties:
+        name: { type: string }
+        server: { type: string }
+        requested: { type: string }
+        allocated: { type: string }
+        public: { type: string }
+        local_host: { type: string }
+        local: { type: integer }
+        local_auto: { type: boolean }
+        waiting: { type: boolean }
+        service_dir: { type: string }
+        service_pid: { type: integer }
+        state: { type: string, enum: [connecting, connected, reconnecting, failed, stopped] }
+        attempt: { type: integer, description: "Only while reconnecting (CD-021)." }
+        next_in_ms: { type: integer, description: "Only while reconnecting (CD-021)." }
+        reason: { type: string }
+        reason_code: { type: string }
+        credential: { type: string, enum: [device_key, token], description: "The kind only; never the credential." }
+        accept_random: { type: boolean }
+        no_substitute: { type: boolean }
+        retryable: { type: boolean }
+        requests: { type: integer, format: int64 }
+        detached: { type: boolean }
+        since: { type: string, format: date-time }
+        exit_code: { type: integer }
+        inspect: { type: boolean }
+        origin:
+          type: string
+          enum: [local, remote]
+          description: |
+            Who opened the tunnel (RM-054): this machine, or a server's Remote
+            command. A `remote` one is closed when that server's Remote channel
+            stays down for 60 seconds, is turned off, or is revoked (RM-044); a
+            `local` one never is.
+        instance_id:
+          type: string
+          description: New each time the tunnel is opened; a Remote close names the run it means (RM-041).
+        scope:
+          type: string
+          enum: [global, local]
+          description: For a tunnel of a saved connection, which config it came from; absent otherwise.
+        dir:
+          type: string
+          description: "With `scope` `local`: the root's absolute path. With `stack`: the stack file's directory."
+        stack:
+          type: string
+          description: The stack the tunnel belongs to (ST-030); its name is `<stack>-<connection>`.
+        stack_connection:
+          type: string
+          description: The connection's name in the stack file.
+      example:
+        name: demo
+        server: work
+        requested: demo
+        allocated: demo-7f3a
+        public: https://demo-7f3a.tunnel.example.com
+        local: 3000
+        state: reconnecting
+        attempt: 2
+        next_in_ms: 4000
+        reason: server unreachable
+        reason_code: unreachable
+        credential: device_key
+        accept_random: true
+        retryable: true
+        requests: 12
+        detached: false
+        since: "2026-11-22T10:00:00Z"
+        exit_code: 4
+        inspect: true
+        origin: remote
+        instance_id: ti_4f1c2a9be0d37a65
+    StackRequest:
+      type: object
+      description: "`POST /stacks`: `file` or `dir`, not both."
+      properties:
+        file: { type: string, description: "The stack file, absolute." }
+        dir: { type: string, description: "An absolute directory to walk up from to the nearest `qalum-compose.yaml` (ST-002)." }
+      example: { dir: /home/me/shop/web }
+    StackInfo:
+      type: object
+      required: [name, file, dir, connections]
+      description: A stack and the state of its connections.
+      properties:
+        name: { type: string }
+        file: { type: string, description: "The stack file's absolute path." }
+        dir: { type: string, description: "The directory holding the file." }
+        current_server: { type: string, description: "The file's `currentServer`, if any." }
+        error: { type: string, description: "Why the file cannot be used now (gone, unreadable, invalid); absent when it can." }
+        connections:
+          type: array
+          description: In dependency order (ST-004).
+          items: { $ref: "#/components/schemas/StackConnection" }
+        orphans:
+          type: array
+          description: Tunnels of this stack whose connection is no longer in the file.
+          items: { $ref: "#/components/schemas/TunnelInfo" }
+      example:
+        name: shop
+        file: /home/me/shop/qalum-compose.yaml
+        dir: /home/me/shop
+        current_server: staging
+        connections:
+          - { name: api, tunnel_name: shop-api, app: shop-api, service_port: 8080, state: connected }
+          - { name: web, tunnel_name: shop-web, app: shop, service_auto: true, service_dir: web, depends_on: [api], state: closed }
+    StackConnection:
+      type: object
+      required: [name, tunnel_name, state]
+      properties:
+        name: { type: string, description: "As the file names it." }
+        tunnel_name: { type: string, description: "`<stack>-<name>`: the tunnel's name in the daemon (ST-030)." }
+        app: { type: string }
+        service_host: { type: string }
+        service_port: { type: integer }
+        service_auto: { type: boolean }
+        service_dir: { type: string }
+        service_port_range: { type: string }
+        service_protocol: { type: string }
+        inspect: { type: boolean }
+        depends_on: { type: array, items: { type: string } }
+        profiles: { type: array, items: { type: string } }
+        state:
+          type: string
+          enum: [closed, connecting, connected, reconnecting, failed, stopped]
+          description: "`closed`: no tunnel of this stack for it."
+        tunnel: { $ref: "#/components/schemas/TunnelInfo" }
+      example: { name: web, tunnel_name: shop-web, app: shop, service_auto: true, service_dir: web, depends_on: [api], profiles: [debug], state: closed }
+    StackUpRequest:
+      type: object
+      properties:
+        connections:
+          type: array
+          items: { type: string }
+          description: Only these (and what they depend on); absent, the default set (ST-005).
+        profiles: { type: array, items: { type: string } }
+        server: { type: string, description: "The server for every connection (ST-006)." }
+        detach: { type: boolean, default: true }
+        pids:
+          type: object
+          additionalProperties: { type: integer }
+          description: "Connection name to the automatic-port candidate chosen after `auto_port_ambiguous`."
+      example: { profiles: [debug], detach: false }
+    StackDownRequest:
+      type: object
+      properties:
+        remove_orphans: { type: boolean }
+      example: { remove_orphans: true }
+    StackMessage:
+      type: object
+      description: |
+        One line of an attached `up`; exactly one of `tunnel`, `log`, `end`
+        is set. `tunnel` is sent as each connection connects, and again as
+        its state changes.
+      properties:
+        connection: { type: string, description: "The connection a `tunnel` or `log` line is about." }
+        tunnel: { $ref: "#/components/schemas/TunnelInfo" }
+        log: { $ref: "#/components/schemas/LogLine" }
+        end: { $ref: "#/components/schemas/StackEnd" }
+      example: { connection: web, log: { name: shop-web, ts: "2026-11-30T10:00:01Z", text: "GET / 200 12ms" } }
+    StackEnd:
+      type: object
+      description: |
+        Why the daemon ended an attached `up`: a connection that could not
+        open or did not connect, a tunnel of the run that ended, or the
+        daemon stopping (`shutdown`). The tunnels the run opened are closed.
+      properties:
+        shutdown: { type: boolean }
+        connection: { type: string, description: "The connection whose end ended the run." }
+        error: { type: string }
+        exit_code: { type: integer }
+      example: { connection: web, error: "web stopped", exit_code: 4 }
+    LogLine:
+      type: object
+      required: [name, ts, text]
+      properties:
+        name: { type: string }
+        ts: { type: string, format: date-time }
+        text: { type: string }
+      example: { name: demo, ts: "2026-11-22T10:00:01Z", text: "GET / 200 12ms" }
+    ConnectMessage:
+      type: object
+      description: One line of an attached tunnel's stream; exactly one property is set.
+      properties:
+        tunnel: { $ref: "#/components/schemas/TunnelInfo" }
+        log: { $ref: "#/components/schemas/LogLine" }
+        end: { $ref: "#/components/schemas/ConnectEnd" }
+      example:
+        log: { name: demo, ts: "2026-11-22T10:00:01Z", text: "GET / 200 12ms" }
+    ConnectEnd:
+      type: object
+      description: Why the daemon ended an attached stream.
+      properties:
+        shutdown: { type: boolean, description: "The daemon stopped." }
+        tunnel: { $ref: "#/components/schemas/TunnelInfo" }
+        error: { type: string }
+        exit_code: { type: integer }
+      example:
+        error: the console closed this tunnel
+        exit_code: 5
+        tunnel:
+          name: demo
+          server: work
+          requested: demo
+          local: 3000
+          state: failed
+          reason: the console closed this tunnel
+          reason_code: closed_by_owner
+          retryable: false
+          requests: 3
+          detached: false
+          exit_code: 5
+          inspect: false
+    ExchangeList:
+      type: object
+      required: [stats]
+      properties:
+        summaries:
+          type: array
+          items: { $ref: "#/components/schemas/Summary" }
+        exchanges:
+          type: array
+          items: { $ref: "#/components/schemas/Exchange" }
+        stats: { $ref: "#/components/schemas/Stats" }
+      example:
+        summaries:
+          - { id: 1, start: "2026-11-22T10:00:01Z", duration_ms: 12, outcome: ok, method: GET, path: /, status: 200, size: 512 }
+        stats: { enabled: true, entries: 1, bytes: 640, limits: { MaxEntries: 200, MaxBytes: 52428800, BodyLimit: 1048576 } }
+    ExchangeMessage:
+      type: object
+      description: One line of a followed record; exactly one property is set.
+      properties:
+        summary: { $ref: "#/components/schemas/Summary" }
+        stats: { $ref: "#/components/schemas/Stats" }
+        event: { $ref: "#/components/schemas/Event" }
+      example:
+        event:
+          kind: end
+          summary: { id: 2, start: "2026-11-22T10:00:02Z", duration_ms: 30, outcome: ok, method: POST, path: /webhooks, status: 204, size: 0 }
+    ExchangeDetail:
+      type: object
+      required: [exchange, stats]
+      properties:
+        exchange: { $ref: "#/components/schemas/Exchange" }
+        stats: { $ref: "#/components/schemas/Stats" }
+      example:
+        exchange:
+          id: 1
+          start: "2026-11-22T10:00:01Z"
+          duration_ms: 12
+          outcome: ok
+          method: GET
+          path: /
+          target: http://127.0.0.1:3000
+          request_header: { Accept: ["*/*"] }
+          request_body: { size: 0 }
+          status: 200
+          response_header: { Content-Type: [text/plain] }
+          response_body: { size: 2, encoding: utf8, data: ok }
+        stats: { enabled: true, entries: 1, bytes: 2, limits: { MaxEntries: 200, MaxBytes: 52428800, BodyLimit: 1048576 } }
+    Summary:
+      type: object
+      required: [id, start, duration_ms, outcome, method, path, size]
+      properties:
+        id: { type: integer, format: int64 }
+        replay_of: { type: integer, format: int64 }
+        start: { type: string, format: date-time }
+        duration_ms: { type: integer, format: int64 }
+        outcome: { $ref: "#/components/schemas/Outcome" }
+        method: { type: string }
+        path: { type: string }
+        query: { type: string }
+        status: { type: integer }
+        size: { type: integer, format: int64 }
+        messages: { type: integer }
+      example: { id: 3, replay_of: 1, start: "2026-11-22T10:00:03Z", duration_ms: 9, outcome: ok, method: GET, path: /, query: a=1, status: 200, size: 2 }
+    Outcome:
+      type: string
+      enum: [in_flight, ok, upstream_error, unavailable, cancelled, aborted, upgraded]
+      example: upstream_error
+    Exchange:
+      type: object
+      required: [id, start, duration_ms, outcome, method, path, request_header, request_body, response_body]
+      properties:
+        id: { type: integer, format: int64 }
+        replay_of: { type: integer, format: int64 }
+        start: { type: string, format: date-time }
+        duration_ms: { type: integer, format: int64 }
+        outcome: { $ref: "#/components/schemas/Outcome" }
+        error: { type: string }
+        method: { type: string }
+        path: { type: string }
+        query: { type: string }
+        remote: { type: string }
+        target: { type: string }
+        request_header: { $ref: "#/components/schemas/Header" }
+        request_body: { $ref: "#/components/schemas/Body" }
+        status: { type: integer }
+        response_header: { $ref: "#/components/schemas/Header" }
+        sent_header: { $ref: "#/components/schemas/Header" }
+        response_body: { $ref: "#/components/schemas/Body" }
+        websocket: { $ref: "#/components/schemas/WebSocket" }
+      example:
+        id: 4
+        start: "2026-11-22T10:00:04Z"
+        duration_ms: 1500
+        outcome: upgraded
+        method: GET
+        path: /ws
+        remote: 203.0.113.9
+        target: http://127.0.0.1:3000
+        request_header: { Upgrade: [websocket] }
+        request_body: { size: 0 }
+        status: 101
+        response_body: { size: 0 }
+        websocket:
+          protocol: websocket
+          bytes_in: 5
+          bytes_out: 5
+          messages:
+            - { at: "2026-11-22T10:00:05Z", from_client: true, type: text, data: { size: 5, encoding: utf8, data: hello } }
+          total: 1
+    Header:
+      type: object
+      additionalProperties: { type: array, items: { type: string } }
+      example: { Set-Cookie: [a=1, b=2], Content-Type: [application/json] }
+    Body:
+      type: object
+      required: [size]
+      description: One direction's payload as far as it was kept. UTF-8 text is sent as text, anything else as base64.
+      properties:
+        size: { type: integer, format: int64, description: "Bytes in all, kept or not." }
+        truncated: { type: boolean }
+        encoding: { type: string, enum: [utf8, base64] }
+        data: { type: string }
+      example: { size: 70000, truncated: true, encoding: base64, data: H4sIAAAAAAAA }
+    WebSocket:
+      type: object
+      required: [protocol, bytes_in, bytes_out, total]
+      properties:
+        protocol: { type: string }
+        bytes_in: { type: integer, format: int64 }
+        bytes_out: { type: integer, format: int64 }
+        messages:
+          type: array
+          items:
+            type: object
+            required: [at, from_client, type, data]
+            properties:
+              at: { type: string, format: date-time }
+              from_client: { type: boolean }
+              type: { type: string, enum: [text, binary, close, ping, pong] }
+              data: { $ref: "#/components/schemas/Body" }
+              compressed: { type: boolean }
+              still_compressed: { type: boolean }
+        total: { type: integer }
+        dropped: { type: integer }
+        close_code: { type: integer }
+        close_reason: { type: string }
+        parse_error: { type: string }
+      example: { protocol: websocket, bytes_in: 120, bytes_out: 64, total: 40, dropped: 40, close_code: 1000, close_reason: bye }
+    Event:
+      type: object
+      required: [kind]
+      properties:
+        kind: { type: string, enum: [begin, end, clear] }
+        summary: { $ref: "#/components/schemas/Summary" }
+      example: { kind: clear }
+    Stats:
+      type: object
+      required: [enabled, entries, bytes, limits]
+      properties:
+        enabled: { type: boolean }
+        entries: { type: integer }
+        bytes: { type: integer, format: int64 }
+        limits:
+          type: object
+          required: [MaxEntries, MaxBytes, BodyLimit]
+          properties:
+            MaxEntries: { type: integer }
+            MaxBytes: { type: integer, format: int64 }
+            BodyLimit: { type: integer, format: int64 }
+      example: { enabled: false, entries: 0, bytes: 0, limits: { MaxEntries: 200, MaxBytes: 52428800, BodyLimit: 1048576 } }
+    RecordingRequest:
+      type: object
+      required: [enabled]
+      properties:
+        enabled: { type: boolean }
+      example: { enabled: true }
+    ReplaySpec:
+      type: object
+      description: What a replay changes; anything left out is sent as recorded.
+      properties:
+        method: { type: string }
+        path: { type: string, description: "Replaces the path and, when it carries a `?`, the query too." }
+        header: { $ref: "#/components/schemas/Header" }
+        remove_header: { type: array, items: { type: string } }
+        body: { type: string, contentEncoding: base64 }
+        body_set: { type: boolean, description: "Replace the body with `body` (which may be empty)." }
+      example: { method: POST, path: "/webhooks?retry=1", header: { X-Test: ["1"] }, remove_header: [Cookie], body: "e30=", body_set: true }
+    InspectorSessionRequest:
+      type: object
+      properties:
+        port: { type: integer, description: "Where to start the page if it is not running; 0 for the default, 4653." }
+        lang: { type: string, description: "The language the page speaks." }
+      example: { port: 4653, lang: zh-TW }
+    WebInfo:
+      type: object
+      required: [port, url]
+      properties:
+        port: { type: integer }
+        url: { type: string }
+        login: { type: string, description: "A one-time sign-in link." }
+        login_ttl_seconds: { type: integer }
+        started: { type: boolean }
+        revoked: { type: integer }
+        free_port: { type: integer }
+      example: { port: 4653, url: "http://127.0.0.1:4653/", login: "http://127.0.0.1:4653/login?c=abc", login_ttl_seconds: 60, started: true }
+    RemoteStatus:
+      type: object
+      required: [server, enabled, paired, state]
+      description: One server's Qalum Remote on this machine (RM-054).
+      properties:
+        server: { type: string, description: "The server's saved name." }
+        enabled: { type: boolean, description: "Remote is on for the server in this daemon." }
+        paired: { type: boolean, description: "This machine holds a pairing with the server (RM-012)." }
+        device_id: { type: string, description: "The device this machine is to the server; never a key." }
+        state:
+          type: string
+          enum: [off, connecting, connected, retrying]
+          description: The Remote channel. `retrying` waits to reconnect; `last_error` says why it is down.
+        since: { type: string, format: date-time, description: "When it entered `state`." }
+        last_error:
+          type: string
+          description: Why the channel is not connected, or why Remote ended on its own (the pairing was revoked).
+        manage_connections:
+          type: boolean
+          description: |
+            The server's console may add, change and remove connections of the
+            user config on this machine (RM-080; `qalum remote manage
+            on|off`). Off unless the owner turned it on. A connection the
+            console saves may forward only to this machine's loopback.
+      example: { server: work, enabled: true, paired: true, device_id: rd_8c1f, state: connected, since: "2026-11-22T10:00:00Z", manage_connections: false }
+    RemoteRequest:
+      type: object
+      description: |
+        Either field, or both; at least one (`400` otherwise). A field left out
+        keeps its value: `{enabled}` alone never changes `manage_connections`.
+      properties:
+        enabled: { type: boolean }
+        manage_connections:
+          type: boolean
+          description: |
+            Turn the server's console's connection management on or off
+            (RM-080), written to `remote.json`. On needs a saved server (`404`
+            `server_not_found`); off is accepted for any name.
+      example: { enabled: true, manage_connections: true }
+    CredentialInfo:
+      type: object
+      required: [server, host, stored, state]
+      properties:
+        server: { type: string }
+        host: { type: string }
+        stored: { type: boolean }
+        state: { type: string, enum: [none, pending, approved, invalid] }
+        kind: { type: string, enum: [device_key] }
+        key_id: { type: string, description: "The public device key id, never its private key." }
+        fingerprint: { type: string, description: "SHA256 public key fingerprint." }
+        account: { $ref: "#/components/schemas/Account" }
+        problem: { type: string }
+      example: { server: work, host: "https://qalum.example.com", stored: true, state: approved, kind: device_key, key_id: key_work, fingerprint: "SHA256:example", account: { id: p-1, name: alice, display_name: Alice } }
+    CredentialLogoutResult:
+      type: object
+      required: [server, removed, revoked, server_clear]
+      properties:
+        server: { type: string }
+        removed: { type: boolean }
+        revoked: { type: boolean }
+        server_clear: { type: boolean }
+        warning: { type: string }
+      example: { server: work, removed: true, revoked: false, server_clear: false, warning: "Local key removed; server-side revocation could not be confirmed." }
+    RemotePairingEvent:
+      type: object
+      required: [type]
+      description: One line of Remote pairing; never contains a private key.
+      properties:
+        type: { type: string, enum: [approve, done, error] }
+        url: { type: string, description: "approve: open this URL in the system browser." }
+        code: { type: string, description: "approve: the confirmation code shown to the owner." }
+        device_id: { type: string, description: "approve or done: this machine's public Remote identity." }
+        expires_at: { type: string, format: date-time, description: "approve: server-reported approval expiry." }
+        error: { type: string, description: "error: an English failure message." }
+        error_code: { type: string, description: "error: pairing_failed, bad_answer, server_unreachable, key_refused, permission_denied, expired, revoked or key_changed." }
+      example: { type: approve, url: "https://qalum.example.com/console/remote/pair/rd_8c1f", code: ABCD-EFGH, device_id: rd_8c1f, expires_at: "2026-11-28T10:10:00Z" }
+    RemoteConnectionPermission:
+      type: object
+      required: [name, service_host, service_port, service_protocol, allowed, available]
+      properties:
+        name: { type: string }
+        service_host: { type: string, description: "The effective upstream host; defaults to loopback." }
+        service_port: { type: integer }
+        service_protocol: { type: string }
+        allowed: { type: boolean, description: "Not excluded from this server's Remote policy." }
+        available: { type: boolean, description: "The configured fixed-port target is eligible; not a reachability guarantee." }
+        reason: { type: string, description: "Why the configured target is unavailable." }
+      example: { name: web, service_host: "127.0.0.1", service_port: 3000, service_protocol: http, allowed: true, available: true }
+    RemoteConnectionPermissionRequest:
+      type: object
+      required: [allowed]
+      properties:
+        allowed: { type: boolean }
+      example: { allowed: false }

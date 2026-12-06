@@ -1,0 +1,41 @@
+# Container config for the D1 docker deployment (CI path, no edge proxy).
+#
+# This differs from config.yaml.example in exactly one respect: the listeners
+# bind 0.0.0.0 instead of 127.0.0.1. Docker publishes a port by NAT-ing to the
+# container's bridge address, so a listener bound to the container's own
+# loopback is unreachable through a published port — the connection is accepted
+# by docker-proxy and then closed with an empty reply. The container healthcheck
+# runs *inside* the container, so it still passes: the container reports
+# "Up (healthy)" while nothing on the host can reach it.
+#
+# G-1 / OBS-003 confinement is enforced by the publish spec in
+# docker-compose.yml ("127.0.0.1:18080:18080"), not by this bind address: only
+# the host loopback can reach either port. The remaining exposure is other
+# containers on the same bridge network, and in this deployment there are none.
+#
+# Use config.yaml.example instead when running the binary directly on the host
+# — there the loopback bind is what confines it.
+server:
+  listen: "0.0.0.0:18080"
+  adminListen: "0.0.0.0:18081"
+  # AUD-004: keep the database on the mounted volume. Unset, it defaults to the
+  # process working directory — inside a container that is the writable layer,
+  # so the volume stays empty and a recreate discards every credential,
+  # session and audit record.
+  dataDir: "/var/lib/qalum"
+proxy:
+  # EP-012 NOTE: this example trusts no proxy — forwardedHeaders is off and
+  # trustedProxies is unset, so X-Forwarded-* and Forwarded are ignored and the
+  # client IP is the transport peer. That is safe to copy as-is; what is NOT
+  # safe is turning forwardedHeaders on without setting trustedProxies to the
+  # address of the hop in front of THIS host. Do not copy this file to a
+  # deployment that has an edge proxy without adjusting both.
+  forwardedHeaders: false
+control:
+  host: "control.local.developers-homelab.net"
+limits:
+  maxRequestBody: 33554432
+domains:
+  - id: default
+    host: tunnel.local.developers-homelab.net
+    default: true

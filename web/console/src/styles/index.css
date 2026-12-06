@@ -1,0 +1,22 @@
+/* The only stylesheet main.ts imports. Vite folds every @import below into the
+   single emitted assets/index-*.css, so the browser still gets one linked
+   file -- which is what the strict style-src 'self' policy requires.
+
+   The layer order is declared here, once, so the cascade is predictable
+   regardless of TypeScript import order. Scoped SFC styles are deliberately
+   unlayered so a component can always override its base system. */
+
+@layer tokens, reset, base, layout, components, utilities, ambient;
+
+@import "./tokens.primitive.css";
+@import "./tokens.scale.css";
+@import "./tokens.semantic.css";
+@import "./reset.css";
+@import "./base.css";
+@import "./layout.css";
+@import "./controls.css";
+@import "./table.css";
+@import "./tag.css";
+@import "./utilities.css";
+@import "./ambient.css";
+@import "./burrow.css";

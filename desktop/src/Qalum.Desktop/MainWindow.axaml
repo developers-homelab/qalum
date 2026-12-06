@@ -1,0 +1,322 @@
+<Window xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:controls="using:Qalum.Desktop.Controls" xmlns:vm="using:Qalum.Desktop.ViewModels" xmlns:l="using:Qalum.Desktop.Localization" x:Class="Qalum.Desktop.MainWindow"
+        Title="Qalum Desktop" Width="1220" Height="850" MinWidth="980" MinHeight="740" WindowStartupLocation="CenterScreen" Icon="/Assets/qalum.ico">
+  <Grid ColumnDefinitions="210,*">
+    <Border Background="{DynamicResource Nav}" BorderBrush="{DynamicResource Line}" BorderThickness="0,0,1,0" Padding="16,28,16,18">
+      <Grid RowDefinitions="Auto,*,Auto">
+        <StackPanel Orientation="Horizontal" Spacing="10" Margin="8,0,0,32"><Image Source="avares://Qalum.Desktop/Assets/qalum-mark.png" Width="34" Height="34" VerticalAlignment="Center" /><StackPanel VerticalAlignment="Center"><TextBlock Text="QALUM" FontSize="19" FontWeight="SemiBold" LetterSpacing="2" /><TextBlock Text="DESKTOP" Classes="muted" FontSize="10" LetterSpacing="3" /></StackPanel></StackPanel>
+        <StackPanel Grid.Row="1" Spacing="6">
+          <ToggleButton Classes="nav" IsChecked="{Binding TunnelsPage, Mode=OneWay}" Command="{Binding NavigateCommand}" CommandParameter="tunnels" AutomationProperties.Name="{l:T nav.tunnels}"><StackPanel Orientation="Horizontal" Spacing="14"><TextBlock Text="⇄" Width="16" /><TextBlock Text="{l:T nav.tunnels}" /></StackPanel></ToggleButton>
+          <ToggleButton Classes="nav" IsChecked="{Binding ConnectionsPage, Mode=OneWay}" Command="{Binding NavigateCommand}" CommandParameter="connections" AutomationProperties.Name="{l:T nav.connections}"><StackPanel Orientation="Horizontal" Spacing="14"><TextBlock Text="▤" Width="16" /><TextBlock Text="{l:T nav.connections}" /></StackPanel></ToggleButton>
+          <ToggleButton Classes="nav" x:Name="FoldersNav" IsChecked="{Binding FoldersPage, Mode=OneWay}" Command="{Binding NavigateCommand}" CommandParameter="folders" AutomationProperties.Name="{l:T nav.folders}"><StackPanel Orientation="Horizontal" Spacing="14"><TextBlock Text="▢" Width="16" /><TextBlock Text="{l:T nav.folders}" /></StackPanel></ToggleButton>
+          <ToggleButton Classes="nav" x:Name="StacksNav" IsChecked="{Binding StacksPage, Mode=OneWay}" Command="{Binding NavigateCommand}" CommandParameter="stacks" AutomationProperties.Name="{l:T nav.stacks}"><StackPanel Orientation="Horizontal" Spacing="14"><TextBlock Text="☷" Width="16" /><TextBlock Text="{l:T nav.stacks}" /></StackPanel></ToggleButton>
+          <ToggleButton Classes="nav" IsChecked="{Binding RemotePage, Mode=OneWay}" Command="{Binding NavigateCommand}" CommandParameter="remote" AutomationProperties.Name="{l:T nav.remote}"><StackPanel Orientation="Horizontal" Spacing="14"><TextBlock Text="◎" Width="16" /><TextBlock Text="{l:T nav.remote}" /></StackPanel></ToggleButton>
+          <ToggleButton Classes="nav" IsChecked="{Binding ServersPage, Mode=OneWay}" Command="{Binding NavigateCommand}" CommandParameter="servers" AutomationProperties.Name="{l:T nav.servers}"><StackPanel Orientation="Horizontal" Spacing="14"><TextBlock Text="▥" Width="16" /><TextBlock Text="{l:T nav.servers}" /></StackPanel></ToggleButton>
+          <ToggleButton Classes="nav" IsChecked="{Binding SettingsPage, Mode=OneWay}" Command="{Binding NavigateCommand}" CommandParameter="settings" AutomationProperties.Name="{l:T nav.settings}"><StackPanel Orientation="Horizontal" Spacing="14"><TextBlock Text="⚙" Width="16" /><TextBlock Text="{l:T nav.settings}" /></StackPanel></ToggleButton>
+        </StackPanel>
+        <StackPanel Grid.Row="2" Spacing="12" Margin="10,0">
+          <TextBlock Text="{l:T nav.workspace}" Classes="muted" />
+          <TextBlock Text="{Binding DaemonState}" FontSize="12" TextWrapping="Wrap" />
+          <TextBlock Text="{Binding AppVersion}" Classes="muted" />
+          <Button Content="{l:T nav.openConsole}" Command="{Binding ConsoleCommand}" HorizontalAlignment="Stretch" />
+          <!-- The language, as the console's navigation offers it (CN-076): each name in its own language. -->
+          <ComboBox x:Name="LanguagePicker" ItemsSource="{Binding Languages}" SelectedItem="{Binding SelectedLanguage}" HorizontalAlignment="Stretch" AutomationProperties.Name="{l:T nav.language}" ToolTip.Tip="{l:T nav.language}">
+            <ComboBox.ItemTemplate><DataTemplate><TextBlock Text="{Binding Name}" /></DataTemplate></ComboBox.ItemTemplate>
+          </ComboBox>
+        </StackPanel>
+      </Grid>
+    </Border>
+    <Grid Grid.Column="1" RowDefinitions="Auto,Auto,Auto,*,Auto" Margin="28,22,28,0">
+      <Grid ColumnDefinitions="*,Auto,Auto" Margin="0,0,0,18">
+        <TextBlock Text="DESKTOP / LOCAL WORKSPACE" Classes="muted" FontSize="11" LetterSpacing="1.7" VerticalAlignment="Center" />
+        <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="7" VerticalAlignment="Center" Margin="0,0,20,0"><Ellipse Width="6" Height="6" Fill="{DynamicResource Ok}" IsVisible="{Binding Online}" /><TextBlock Text="{l:T header.live}" Classes="muted" IsVisible="{Binding Online}" /><TextBlock Text="{l:T header.waiting}" Classes="muted" IsVisible="{Binding Offline}" /></StackPanel>
+        <Button Grid.Column="2" x:Name="AppearanceButton" Content="{l:T header.appearance}" Classes="quiet" Click="OpenAppearance" AutomationProperties.Name="{l:T appearance.title}" />
+      </Grid>
+      <Border Grid.Row="1" Background="{DynamicResource HeroBackground}" BorderBrush="{DynamicResource Line}" BorderThickness="1" CornerRadius="14" Margin="0,0,0,18" ClipToBounds="True">
+        <Grid ColumnDefinitions="*,230" MinHeight="158">
+          <controls:BurrowScene x:Name="HeroScene" Grid.ColumnSpan="2" Daylight="{Binding Daylight}" Motion="{Binding Motion}" IsHitTestVisible="False" />
+          <StackPanel Grid.Column="0" Margin="26,22,16,22" Spacing="6" VerticalAlignment="Center"><TextBlock Text="{Binding PageTitle}" FontSize="26" FontWeight="SemiBold" Foreground="{DynamicResource Loud}" /><TextBlock Text="{Binding PageDescription}" Foreground="{DynamicResource Muted}" TextWrapping="Wrap" /><TextBlock Text="{Binding Summary}" FontSize="12" Margin="0,6,0,0" Foreground="{DynamicResource Muted}" /></StackPanel>
+        </Grid>
+      </Border>
+      <StackPanel Grid.Row="2" Spacing="8" Margin="0,0,0,12">
+        <Border Background="{DynamicResource Surface}" BorderBrush="{DynamicResource Danger}" BorderThickness="1" CornerRadius="8" Padding="12,8" IsVisible="{Binding HasError}"><Grid ColumnDefinitions="*,Auto"><TextBlock Text="{Binding Error}" Foreground="{DynamicResource Danger}" TextWrapping="Wrap" VerticalAlignment="Center" /><Button Grid.Column="1" Content="{l:T common.close}" Classes="quiet" Command="{Binding DismissErrorCommand}" /></Grid></Border>
+        <Border x:Name="CliMissingBanner" Background="{DynamicResource Surface}" BorderBrush="{DynamicResource Danger}" BorderThickness="1" CornerRadius="8" Padding="12,8" IsVisible="{Binding CliMissing}"><TextBlock Text="{Binding CliPath}" Foreground="{DynamicResource Danger}" TextWrapping="Wrap" /></Border>
+        <Border Background="{DynamicResource Raised}" BorderBrush="{DynamicResource Line}" BorderThickness="1" CornerRadius="8" Padding="12" IsVisible="{Binding VersionMismatch}"><TextBlock Text="{l:T banner.versionMismatch}" TextWrapping="Wrap" VerticalAlignment="Center" /></Border>
+        <Border x:Name="DaemonOfflineBlock" Background="{DynamicResource Raised}" BorderBrush="{DynamicResource Danger}" BorderThickness="2" CornerRadius="10" Padding="16,12" IsVisible="{Binding ShowOfflineBlock}" AutomationProperties.Name="{Binding OfflineTitle}">
+          <Grid ColumnDefinitions="Auto,*">
+            <TextBlock Text="⚠" FontSize="22" Foreground="{DynamicResource Danger}" VerticalAlignment="Top" Margin="0,0,14,0" />
+            <StackPanel Grid.Column="1" Spacing="5">
+              <TextBlock x:Name="DaemonOfflineTitle" Text="{Binding OfflineTitle}" FontSize="16" FontWeight="SemiBold" Foreground="{DynamicResource Danger}" TextWrapping="Wrap" />
+              <TextBlock Text="{l:T offline.explanation}" TextWrapping="Wrap" />
+              <TextBlock x:Name="DaemonHelpText" Text="{Binding DaemonHelp}" TextWrapping="Wrap" IsVisible="{Binding HasDaemonHelp}" />
+              <TextBlock x:Name="DaemonRetryText" Text="{Binding OfflineRetryText}" Classes="muted" IsVisible="{Binding OfflineRetries}" />
+              <!-- DT-070: asks the operating system to run the daemon's boot entry; Desktop never runs the CLI. -->
+              <Button x:Name="StartDaemonButton" Content="{l:T daemon.start}" Classes="primary" Command="{Binding StartDaemonCommand}" IsVisible="{Binding CanStartDaemon}" HorizontalAlignment="Left" Margin="0,4,0,0" />
+              <ProgressBar x:Name="DaemonStartingBar" IsIndeterminate="True" Height="3" MaxWidth="240" HorizontalAlignment="Left" IsVisible="{Binding StartingDaemon}" />
+            </StackPanel>
+          </Grid>
+        </Border>
+        <ProgressBar IsIndeterminate="True" Height="3" IsVisible="{Binding Busy}" />
+      </StackPanel>
+      <Grid Grid.Row="3">
+        <Grid IsVisible="{Binding TunnelsPage}" RowDefinitions="Auto,*,Auto">
+          <Grid ColumnDefinitions="*,Auto,Auto,Auto" Margin="0,0,0,14">
+            <TextBox x:Name="TunnelSearch" Text="{Binding Search}" PlaceholderText="{l:T tunnels.search}" MaxWidth="360" HorizontalAlignment="Left" MinWidth="260" AutomationProperties.Name="{l:T tunnels.searchName}" />
+            <Button Grid.Column="1" Content="{l:T common.refresh}" Command="{Binding RefreshCommand}" IsEnabled="{Binding CanOperate}" Margin="12,0" />
+            <Button Grid.Column="2" x:Name="DisconnectAllButton" Content="{l:T tunnels.stopAll}" Classes="danger" Command="{Binding DisconnectAllCommand}" IsEnabled="{Binding CanOperate}" Margin="0,0,12,0" AutomationProperties.Name="{l:T tunnels.stopAll}" />
+            <Button Grid.Column="3" Content="{l:T tunnels.addConnection}" Classes="primary" Command="{Binding NavigateCommand}" CommandParameter="connections" />
+          </Grid>
+          <Border Grid.Row="1" BorderBrush="{DynamicResource Line}" BorderThickness="1" CornerRadius="9" Background="{DynamicResource Surface}" ClipToBounds="True" MinHeight="130">
+            <Grid RowDefinitions="Auto,*">
+              <Border Background="{DynamicResource Raised}" BorderBrush="{DynamicResource Line}" BorderThickness="0,0,0,1" Padding="16,10"><Grid ColumnDefinitions="2.1*,1.1*,110,70"><TextBlock Text="{l:T tunnels.colTunnel}" Classes="muted" /><TextBlock Grid.Column="1" Text="{l:T tunnels.colLocal}" Classes="muted" /><TextBlock Grid.Column="2" Text="{l:T common.state}" Classes="muted" /><TextBlock Grid.Column="3" Text="{l:T common.actions}" Classes="muted" /></Grid></Border>
+              <ListBox Grid.Row="1" x:Name="TunnelList" ItemsSource="{Binding VisibleTunnels}" SelectedItem="{Binding SelectedTunnel}" AutomationProperties.Name="{l:T tunnels.list}">
+                <!-- Tunnels of a stack are grouped under its name (TunnelInfo.stack); the row shows the file's short name, the tip the full one. -->
+                <ListBox.ItemTemplate><DataTemplate><StackPanel><Border Background="{DynamicResource Raised}" Padding="16,6" IsVisible="{Binding StartsGroup}"><TextBlock Text="{Binding GroupHeading}" Classes="muted" FontWeight="SemiBold" /></Border><Border BorderBrush="{DynamicResource Line}" BorderThickness="0,0,0,1" Padding="16,13"><Grid ColumnDefinitions="2.1*,1.1*,110,70">
+                  <StackPanel Spacing="4" Margin="0,0,14,0"><TextBlock Text="{Binding DisplayName}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding NameTip}" /><TextBlock Text="{Binding Public}" Foreground="{DynamicResource Accent}" FontSize="11" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Public}" /></StackPanel>
+                  <StackPanel Grid.Column="1" Spacing="4" Margin="0,0,10,0"><TextBlock Text="{Binding Local}" FontSize="12" TextTrimming="CharacterEllipsis" /><TextBlock Text="{Binding Server}" Classes="muted" /></StackPanel>
+                  <TextBlock Grid.Column="2" Text="{Binding StateLabel}" Classes.connected="{Binding Connected}" Classes.failed="{Binding Failed}" Classes.retrying="{Binding Retrying}" FontSize="12" VerticalAlignment="Center" />
+                  <Border Grid.Column="3" IsEnabled="{Binding $parent[Window].DataContext.CanOperate}"><Button Content="{l:T tunnels.stop}" Padding="10,5" MinHeight="30" VerticalAlignment="Center" Command="{Binding $parent[Window].DataContext.DisconnectCommand}" CommandParameter="{Binding}" IsEnabled="{Binding CanDisconnect}" /></Border>
+                </Grid></Border></StackPanel></DataTemplate></ListBox.ItemTemplate>
+              </ListBox>
+              <StackPanel Grid.Row="1" x:Name="TunnelsEmpty" HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="8" Margin="20" IsVisible="{Binding NoTunnels}"><TextBlock Text="{Binding EmptyTitle}" FontSize="17" HorizontalAlignment="Center" /><TextBlock Text="{Binding EmptyDescription}" Classes="muted" HorizontalAlignment="Center" /><Button Content="{l:T tunnels.pickConnection}" Command="{Binding NavigateCommand}" CommandParameter="connections" IsVisible="{Binding Online}" HorizontalAlignment="Center" Margin="0,8,0,0" /></StackPanel>
+            </Grid>
+          </Border>
+          <Border Grid.Row="2" Background="{DynamicResource Raised}" BorderBrush="{DynamicResource Line}" BorderThickness="1" CornerRadius="9" Padding="17,14" Margin="0,14,0,0" IsVisible="{Binding HasSelection}">
+            <Grid RowDefinitions="Auto,Auto,Auto,*" MaxHeight="242">
+              <Grid ColumnDefinitions="*,Auto,Auto,Auto"><TextBlock Text="{Binding SelectedTunnel.Name}" FontWeight="SemiBold" FontSize="16" VerticalAlignment="Center" /><Button Grid.Column="1" Content="{l:T tunnels.copyUrl}" Click="CopyPublicUrl" IsEnabled="{Binding CanOpenPublic}" Margin="8,0" /><Button Grid.Column="2" Content="{l:T tunnels.open}" Click="OpenPublicUrl" IsEnabled="{Binding CanOpenPublic}" /><Button Grid.Column="3" Content="{l:T tunnels.inspector}" Command="{Binding InspectorCommand}" IsEnabled="{Binding CanOperate}" Margin="8,0,0,0" /></Grid>
+              <TextBlock Grid.Row="1" Text="{Binding SelectedTunnel.Reason}" TextWrapping="Wrap" Foreground="{DynamicResource Danger}" IsVisible="{Binding SelectedTunnel.HasReason}" Margin="0,8,0,0" />
+              <Grid Grid.Row="2" ColumnDefinitions="*,Auto" Margin="0,10,0,6"><TextBlock x:Name="TunnelDetail" Text="{Binding SelectedTunnel.Detail}" FontSize="11" Foreground="{DynamicResource Muted}" TextWrapping="Wrap" /><CheckBox Grid.Column="1" Content="{l:T tunnels.followLogs}" IsChecked="{Binding FollowLogs}" FontSize="11" MinHeight="22" Margin="14,0,0,0" /></Grid>
+              <ScrollViewer Grid.Row="3" x:Name="LogsScroll" MaxHeight="120" MinHeight="65" HorizontalScrollBarVisibility="Auto"><SelectableTextBlock x:Name="LogText" Text="{Binding Logs}" FontFamily="Cascadia Mono, Consolas, Menlo, monospace" FontSize="12" Foreground="{DynamicResource Muted}" /></ScrollViewer>
+            </Grid>
+          </Border>
+        </Grid>
+        <Grid IsVisible="{Binding ConnectionsPage}" RowDefinitions="Auto,*,Auto">
+          <Grid ColumnDefinitions="*,Auto,Auto" Margin="0,0,0,14"><StackPanel Spacing="4" Margin="0,0,14,0"><TextBlock Text="{l:T connections.title}" Classes="section" /><TextBlock Text="{l:T connections.source}" Classes="muted" /><TextBlock x:Name="ConnectionsSourcePath" Text="{Binding ConfigHome}" Classes="muted" FontSize="11" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding ConfigHome}" /></StackPanel><ComboBox Grid.Column="1" ItemsSource="{Binding Servers}" SelectedItem="{Binding SelectedServer}" MinWidth="210" VerticalAlignment="Center" AutomationProperties.Name="{l:T connections.serverPicker}"><ComboBox.ItemTemplate><DataTemplate><TextBlock Text="{Binding Name}" /></DataTemplate></ComboBox.ItemTemplate></ComboBox><Button Grid.Column="2" x:Name="NewConnectionButton" Content="{l:T connections.add}" Classes="primary" Command="{Binding NewConnectionCommand}" IsEnabled="{Binding CanOperate}" VerticalAlignment="Center" Margin="12,0,0,0" AutomationProperties.Name="{l:T connections.addName}" /></Grid>
+          <Border Grid.Row="1" Background="{DynamicResource Surface}" BorderBrush="{DynamicResource Line}" BorderThickness="1" CornerRadius="9"><Grid>
+            <ListBox ItemsSource="{Binding Connections}" SelectedItem="{Binding SelectedConnection}" AutomationProperties.Name="{l:T connections.list}"><ListBox.ItemTemplate><DataTemplate><Border Padding="20,18" BorderBrush="{DynamicResource Line}" BorderThickness="0,0,0,1"><Grid ColumnDefinitions="*,Auto"><StackPanel Spacing="6"><TextBlock Text="{Binding Name}" Classes="section" /><TextBlock Classes="muted"><Run Text="{Binding ServiceProtocol}" /><Run Text=" · " /><Run Text="{Binding ServiceHost}" /><Run Text=":" /><Run Text="{Binding ServicePort}" /><Run Text="{l:T connections.prefix}" /><Run Text="{Binding App}" /></TextBlock></StackPanel><StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center" IsEnabled="{Binding $parent[Window].DataContext.CanOperate}"><Button Content="{l:T connections.connect}" Classes="primary" Command="{Binding $parent[Window].DataContext.ConnectCommand}" CommandParameter="{Binding}" /><Button Content="{l:T common.edit}" Command="{Binding $parent[Window].DataContext.EditConnectionCommand}" CommandParameter="{Binding}" /><Button Content="{l:T common.delete}" Classes="danger" Command="{Binding $parent[Window].DataContext.DeleteConnectionCommand}" CommandParameter="{Binding}" /></StackPanel></Grid></Border></DataTemplate></ListBox.ItemTemplate></ListBox>
+            <StackPanel x:Name="ConnectionsEmpty" IsVisible="{Binding NoConnections}" HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="12" Margin="30"><TextBlock Text="{Binding ConnectionsEmptyTitle}" Classes="section" HorizontalAlignment="Center" /><TextBlock Text="{Binding ConnectionsEmptyDescription}" Classes="muted" TextWrapping="Wrap" HorizontalAlignment="Center" /><Button Content="{l:T connections.addName}" Classes="primary" HorizontalAlignment="Center" Command="{Binding NewConnectionCommand}" IsVisible="{Binding Online}" IsEnabled="{Binding CanOperate}" /></StackPanel>
+          </Grid></Border>
+          <TextBlock Grid.Row="2" Text="{l:T connections.footer}" TextWrapping="Wrap" Classes="muted" Margin="0,14,0,0" />
+        </Grid>
+        <!-- Folders: local configs, read and written through the daemon with dir and scope (API 1.2). One table, as Docker
+             Desktop lists compose projects: a row per folder, its connections and servers under it when expanded. -->
+        <Grid IsVisible="{Binding FoldersPage}" RowDefinitions="Auto,*">
+          <Grid ColumnDefinitions="*,Auto" Margin="0,0,0,14">
+            <StackPanel Spacing="4" Margin="0,0,14,0" VerticalAlignment="Center">
+              <StackPanel Orientation="Horizontal" Spacing="8"><TextBlock Text="{l:T folders.title}" Classes="section" /><TextBlock x:Name="FoldersAbout" Text="ⓘ" Classes="muted" FontSize="14" VerticalAlignment="Center" Background="Transparent" ToolTip.Tip="{l:T folders.footer}" AutomationProperties.Name="{l:T common.about}" AutomationProperties.HelpText="{l:T folders.footer}" /></StackPanel>
+              <TextBlock Text="{l:T folders.description}" Classes="muted" TextWrapping="Wrap" />
+            </StackPanel>
+            <Button Grid.Column="1" x:Name="AddFolderButton" Content="{l:T folders.add}" Classes="primary" Command="{Binding AddFolderCommand}" IsEnabled="{Binding CanOperate}" VerticalAlignment="Center" AutomationProperties.Name="{l:T folders.addName}" />
+          </Grid>
+          <Border Grid.Row="1" Background="{DynamicResource Surface}" BorderBrush="{DynamicResource Line}" BorderThickness="1" CornerRadius="9" ClipToBounds="True" MinHeight="130"><Grid RowDefinitions="Auto,*">
+            <Border Background="{DynamicResource Raised}" BorderBrush="{DynamicResource Line}" BorderThickness="0,0,0,1" Padding="10,9,14,9"><Grid ColumnDefinitions="34,2.2*,1*,150,104"><TextBlock Grid.Column="1" Text="{l:T common.name}" Classes="muted" /><TextBlock Grid.Column="2" Text="{l:T common.server}" Classes="muted" /><TextBlock Grid.Column="3" Text="{l:T common.state}" Classes="muted" /><TextBlock Grid.Column="4" Text="{l:T common.actions}" Classes="muted" /></Grid></Border>
+            <ScrollViewer Grid.Row="1" HorizontalScrollBarVisibility="Disabled">
+              <ItemsControl x:Name="FolderList" ItemsSource="{Binding Folders}" AutomationProperties.Name="{l:T folders.list}">
+                <ItemsControl.ItemTemplate><DataTemplate><StackPanel>
+                  <Border BorderBrush="{DynamicResource Line}" BorderThickness="0,0,0,1" Padding="10,8,14,8"><Grid ColumnDefinitions="34,2.2*,1*,150,104">
+                    <ToggleButton Classes="chevron" IsChecked="{Binding Expanded}" VerticalAlignment="Center" AutomationProperties.Name="{Binding ExpandName}" />
+                    <StackPanel Grid.Column="1" Spacing="2" Margin="0,0,12,0" VerticalAlignment="Center"><TextBlock Text="{Binding Name}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" /><TextBlock x:Name="FolderPath" Text="{Binding ShortRoot}" Classes="muted" FontSize="11" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Root}" /></StackPanel>
+                    <TextBlock Grid.Column="2" Text="{Binding ServerLabel}" FontSize="12" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding CurrentServerText}" Margin="0,0,10,0" />
+                    <TextBlock Grid.Column="3" Text="{Binding Summary}" Classes.failed="{Binding HasProblem}" FontSize="12" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Problem}" />
+                    <Grid Grid.Column="4" ColumnDefinitions="32,32,32" HorizontalAlignment="Left" VerticalAlignment="Center" IsEnabled="{Binding $parent[Window].DataContext.CanOperate}"><Button Grid.Column="2" Classes="icon more" Content="⋯" Click="OpenRowMenu" ToolTip.Tip="{l:T servers.more}" AutomationProperties.Name="{Binding MoreName}" /></Grid>
+                  </Grid></Border>
+                  <Border x:Name="FolderDetails" IsVisible="{Binding Expanded}" Background="{DynamicResource Raised}" BorderBrush="{DynamicResource Line}" BorderThickness="0,0,0,1" Padding="10,4,14,8">
+                    <StackPanel IsEnabled="{Binding $parent[Window].DataContext.CanOperate}">
+                      <TextBlock x:Name="FolderProblem" Text="{Binding Problem}" Classes="failed" FontSize="12" TextWrapping="Wrap" IsVisible="{Binding HasProblem}" Margin="34,8,0,4" />
+                      <StackPanel IsVisible="{Binding !HasProblem}">
+                        <Grid ColumnDefinitions="34,2.2*,1*,150,104" Margin="0,6,0,0"><TextBlock Grid.Column="1" Text="{l:T folders.connections}" Classes="muted" FontWeight="SemiBold" VerticalAlignment="Center" /><Grid Grid.Column="4" ColumnDefinitions="32,32,32" HorizontalAlignment="Left" VerticalAlignment="Center"><Button Classes="icon" Content="+" FontSize="16" Command="{Binding $parent[Window].DataContext.NewFolderConnectionCommand}" CommandParameter="{Binding}" ToolTip.Tip="{l:T folders.addConnectionName}" AutomationProperties.Name="{l:T folders.addConnectionName}" /></Grid></Grid>
+                        <ItemsControl x:Name="FolderConnectionList" ItemsSource="{Binding Connections}"><ItemsControl.ItemTemplate><DataTemplate><Grid ColumnDefinitions="34,2.2*,1*,150,104" Margin="0,4">
+                          <StackPanel Grid.Column="1" Spacing="2" Margin="0,0,12,0" VerticalAlignment="Center"><StackPanel Orientation="Horizontal" Spacing="8"><TextBlock Text="{Binding Name}" FontWeight="SemiBold" /><Border Classes="tag" ToolTip.Tip="{Binding SourceTip}"><TextBlock Text="{Binding SourceLabel}" /></Border></StackPanel><TextBlock Classes="muted" FontSize="11" TextTrimming="CharacterEllipsis"><Run Text="{Binding Target}" /><Run Text="{l:T connections.prefix}" /><Run Text="{Binding App}" /></TextBlock></StackPanel>
+                          <Button Grid.Column="2" Classes="link" Content="{Binding Public}" IsVisible="{Binding HasPublic}" VerticalAlignment="Center" Command="{Binding $parent[Window].DataContext.OpenUrlCommand}" CommandParameter="{Binding Public}" ToolTip.Tip="{Binding Public}" Margin="0,0,10,0" />
+                          <TextBlock Grid.Column="3" Text="{Binding StateLabel}" Classes.connected="{Binding Connected}" Classes.failed="{Binding Failed}" Classes.retrying="{Binding Retrying}" FontSize="12" VerticalAlignment="Center" />
+                          <Grid Grid.Column="4" ColumnDefinitions="32,32,32" HorizontalAlignment="Left" VerticalAlignment="Center">
+                            <Button Classes="icon go" Content="▶" IsVisible="{Binding CanConnect}" Command="{Binding $parent[Window].DataContext.FolderConnectCommand}" CommandParameter="{Binding}" ToolTip.Tip="{l:T connections.connect}" AutomationProperties.Name="{Binding ConnectName}" />
+                            <Button Classes="icon stop" Content="■" IsVisible="{Binding Running}" Command="{Binding $parent[Window].DataContext.StopFolderConnectionCommand}" CommandParameter="{Binding}" ToolTip.Tip="{l:T tunnels.stop}" AutomationProperties.Name="{Binding StopName}" />
+                            <Button Grid.Column="2" Classes="icon more" Content="⋯" Click="OpenRowMenu" ToolTip.Tip="{l:T servers.more}" AutomationProperties.Name="{Binding MoreName}" />
+                          </Grid>
+                        </Grid></DataTemplate></ItemsControl.ItemTemplate></ItemsControl>
+                        <TextBlock Text="{l:T folders.noConnections}" Classes="muted" IsVisible="{Binding NoConnections}" Margin="34,2,0,4" />
+                        <Grid ColumnDefinitions="34,2.2*,1*,150,104" Margin="0,10,0,0"><TextBlock Grid.Column="1" Text="{l:T folders.servers}" Classes="muted" FontWeight="SemiBold" VerticalAlignment="Center" /><Grid Grid.Column="4" ColumnDefinitions="32,32,32" HorizontalAlignment="Left" VerticalAlignment="Center"><Button Classes="icon" Content="+" FontSize="16" Command="{Binding $parent[Window].DataContext.NewFolderServerCommand}" CommandParameter="{Binding}" ToolTip.Tip="{l:T folders.addServerName}" AutomationProperties.Name="{l:T folders.addServerName}" /></Grid></Grid>
+                        <ItemsControl x:Name="FolderServerList" ItemsSource="{Binding Servers}"><ItemsControl.ItemTemplate><DataTemplate><Grid ColumnDefinitions="34,2.2*,1*,150,104" Margin="0,4">
+                          <StackPanel Grid.Column="1" Spacing="2" Margin="0,0,12,0" VerticalAlignment="Center"><StackPanel Orientation="Horizontal" Spacing="8"><TextBlock Text="{Binding Name}" FontWeight="SemiBold" /><Border Classes="tag" BorderBrush="{DynamicResource Ok}" IsVisible="{Binding Current}"><TextBlock Text="{Binding CurrentLabel}" Foreground="{DynamicResource Ok}" /></Border><Border Classes="tag" ToolTip.Tip="{Binding SourceTip}"><TextBlock Text="{Binding SourceLabel}" /></Border></StackPanel><TextBlock Text="{Binding Host}" Classes="muted" FontSize="11" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Host}" /></StackPanel>
+                          <TextBlock Grid.Column="3" Text="{Binding KeyState}" Classes.failed="{Binding NeedsLogin}" FontSize="12" VerticalAlignment="Center" />
+                          <Grid Grid.Column="4" ColumnDefinitions="32,32,32" HorizontalAlignment="Left" VerticalAlignment="Center">
+                            <Button Grid.ColumnSpan="2" Content="{l:T folders.login}" Padding="8,3" HorizontalAlignment="Left" MinHeight="28" FontSize="12" IsVisible="{Binding NeedsLogin}" Command="{Binding $parent[Window].DataContext.LoginFolderServerCommand}" CommandParameter="{Binding}" AutomationProperties.Name="{Binding LoginName}" />
+                            <Button Grid.Column="2" Classes="icon more" Content="⋯" Click="OpenRowMenu" ToolTip.Tip="{l:T servers.more}" AutomationProperties.Name="{Binding MoreName}" />
+                          </Grid>
+                        </Grid></DataTemplate></ItemsControl.ItemTemplate></ItemsControl>
+                        <TextBlock Text="{l:T folders.noServers}" Classes="muted" IsVisible="{Binding NoServers}" Margin="34,2,0,4" />
+                      </StackPanel>
+                    </StackPanel>
+                  </Border>
+                </StackPanel></DataTemplate></ItemsControl.ItemTemplate>
+              </ItemsControl>
+            </ScrollViewer>
+            <StackPanel Grid.Row="1" x:Name="FoldersEmpty" IsVisible="{Binding NoFolders}" HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="8" Margin="24"><TextBlock Text="{Binding FoldersEmptyTitle}" FontSize="17" HorizontalAlignment="Center" /><TextBlock Text="{Binding FoldersEmptyDescription}" Classes="muted" TextWrapping="Wrap" TextAlignment="Center" MaxWidth="520" HorizontalAlignment="Center" /></StackPanel>
+          </Grid></Border>
+        </Grid>
+        <!-- Stacks: recorded and run by the daemon (ST-); Remote has no part in them (ST-031). One table, as Docker Desktop
+             lists compose projects: a row per stack with one start/stop button and a "⋯" menu, its connections under it. -->
+        <Grid IsVisible="{Binding StacksPage}" RowDefinitions="Auto,Auto,*">
+          <Grid ColumnDefinitions="*,Auto" Margin="0,0,0,14">
+            <StackPanel Spacing="4" Margin="0,0,14,0" VerticalAlignment="Center">
+              <StackPanel Orientation="Horizontal" Spacing="8"><TextBlock Text="{l:T stacks.title}" Classes="section" /><TextBlock x:Name="StacksAbout" Text="ⓘ" Classes="muted" FontSize="14" VerticalAlignment="Center" Background="Transparent" ToolTip.Tip="{l:T stacks.footer}" AutomationProperties.Name="{l:T common.about}" AutomationProperties.HelpText="{l:T stacks.footer}" /></StackPanel>
+              <TextBlock Text="{l:T stacks.description}" Classes="muted" TextWrapping="Wrap" />
+            </StackPanel>
+            <Button Grid.Column="1" x:Name="AddStackButton" Content="{l:T stacks.add}" Classes="primary" Command="{Binding AddStackCommand}" IsEnabled="{Binding CanOperate}" VerticalAlignment="Center" AutomationProperties.Name="{l:T stacks.addName}" />
+          </Grid>
+          <TextBlock Grid.Row="1" x:Name="StacksProblemText" Text="{Binding StacksProblem}" Classes="failed" TextWrapping="Wrap" IsVisible="{Binding HasStacksProblem}" Margin="0,0,0,10" />
+          <Border Grid.Row="2" x:Name="StackPage" Background="{DynamicResource Surface}" BorderBrush="{DynamicResource Line}" BorderThickness="1" CornerRadius="9" ClipToBounds="True" MinHeight="130"><Grid RowDefinitions="Auto,*">
+            <Border Background="{DynamicResource Raised}" BorderBrush="{DynamicResource Line}" BorderThickness="0,0,0,1" Padding="10,9,14,9"><Grid ColumnDefinitions="34,2.2*,1*,150,104"><TextBlock Grid.Column="1" Text="{l:T common.name}" Classes="muted" /><TextBlock Grid.Column="2" Text="{l:T common.server}" Classes="muted" /><TextBlock Grid.Column="3" Text="{l:T common.state}" Classes="muted" /><TextBlock Grid.Column="4" Text="{l:T common.actions}" Classes="muted" /></Grid></Border>
+            <ScrollViewer Grid.Row="1" HorizontalScrollBarVisibility="Disabled">
+              <ItemsControl x:Name="StackList" ItemsSource="{Binding Stacks}" AutomationProperties.Name="{l:T stacks.list}">
+                <ItemsControl.ItemTemplate><DataTemplate><StackPanel>
+                  <Border BorderBrush="{DynamicResource Line}" BorderThickness="0,0,0,1" Padding="10,8,14,8"><Grid ColumnDefinitions="34,2.2*,1*,150,104">
+                    <ToggleButton Classes="chevron" IsChecked="{Binding Expanded}" VerticalAlignment="Center" AutomationProperties.Name="{Binding ExpandName}" />
+                    <StackPanel Grid.Column="1" Spacing="2" Margin="0,0,12,0" VerticalAlignment="Center"><TextBlock Text="{Binding Name}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" /><TextBlock x:Name="StackFilePath" Text="{Binding ShortFile}" Classes="muted" FontSize="11" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding File}" /></StackPanel>
+                    <TextBlock Grid.Column="2" Text="{Binding ServerLabel}" FontSize="12" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding ServerTip}" Margin="0,0,10,0" />
+                    <TextBlock Grid.Column="3" Text="{Binding Summary}" Classes.failed="{Binding HasError}" FontSize="12" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                    <Grid Grid.Column="4" ColumnDefinitions="32,32,32" HorizontalAlignment="Left" VerticalAlignment="Center" IsEnabled="{Binding $parent[Window].DataContext.CanOperate}">
+                      <Button x:Name="UpStackButton" Classes="icon go" Content="▶" IsVisible="{Binding ShowUp}" Command="{Binding $parent[Window].DataContext.UpStackCommand}" CommandParameter="{Binding}" ToolTip.Tip="{l:T stacks.up}" AutomationProperties.Name="{Binding UpName}" />
+                      <Button x:Name="DownStackButton" Classes="icon stop" Content="■" IsVisible="{Binding ShowDown}" Command="{Binding $parent[Window].DataContext.DownStackCommand}" CommandParameter="{Binding}" ToolTip.Tip="{l:T stacks.down}" AutomationProperties.Name="{Binding DownName}" />
+                      <Button x:Name="StackProfilesButton" Grid.Column="1" Classes="icon" Content="▾" IsVisible="{Binding ShowProfiles}" ToolTip.Tip="{l:T stacks.profilesTitle}" AutomationProperties.Name="{Binding ProfilesName}">
+                        <Button.Flyout><Flyout Placement="BottomEdgeAlignedRight"><StackPanel Spacing="8" MinWidth="220" Margin="6">
+                          <TextBlock Text="{l:T stacks.profilesTitle}" FontWeight="SemiBold" />
+                          <ItemsControl ItemsSource="{Binding Profiles}"><ItemsControl.ItemTemplate><DataTemplate><CheckBox Content="{Binding Name}" IsChecked="{Binding Selected}" /></DataTemplate></ItemsControl.ItemTemplate></ItemsControl>
+                          <Button Content="{l:T stacks.upWithProfiles}" Classes="primary" HorizontalAlignment="Right" Click="UpWithProfiles" />
+                        </StackPanel></Flyout></Button.Flyout>
+                      </Button>
+                      <Button x:Name="StackMenuButton" Grid.Column="2" Classes="icon more" Content="⋯" Click="OpenRowMenu" ToolTip.Tip="{l:T servers.more}" AutomationProperties.Name="{Binding MoreName}" />
+                    </Grid>
+                  </Grid></Border>
+                  <Border x:Name="StackDetails" IsVisible="{Binding Expanded}" Background="{DynamicResource Raised}" BorderBrush="{DynamicResource Line}" BorderThickness="0,0,0,1" Padding="10,4,14,6">
+                    <StackPanel IsEnabled="{Binding $parent[Window].DataContext.CanOperate}">
+                      <TextBlock x:Name="StackFileMissing" Text="{l:T stacks.fileMissing}" Classes="muted" TextWrapping="Wrap" IsVisible="{Binding !FileExists}" Margin="34,6,0,2" />
+                      <TextBlock x:Name="StackError" Text="{Binding Error}" Classes="failed" FontSize="12" TextWrapping="Wrap" IsVisible="{Binding HasError}" Margin="34,6,0,2" />
+                      <ItemsControl x:Name="StackConnectionList" ItemsSource="{Binding Connections}"><ItemsControl.ItemTemplate><DataTemplate><Grid ColumnDefinitions="34,2.2*,1*,150,104" Margin="0,4">
+                        <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" Margin="0,0,12,0" VerticalAlignment="Center"><TextBlock Text="{Binding Name}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding TunnelTip}" VerticalAlignment="Center" /><Border Classes="tag" IsVisible="{Binding HasProfiles}"><TextBlock Text="{Binding Profiles}" /></Border><Border Classes="tag" IsVisible="{Binding Auto}"><TextBlock Text="{Binding AutoLabel}" /></Border></StackPanel>
+                        <Button Grid.Column="2" Classes="link" Content="{Binding Public}" IsVisible="{Binding HasPublic}" VerticalAlignment="Center" Command="{Binding $parent[Window].DataContext.OpenUrlCommand}" CommandParameter="{Binding Public}" ToolTip.Tip="{Binding Public}" Margin="0,0,10,0" />
+                        <TextBlock Grid.Column="3" Text="{Binding StateLabel}" Classes.connected="{Binding Connected}" Classes.failed="{Binding Failed}" Classes.retrying="{Binding Retrying}" FontSize="12" VerticalAlignment="Center" />
+                        <Grid Grid.Column="4" ColumnDefinitions="32,32,32" HorizontalAlignment="Left" VerticalAlignment="Center">
+                          <Button Classes="icon go" Content="▶" IsVisible="{Binding CanStart}" Command="{Binding $parent[Window].DataContext.StartStackConnectionCommand}" CommandParameter="{Binding}" ToolTip.Tip="{l:T stacks.up}" AutomationProperties.Name="{Binding StartName}" />
+                          <Button Classes="icon stop" Content="■" IsVisible="{Binding CanStop}" Command="{Binding $parent[Window].DataContext.StopStackConnectionCommand}" CommandParameter="{Binding}" ToolTip.Tip="{l:T tunnels.stop}" AutomationProperties.Name="{Binding StopName}" />
+                        </Grid>
+                      </Grid></DataTemplate></ItemsControl.ItemTemplate></ItemsControl>
+                    </StackPanel>
+                  </Border>
+                </StackPanel></DataTemplate></ItemsControl.ItemTemplate>
+              </ItemsControl>
+            </ScrollViewer>
+            <StackPanel Grid.Row="1" x:Name="StacksEmpty" IsVisible="{Binding NoStacks}" HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="8" Margin="24"><TextBlock Text="{Binding StacksEmptyTitle}" FontSize="17" HorizontalAlignment="Center" /><TextBlock Text="{Binding StacksEmptyDescription}" Classes="muted" TextWrapping="Wrap" TextAlignment="Center" MaxWidth="520" HorizontalAlignment="Center" /></StackPanel>
+          </Grid></Border>
+        </Grid>
+        <Grid IsVisible="{Binding ServersPage}" RowDefinitions="Auto,*,Auto">
+          <Grid ColumnDefinitions="*,Auto" Margin="0,0,0,14">
+            <StackPanel Spacing="4" Margin="0,0,14,0" VerticalAlignment="Center"><TextBlock Text="{l:T servers.title}" Classes="section" /><TextBlock Text="{l:T servers.description}" Classes="muted" TextWrapping="Wrap" /></StackPanel>
+            <Button Grid.Column="1" x:Name="NewServerButton" Content="{l:T servers.add}" Classes="primary" Command="{Binding NewServerCommand}" IsEnabled="{Binding CanOperate}" VerticalAlignment="Center" AutomationProperties.Name="{l:T servers.addName}" />
+          </Grid>
+          <Border Grid.Row="1" Background="{DynamicResource Surface}" BorderBrush="{DynamicResource Line}" BorderThickness="1" CornerRadius="9" ClipToBounds="True" MinHeight="130"><Grid RowDefinitions="Auto,*">
+            <Border Background="{DynamicResource Raised}" BorderBrush="{DynamicResource Line}" BorderThickness="0,0,0,1" Padding="16,10"><Grid ColumnDefinitions="2*,1.5*,110,46"><TextBlock Text="{l:T servers.colServer}" Classes="muted" /><TextBlock Grid.Column="1" Text="{l:T servers.colStatus}" Classes="muted" /><TextBlock Grid.Column="2" Text="{l:T common.actions}" Classes="muted" /></Grid></Border>
+            <ListBox Grid.Row="1" x:Name="CredentialList" ItemsSource="{Binding Credentials}" SelectedItem="{Binding SelectedCredential}" AutomationProperties.Name="{l:T servers.list}">
+              <ListBox.ItemTemplate><DataTemplate><Border BorderBrush="{DynamicResource Line}" BorderThickness="0,0,0,1" Padding="16,12"><Grid ColumnDefinitions="2*,1.5*,110,46">
+                <StackPanel Spacing="4" Margin="0,0,14,0"><StackPanel Orientation="Horizontal" Spacing="10"><TextBlock Text="{Binding Server}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" /><Border BorderBrush="{DynamicResource Ok}" BorderThickness="1" CornerRadius="9" Padding="7,1" VerticalAlignment="Center" IsVisible="{Binding Current}"><TextBlock Text="{Binding CurrentLabel}" Foreground="{DynamicResource Ok}" FontSize="11" /></Border></StackPanel><TextBlock Text="{Binding Host}" Classes="muted" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Host}" /></StackPanel>
+                <TextBlock Grid.Column="1" Text="{Binding StatusLine}" Classes.connected="{Binding IsApproved}" Classes.failed="{Binding IsInvalid}" FontSize="12" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" Margin="0,0,10,0" />
+                <Button Grid.Column="2" Content="{Binding PrimaryAction}" IsVisible="{Binding HasPrimaryAction}" Padding="10,5" MinHeight="30" VerticalAlignment="Center" Command="{Binding $parent[Window].DataContext.ShowLoginCommand}" CommandParameter="{Binding}" IsEnabled="{Binding $parent[Window].DataContext.CanOperate}" AutomationProperties.Name="{Binding PrimaryActionName}" />
+                <Button Grid.Column="3" Classes="serverMenu" Content="⋯" Padding="10,5" MinHeight="30" VerticalAlignment="Center" HorizontalAlignment="Right" Click="OpenServerMenu" IsEnabled="{Binding $parent[Window].DataContext.CanOperate}" ToolTip.Tip="{l:T servers.more}" AutomationProperties.Name="{Binding MenuName}" />
+              </Grid></Border></DataTemplate></ListBox.ItemTemplate>
+            </ListBox>
+            <StackPanel Grid.Row="1" x:Name="ServersEmpty" IsVisible="{Binding NoCredentials}" HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="8" Margin="24"><TextBlock Text="{Binding ServersEmptyTitle}" FontSize="17" HorizontalAlignment="Center" /><TextBlock Text="{Binding ServersEmptyDescription}" Classes="muted" TextWrapping="Wrap" TextAlignment="Center" MaxWidth="460" HorizontalAlignment="Center" /><Button Content="{l:T servers.add}" Classes="primary" Command="{Binding NewServerCommand}" IsVisible="{Binding Online}" IsEnabled="{Binding CanOperate}" HorizontalAlignment="Center" Margin="0,8,0,0" AutomationProperties.Name="{l:T servers.addName}" /></StackPanel>
+          </Grid></Border>
+          <Border Grid.Row="2" x:Name="ServerDetails" Background="{DynamicResource Raised}" BorderBrush="{DynamicResource Line}" BorderThickness="1" CornerRadius="9" Padding="17,14" Margin="0,14,0,0" IsVisible="{Binding HasCredentialSelection}">
+            <StackPanel Spacing="10">
+              <StackPanel Orientation="Horizontal" Spacing="10"><TextBlock Text="{Binding SelectedCredential.Server}" FontWeight="SemiBold" FontSize="16" VerticalAlignment="Center" /><SelectableTextBlock Text="{Binding SelectedCredential.Host}" Foreground="{DynamicResource Muted}" FontSize="12" VerticalAlignment="Center" /></StackPanel>
+              <Grid ColumnDefinitions="90,*,90,*" RowDefinitions="Auto,Auto,Auto" RowSpacing="6">
+                <TextBlock Text="{l:T common.state}" Classes="muted" /><TextBlock Grid.Column="1" Text="{Binding SelectedCredential.StateLabel}" FontSize="12" Margin="0,0,12,0" />
+                <TextBlock Grid.Column="2" Text="{l:T servers.account}" Classes="muted" /><TextBlock Grid.Column="3" Text="{Binding SelectedCredential.Account}" FontSize="12" TextTrimming="CharacterEllipsis" />
+                <TextBlock Grid.Row="1" Text="{l:T servers.keyKind}" Classes="muted" /><TextBlock Grid.Row="1" Grid.Column="1" Text="{Binding SelectedCredential.KindLabel}" FontSize="12" Margin="0,0,12,0" />
+                <TextBlock Grid.Row="1" Grid.Column="2" Text="{l:T servers.keyId}" Classes="muted" /><SelectableTextBlock Grid.Row="1" Grid.Column="3" Text="{Binding SelectedCredential.KeyId}" FontSize="12" TextWrapping="Wrap" />
+                <TextBlock Grid.Row="2" Text="{l:T servers.fingerprint}" Classes="muted" /><SelectableTextBlock Grid.Row="2" Grid.Column="1" Grid.ColumnSpan="3" Text="{Binding SelectedCredential.Fingerprint}" FontSize="12" TextWrapping="Wrap" />
+              </Grid>
+              <TextBlock Text="{Binding SelectedCredential.Problem}" Foreground="{DynamicResource Danger}" TextWrapping="Wrap" IsVisible="{Binding SelectedCredential.HasProblem}" />
+            </StackPanel>
+          </Border>
+        </Grid>
+        <Grid IsVisible="{Binding RemotePage}" RowDefinitions="Auto,Auto,*">
+          <Grid ColumnDefinitions="*,Auto" Margin="0,0,0,14"><StackPanel Spacing="4" Margin="0,0,14,0" VerticalAlignment="Center"><TextBlock Text="{l:T remote.title}" Classes="section" /><TextBlock Text="{l:T remote.description}" Classes="muted" TextWrapping="Wrap" /></StackPanel><Button Grid.Column="1" Content="{l:T common.refresh}" Command="{Binding RefreshCommand}" IsEnabled="{Binding CanOperate}" VerticalAlignment="Center" /></Grid>
+          <Border Grid.Row="1" Background="{DynamicResource Surface}" BorderBrush="{DynamicResource Line}" BorderThickness="1" CornerRadius="9" ClipToBounds="True" MinHeight="110" MaxHeight="190"><Grid RowDefinitions="Auto,*">
+            <Border Background="{DynamicResource Raised}" BorderBrush="{DynamicResource Line}" BorderThickness="0,0,0,1" Padding="16,10"><Grid ColumnDefinitions="2*,1.5*"><TextBlock Text="{l:T servers.colServer}" Classes="muted" /><TextBlock Grid.Column="1" Text="{l:T common.state}" Classes="muted" /></Grid></Border>
+            <ListBox Grid.Row="1" x:Name="RemoteList" ItemsSource="{Binding RemoteServers}" SelectedItem="{Binding SelectedRemote}" AutomationProperties.Name="{l:T remote.list}">
+              <ListBox.ItemTemplate><DataTemplate><Border BorderBrush="{DynamicResource Line}" BorderThickness="0,0,0,1" Padding="16,9"><Grid ColumnDefinitions="2*,1.5*">
+                <StackPanel Spacing="4" Margin="0,0,14,0"><TextBlock Text="{Binding Server}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" /><TextBlock Text="{Binding Host}" Classes="muted" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Host}" /></StackPanel>
+                <StackPanel Grid.Column="1" Spacing="4" VerticalAlignment="Center"><TextBlock Text="{Binding StateLabel}" Classes.connected="{Binding Connected}" Classes.retrying="{Binding Retrying}" FontSize="12" /><TextBlock Text="{Binding ErrorSummary}" Classes="failed" FontSize="12" TextTrimming="CharacterEllipsis" IsVisible="{Binding HasError}" ToolTip.Tip="{Binding ErrorSummary}" /></StackPanel>
+              </Grid></Border></DataTemplate></ListBox.ItemTemplate>
+            </ListBox>
+            <StackPanel Grid.Row="1" x:Name="RemoteEmpty" IsVisible="{Binding NoRemoteServers}" HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="10" Margin="24"><TextBlock Text="{Binding RemoteEmptyTitle}" Classes="section" HorizontalAlignment="Center" /><TextBlock Text="{Binding RemoteEmptyDescription}" Classes="muted" TextWrapping="Wrap" HorizontalAlignment="Center" /><Button Content="{l:T remote.goServers}" Command="{Binding NavigateCommand}" CommandParameter="servers" IsVisible="{Binding Online}" HorizontalAlignment="Center" /></StackPanel>
+          </Grid></Border>
+          <Border Grid.Row="2" x:Name="RemoteDetails" Background="{DynamicResource Raised}" BorderBrush="{DynamicResource Line}" BorderThickness="1" CornerRadius="9" Padding="17,14,8,14" Margin="0,14,0,0" IsVisible="{Binding HasRemoteSelection}">
+            <ScrollViewer x:Name="RemoteDetailsScroll" HorizontalScrollBarVisibility="Disabled"><StackPanel Spacing="8" Margin="0,0,9,0">
+              <Grid ColumnDefinitions="*,Auto"><StackPanel Orientation="Horizontal" Spacing="10" VerticalAlignment="Center"><TextBlock Text="{Binding SelectedRemote.Server}" FontWeight="SemiBold" FontSize="16" VerticalAlignment="Center" /><SelectableTextBlock Text="{Binding SelectedRemote.Host}" Foreground="{DynamicResource Muted}" FontSize="12" VerticalAlignment="Center" /></StackPanel>
+                <Button Grid.Column="1" x:Name="PairRemoteButton" Content="{l:T remote.pair}" Classes="primary" VerticalAlignment="Center" Command="{Binding PairRemoteCommand}" CommandParameter="{Binding SelectedRemote}" IsEnabled="{Binding CanOperate}" IsVisible="{Binding SelectedRemote.NeedsPairing}" AutomationProperties.Name="{Binding SelectedRemote.PairName}" /></Grid>
+              <Grid ColumnDefinitions="Auto,*,Auto,*" RowDefinitions="Auto,Auto,Auto,Auto" RowSpacing="6" IsEnabled="{Binding CanOperate}">
+                <TextBlock Text="{l:T nav.remote}" Classes="muted" VerticalAlignment="Center" Margin="0,0,12,0" />
+                <ToggleSwitch Grid.Column="1" x:Name="RemoteSwitch" IsChecked="{Binding SelectedRemote.RemoteSwitch, Mode=TwoWay}" IsEnabled="{Binding SelectedRemote.CanSwitchRemote}" OnContent="{l:T remote.on}" OffContent="{l:T remote.off}" AutomationProperties.Name="{Binding SelectedRemote.RemoteSwitchName}" VerticalAlignment="Center" Margin="0,0,16,0" />
+                <TextBlock Grid.Column="2" Text="{l:T remote.allowManage}" Classes="muted" VerticalAlignment="Center" Margin="0,0,12,0" IsVisible="{Binding SelectedRemote.HasManageSwitch}" />
+                <ToggleSwitch Grid.Column="3" x:Name="ManageSwitch" IsChecked="{Binding SelectedRemote.ManageSwitch, Mode=TwoWay}" OnContent="{l:T common.allow}" OffContent="{l:T common.disallow}" AutomationProperties.Name="{Binding SelectedRemote.ManageSwitchName}" VerticalAlignment="Center" IsVisible="{Binding SelectedRemote.HasManageSwitch}" />
+                <TextBlock Grid.Row="1" Text="{l:T common.state}" Classes="muted" VerticalAlignment="Center" Margin="0,0,12,0" />
+                <TextBlock Grid.Row="1" Grid.Column="1" Text="{Binding SelectedRemote.StateLabel}" Classes.connected="{Binding SelectedRemote.Connected}" Classes.retrying="{Binding SelectedRemote.Retrying}" FontSize="12" VerticalAlignment="Center" Margin="0,0,16,0" />
+                <TextBlock Grid.Row="1" Grid.Column="2" Text="{l:T remote.deviceId}" Classes="muted" VerticalAlignment="Center" Margin="0,0,12,0" />
+                <SelectableTextBlock Grid.Row="1" Grid.Column="3" Text="{Binding SelectedRemote.DeviceId}" FontSize="12" TextWrapping="Wrap" VerticalAlignment="Center" />
+                <TextBlock Grid.Row="2" Text="{l:T remote.lastError}" Classes="muted" Margin="0,0,12,0" IsVisible="{Binding SelectedRemote.HasError}" />
+                <TextBlock Grid.Row="2" Grid.Column="1" Grid.ColumnSpan="3" x:Name="RemoteErrorExplanation" Text="{Binding SelectedRemote.ErrorExplanation}" Classes="failed" FontSize="12" TextWrapping="Wrap" IsVisible="{Binding SelectedRemote.HasError}" />
+                <Expander Grid.Row="3" Grid.Column="1" Grid.ColumnSpan="3" x:Name="RemoteErrorDetails" Header="{l:T remote.details}" HorizontalAlignment="Stretch" Padding="10,6" IsVisible="{Binding SelectedRemote.HasError}" AutomationProperties.Name="{l:T remote.detailsName}">
+                  <Expander.Resources><x:Double x:Key="ExpanderMinHeight">30</x:Double></Expander.Resources>
+                  <Expander.Styles><Style Selector="Expander /template/ ToggleButton#ExpanderHeader"><Setter Property="Padding" Value="10,4" /><Setter Property="FontSize" Value="12" /></Style></Expander.Styles>
+                  <SelectableTextBlock Text="{Binding SelectedRemote.LastError}" FontFamily="Cascadia Mono, Consolas, Menlo, monospace" FontSize="12" TextWrapping="Wrap" />
+                </Expander>
+              </Grid>
+              <Border Height="1" Background="{DynamicResource Line}" Margin="0,2" />
+              <StackPanel Spacing="4"><TextBlock Text="{l:T remote.permissions}" Classes="section" /><TextBlock Text="{l:T remote.permissionsHelp}" Classes="muted" TextWrapping="Wrap" /></StackPanel>
+              <Border x:Name="RemotePermissionTable" Background="{DynamicResource Surface}" BorderBrush="{DynamicResource Line}" BorderThickness="1" CornerRadius="7" ClipToBounds="True"><StackPanel>
+                <Border Background="{DynamicResource Raised}" BorderBrush="{DynamicResource Line}" BorderThickness="0,0,0,1" Padding="12,7"><Grid ColumnDefinitions="1.4*,1.6*,130"><TextBlock Text="{l:T remote.colName}" Classes="muted" /><TextBlock Grid.Column="1" Text="{l:T remote.colTarget}" Classes="muted" /><TextBlock Grid.Column="2" Text="{l:T common.allow}" Classes="muted" /></Grid></Border>
+                <ItemsControl x:Name="RemotePermissionList" ItemsSource="{Binding RemotePermissions}" IsEnabled="{Binding CanOperate}"><ItemsControl.ItemTemplate><DataTemplate><Border BorderBrush="{DynamicResource Line}" BorderThickness="0,0,0,1" Padding="12,4"><Grid ColumnDefinitions="1.4*,1.6*,130">
+                  <StackPanel Spacing="2" Margin="0,0,10,0" VerticalAlignment="Center"><TextBlock Text="{Binding Name}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Name}" /><TextBlock Text="{Binding Reason}" Classes="muted" TextWrapping="Wrap" IsVisible="{Binding Unavailable}" /></StackPanel>
+                  <TextBlock Grid.Column="1" Text="{Binding Target}" Classes="muted" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Target}" Margin="0,0,10,0" />
+                  <ToggleSwitch Grid.Column="2" IsChecked="{Binding AllowedSwitch, Mode=TwoWay}" IsEnabled="{Binding CanChange}" OnContent="{l:T common.allow}" OffContent="{l:T common.disallow}" AutomationProperties.Name="{Binding SwitchName}" VerticalAlignment="Center" />
+                </Grid></Border></DataTemplate></ItemsControl.ItemTemplate></ItemsControl>
+                <TextBlock Text="{Binding RemotePermissionsEmptyText}" Classes="muted" Margin="12,10" IsVisible="{Binding NoRemotePermissions}" />
+              </StackPanel></Border>
+            </StackPanel></ScrollViewer>
+          </Border>
+        </Grid>
+        <ScrollViewer IsVisible="{Binding SettingsPage}"><StackPanel Spacing="20">
+          <TextBlock Text="{l:T settings.source}" Classes="section" />
+          <StackPanel Spacing="6"><TextBlock Text="{l:T settings.configHome}" FontWeight="SemiBold" /><SelectableTextBlock Text="{Binding ConfigHome}" TextWrapping="Wrap" FontSize="12" /></StackPanel>
+          <TextBlock Text="{l:T settings.configHomeHelp}" Classes="muted" TextWrapping="Wrap" />
+          <StackPanel Spacing="6"><TextBlock Text="{l:T settings.cli}" FontWeight="SemiBold" /><SelectableTextBlock x:Name="CliPathText" Text="{Binding CliPath}" TextWrapping="Wrap" FontSize="12" /><TextBlock Text="{l:T settings.cliHelp}" Classes="muted" TextWrapping="Wrap" /></StackPanel>
+          <TextBlock Classes="muted"><Run Text="{l:T settings.daemonPid}" /><Run Text="{Binding DaemonPid}" /></TextBlock>
+          <Border Height="1" Background="{DynamicResource Line}" />
+          <TextBlock Text="{l:T settings.startup}" Classes="section" />
+          <CheckBox Content="{l:T settings.autoStart}" IsChecked="{Binding AutoStart}" />
+          <CheckBox Content="{l:T settings.startMinimized}" IsChecked="{Binding StartMinimized}" />
+          <CheckBox Content="{l:T settings.closeToTray}" IsChecked="{Binding CloseToTray}" />
+          <CheckBox Content="{l:T settings.notifications}" IsChecked="{Binding NotificationsEnabled}" />
+          <Border Height="1" Background="{DynamicResource Line}" />
+          <TextBlock Text="{l:T settings.daemon}" Classes="section" />
+          <TextBlock Classes="muted"><Run Text="Desktop " /><Run Text="{Binding AppVersion}" /><Run Text="{l:T settings.daemonVersion}" /><Run Text="{Binding DaemonVersion}" /></TextBlock>
+          <SelectableTextBlock Text="{Binding Socket}" FontFamily="Consolas, Menlo, monospace" FontSize="12" TextWrapping="Wrap" />
+          <TextBlock Text="{Binding DaemonState}" FontWeight="SemiBold" TextWrapping="Wrap" />
+          <TextBlock Text="{l:T settings.daemonHelp}" Classes="muted" TextWrapping="Wrap" />
+          <Button x:Name="StopDaemonButton" Content="{l:T settings.stopDaemon}" Classes="danger" Command="{Binding StopCommand}" IsEnabled="{Binding CanOperate}" HorizontalAlignment="Left" />
+          <Border Height="1" Background="{DynamicResource Line}" />
+          <TextBlock Text="{l:T settings.diagnostics}" Classes="section" />
+          <TextBlock Text="{l:T settings.diagnosticsHelp}" Classes="muted" TextWrapping="Wrap" />
+          <Button x:Name="DiagnosticsButton" Content="{l:T settings.runDiagnostics}" Command="{Binding DiagnosticsCommand}" IsEnabled="{Binding CanOperate}" HorizontalAlignment="Left" />
+          <ItemsControl x:Name="DiagnosticResultList" ItemsSource="{Binding DiagnosticResults}" IsVisible="{Binding HasDiagnosticResults}"><ItemsControl.ItemTemplate><DataTemplate><Grid ColumnDefinitions="70,200,*" Margin="0,3"><TextBlock Text="{Binding Status}" FontWeight="SemiBold" /><TextBlock Grid.Column="1" Text="{Binding Check}" TextTrimming="CharacterEllipsis" /><SelectableTextBlock Grid.Column="2" Text="{Binding Message}" TextWrapping="Wrap" FontSize="12" /></Grid></DataTemplate></ItemsControl.ItemTemplate></ItemsControl>
+        </StackPanel></ScrollViewer>
+      </Grid>
+      <StackPanel Grid.Row="4" Spacing="6" Margin="0,14,0,0">
+        <TextBlock Text="{Binding Notice}" Foreground="{DynamicResource Accent}" FontSize="12" IsVisible="{Binding HasNotice}" TextWrapping="Wrap" />
+        <Border BorderBrush="{DynamicResource Line}" BorderThickness="0,1,0,0" Padding="0,12"><Grid ColumnDefinitions="*,Auto"><TextBlock Text="{Binding Idle}" Classes="muted" FontSize="11" /><TextBlock Grid.Column="1" Text="{l:T footer.shared}" Classes="muted" FontSize="11" /></Grid></Border>
+      </StackPanel>
+    </Grid>
+  </Grid>
+</Window>

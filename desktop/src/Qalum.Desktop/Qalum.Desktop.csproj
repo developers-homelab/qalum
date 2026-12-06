@@ -1,0 +1,53 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <AvaloniaUseCompiledBindingsByDefault>false</AvaloniaUseCompiledBindingsByDefault>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <ApplicationIcon>Assets/qalum.ico</ApplicationIcon>
+    <BuiltInComInteropSupport>true</BuiltInComInteropSupport>
+    <Version>0.8.0</Version>
+    <InformationalVersion>v0.8.0-dev</InformationalVersion>
+  </PropertyGroup>
+  <!-- Desktop is a plugin shipped as one executable: the .NET runtime and Avalonia's native
+       libraries are inside it, and the qalum CLI never is (the installer puts the CLI on the system).
+       A runtime identifier is required for this, so plain builds and tests are unaffected. -->
+  <PropertyGroup Condition="'$(RuntimeIdentifier)' != ''">
+    <SelfContained>true</SelfContained>
+    <PublishSingleFile>true</PublishSingleFile>
+    <IncludeNativeLibrariesForSelfExtract>true</IncludeNativeLibrariesForSelfExtract>
+    <DebugType>embedded</DebugType>
+  </PropertyGroup>
+  <!-- Native symbol files from packages (SkiaSharp, HarfBuzzSharp) would land beside the executable. -->
+  <Target Name="PublishOnlyTheExecutable" AfterTargets="ComputeResolvedFilesToPublishList" Condition="'$(PublishSingleFile)' == 'true'">
+    <ItemGroup>
+      <ResolvedFileToPublish Remove="@(ResolvedFileToPublish)" Condition="'%(Extension)' == '.pdb'" />
+    </ItemGroup>
+  </Target>
+  <!-- V7: the published executable is the CLI plugin qalum-desktop(.exe). Only the file is renamed: the
+       assembly keeps its name, so resource URIs (avares://Qalum.Desktop/...) do not change. A single-file
+       executable runs under any file name. -->
+  <PropertyGroup>
+    <PluginExecutableName>qalum-desktop</PluginExecutableName>
+  </PropertyGroup>
+  <Target Name="NameThePublishedExecutableAsAPlugin" AfterTargets="Publish" Condition="'$(PublishSingleFile)' == 'true'">
+    <PropertyGroup>
+      <_PluginExecutableExtension Condition="$(RuntimeIdentifier.StartsWith('win'))">.exe</_PluginExecutableExtension>
+    </PropertyGroup>
+    <Move SourceFiles="$(PublishDir)$(AssemblyName)$(_PluginExecutableExtension)" DestinationFiles="$(PublishDir)$(PluginExecutableName)$(_PluginExecutableExtension)" />
+  </Target>
+  <ItemGroup>
+    <PackageReference Include="Avalonia" Version="12.1.6" />
+    <PackageReference Include="Avalonia.Desktop" Version="12.1.6" />
+    <PackageReference Include="Avalonia.Themes.Fluent" Version="12.1.6" />
+    <PackageReference Include="QRCoder" Version="1.7.0" />
+    <ProjectReference Include="../Qalum.Api/Qalum.Api.csproj" />
+    <AvaloniaResource Include="Assets/**" />
+    <!-- The console's time-zone point table, linked rather than copied: one file, two consumers. -->
+    <EmbeddedResource Include="../../../web/console/src/timezone-points.json" Link="Scenery/timezone-points.json" LogicalName="Qalum.Desktop.timezone-points.json" />
+    <!-- The interface text, one catalogue per language (en, zh-TW, ja), as the CLI and the console ship. -->
+    <EmbeddedResource Include="Localization/*.json" LogicalName="Qalum.Desktop.Localization.%(Filename).json" />
+  </ItemGroup>
+</Project>

@@ -1,0 +1,9 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <!-- Symbols travel inside the assembly, so the single-file Desktop needs no .pdb beside it. -->
+    <DebugType>embedded</DebugType>
+  </PropertyGroup>
+</Project>

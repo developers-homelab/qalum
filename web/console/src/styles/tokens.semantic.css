@@ -1,0 +1,66 @@
+/* Qalum four-time semantic palette. The resolved time of day drives both the
+   page palette and the Taiwanese pangolin burrow illustration. Every text and
+   UI contrast pair meets WCAG 2.2 AA. Keep ground values in sync with
+   public/appearance-init.js and src/daylight.ts. */
+@layer tokens {
+  :root, :root[data-daylight="day"] {
+    color-scheme: light;
+    --c-ground: #e9f4fc; --c-surface: #ffffff; --c-surface-raised: #f2f8fd;
+    --c-surface-sunken: #e1f0fa; --c-surface-hover: #d8ebf8; --c-nav: #dfeffa; --c-selected: #cde5f7;
+    --c-line: #c7dff0; --c-line-strong: #6e8fa8;
+    --c-text: #173448; --c-text-muted: #456275; --c-text-loud: #0e2536;
+    --c-accent: #166284; --c-accent-hover: #104b66; --c-accent-quiet: #166284; --c-on-accent: #ffffff;
+    --c-focus: #166284; --c-danger: #ac3432; --c-danger-hover: #882321; --c-ok: #1f6d4d;
+    --c-brass: #755734; --c-scrim: rgb(14 37 54 / 0.42);
+    --c-hero: linear-gradient(180deg, #cfe9fb 0%, #e4f2fc 65%, #e9f4fc 100%);
+    --c-nav-active: #166284; --c-nav-active-text: #ffffff;
+    --shadow-1: 0 2px 6px rgb(20 55 82 / 0.05);
+    --shadow-2: 0 8px 28px rgb(20 55 82 / 0.09);
+    --shadow-3: 0 24px 64px rgb(20 55 82 / 0.16);
+  }
+  :root[data-daylight="dawn"] {
+    color-scheme: light;
+    --c-ground: #eef3f8; --c-surface: #ffffff; --c-surface-raised: #f4f7fb;
+    --c-surface-sunken: #e6eef6; --c-surface-hover: #dfe9f3; --c-nav: #e3edf6; --c-selected: #d3e4f2;
+    --c-line: #ccd9e6; --c-line-strong: #7890a8;
+    --c-text: #1e364a; --c-text-muted: #4c6478; --c-text-loud: #122638;
+    --c-accent: #245d82; --c-accent-hover: #1a4765; --c-accent-quiet: #245d82; --c-on-accent: #ffffff;
+    --c-focus: #245d82; --c-danger: #ac3432; --c-danger-hover: #882321; --c-ok: #226e4e;
+    --c-brass: #7a5b38; --c-scrim: rgb(18 38 56 / 0.42);
+    --c-hero: linear-gradient(180deg, #dde6f2 0%, #ebe7ee 58%, #eef3f8 100%);
+    --c-nav-active: #245d82; --c-nav-active-text: #ffffff;
+    --shadow-1: 0 2px 6px rgb(24 44 64 / 0.045);
+    --shadow-2: 0 8px 28px rgb(24 44 64 / 0.08);
+    --shadow-3: 0 24px 64px rgb(24 44 64 / 0.16);
+  }
+  :root[data-daylight="dusk"] {
+    color-scheme: dark;
+    --c-ground: #232033; --c-surface: #2e2a42; --c-surface-raised: #36324d;
+    --c-surface-sunken: #1d1a2b; --c-surface-hover: #403b59; --c-nav: #1c192a; --c-selected: #443d5e;
+    --c-line: #4b4466; --c-line-strong: #8a81a8;
+    --c-text: #f0eaf6; --c-text-muted: #bfb6cf; --c-text-loud: #ffffff;
+    --c-accent: #f2be96; --c-accent-hover: #f8d4b7; --c-accent-quiet: #f2be96; --c-on-accent: #1f1a2b;
+    --c-focus: #f5caa6; --c-danger: #ff9f94; --c-danger-hover: #ffc0b8; --c-ok: #8ed9b3;
+    --c-brass: #e8bf90; --c-scrim: rgb(12 10 22 / 0.68);
+    --c-hero: linear-gradient(180deg, #32294a 0%, #3d304c 58%, #232033 100%);
+    --c-nav-active: #51446b; --c-nav-active-text: #fde3ce;
+    --shadow-1: 0 2px 6px rgb(0 0 0 / 0.14);
+    --shadow-2: 0 8px 28px rgb(0 0 0 / 0.24);
+    --shadow-3: 0 24px 70px rgb(0 0 0 / 0.38);
+  }
+  :root[data-daylight="night"] {
+    color-scheme: dark;
+    --c-ground: #13233b; --c-surface: #1a2e4c; --c-surface-raised: #21395c;
+    --c-surface-sunken: #0f1d32; --c-surface-hover: #29456e; --c-nav: #101d32; --c-selected: #28446c;
+    --c-line: #2f496e; --c-line-strong: #6f90b8;
+    --c-text: #e6eff8; --c-text-muted: #aac0d9; --c-text-loud: #f7fbff;
+    --c-accent: #8eb7d6; --c-accent-hover: #b2d3ec; --c-accent-quiet: #8eb7d6; --c-on-accent: #0f1d30;
+    --c-focus: #a5cce8; --c-danger: #ff9e92; --c-danger-hover: #ffbdb5; --c-ok: #8ed7b0;
+    --c-brass: #dfc193; --c-scrim: rgb(5 12 24 / 0.68);
+    --c-hero: linear-gradient(180deg, #0d1a30 0%, #162a47 62%, #13233b 100%);
+    --c-nav-active: #294d75; --c-nav-active-text: #e6f3ff;
+    --shadow-1: 0 2px 6px rgb(0 0 0 / 0.16);
+    --shadow-2: 0 8px 28px rgb(0 0 0 / 0.26);
+    --shadow-3: 0 24px 70px rgb(0 0 0 / 0.42);
+  }
+}

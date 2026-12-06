@@ -1,0 +1,65 @@
+/* One tag. There were three incompatible definitions -- the global pill, a
+   3px accent-bordered one in the device approval view and a 3px muted one in
+   roles -- plus a fourth that was really margin wearing a component's name. */
+
+@layer components {
+  .tag {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-1);
+    font-size: var(--text-xs);
+    line-height: 1.6;
+    border: 1px solid var(--c-line-strong);
+    border-radius: var(--radius-pill);
+    padding: 0 var(--space-2);
+    color: var(--c-text-muted);
+    white-space: nowrap;
+  }
+
+  .tag--accent {
+    color: var(--c-accent);
+    border-color: color-mix(in srgb, var(--c-accent) 45%, transparent);
+  }
+
+  .tag--ok {
+    color: var(--c-ok);
+    border-color: color-mix(in srgb, var(--c-ok) 45%, transparent);
+  }
+
+  .tag--warn {
+    color: var(--c-danger);
+    border-color: color-mix(in srgb, var(--c-danger) 45%, transparent);
+  }
+
+  .tag--brass {
+    color: var(--c-brass);
+    border-color: color-mix(in srgb, var(--c-brass) 45%, transparent);
+  }
+
+  /* A permission chip in the roles table: monospace, square, quiet. */
+  .tag--code {
+    font-family: var(--font-mono);
+    border-radius: var(--radius-1);
+    color: var(--c-text-muted);
+  }
+
+  /* A number beside a heading, a tab or a menu entry. It was copied into
+     three scoped blocks of the roles page. */
+  .count {
+    display: inline-block;
+    font-size: var(--text-xs);
+    font-weight: 600;
+    line-height: 1.6;
+    padding: 0 var(--space-2);
+    border-radius: var(--radius-pill);
+    background: var(--c-surface-sunken);
+    color: var(--c-text-muted);
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* Something waiting on the reader: the approvals awaiting a decision. */
+  .count--attention {
+    background: var(--c-accent-quiet);
+    color: var(--c-on-accent);
+  }
+}

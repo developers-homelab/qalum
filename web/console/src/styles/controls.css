@@ -1,0 +1,200 @@
+/* Buttons, fields and the primitives every view was re-declaring. The
+   select/input block in particular was copied three times with five identical
+   declarations each (the shell, the login page and the users toolbar). */
+
+@layer components {
+  .btn,
+  button {
+    font: inherit;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: var(--space-2);
+    background: var(--c-surface-raised);
+    color: var(--c-text);
+    border: 1px solid var(--c-line);
+    border-radius: var(--radius-2);
+    min-height: 2.75rem;
+    padding: var(--space-2) var(--space-3);
+    cursor: pointer;
+    transition: background var(--dur-1) var(--ease-out),
+      border-color var(--dur-1) var(--ease-out);
+  }
+
+  button:hover:not(:disabled) {
+    background: var(--c-surface-hover);
+    border-color: var(--c-line-strong);
+  }
+
+  button:disabled {
+    opacity: 0.5;
+    cursor: default;
+  }
+
+  button.primary {
+    background: var(--c-accent-quiet);
+    border-color: var(--c-accent);
+    color: var(--c-on-accent);
+  }
+
+  button.primary:hover:not(:disabled) {
+    background: var(--c-accent-hover);
+    color: var(--c-on-accent);
+  }
+
+  /* Destructive actions do not sit at the same weight as routine ones. The
+     users table had Suspend / Make admin / Delete as three identical buttons
+     differing only in text colour. */
+  button.danger {
+    color: var(--c-danger);
+    border-color: color-mix(in srgb, var(--c-danger) 40%, var(--c-line));
+  }
+
+  button.danger:hover:not(:disabled) {
+    background: color-mix(in srgb, var(--c-danger) 14%, transparent);
+    border-color: var(--c-danger);
+  }
+
+  /* .link is for a button that is genuinely a text action. It carries an
+     underline rather than colour alone -- "Sign out" used to be muted text
+     with no border and no underline, which is colour as the only cue. */
+  button.link {
+    background: none;
+    border-color: transparent;
+    color: var(--c-text-muted);
+    padding-inline: var(--space-1);
+    text-decoration: underline;
+    text-decoration-color: color-mix(in srgb, currentColor 40%, transparent);
+    text-underline-offset: 0.2em;
+  }
+
+  button.link:hover:not(:disabled) {
+    background: none;
+    color: var(--c-text);
+    border-color: transparent;
+    text-decoration-color: currentColor;
+  }
+
+  input[type="text"],
+  input[type="search"],
+  input[type="password"],
+  input[type="email"],
+  input[type="url"],
+  input[type="number"],
+  input[type="datetime-local"],
+  textarea,
+  select {
+    font: inherit;
+    background: var(--c-surface-sunken);
+    color: var(--c-text);
+    border: 1px solid var(--c-line-strong);
+    border-radius: var(--radius-2);
+    min-height: 2.75rem;
+    padding: var(--space-2) var(--space-3);
+    width: 100%;
+    transition: border-color var(--dur-1) var(--ease-out);
+  }
+
+  select {
+    width: auto;
+    cursor: pointer;
+  }
+
+  /* The open list is painted by the browser from the colors each option
+     declares. A transparent option only inherits the theme's text, which
+     lands on whatever canvas the browser picks (Edge paints a light one
+     under the dark theme), so every option states its own surface. */
+  option {
+    background: var(--c-surface);
+    color: var(--c-text);
+  }
+
+  input:hover:not(:disabled),
+  textarea:hover:not(:disabled),
+  select:hover:not(:disabled) {
+    border-color: var(--c-line-strong);
+  }
+
+  textarea {
+    font-family: var(--font-mono);
+    font-size: var(--text-sm);
+    resize: vertical;
+  }
+
+  input[type="checkbox"] {
+    width: auto;
+    accent-color: var(--c-accent);
+  }
+
+  .field {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-1);
+  }
+
+  .field > span,
+  .field > label,
+  .field-label {
+    color: var(--c-text-muted);
+    font-size: var(--text-sm);
+  }
+
+  .field-error {
+    color: var(--c-danger);
+    font-size: var(--text-sm);
+  }
+
+  .check {
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    gap: var(--space-2);
+    color: var(--c-text-muted);
+    cursor: pointer;
+  }
+
+  /* One toolbar above every list: a search that takes the room there is,
+     then the filters, then how many rows are shown, then refresh. */
+  .toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-3);
+    margin-bottom: var(--space-4);
+  }
+
+  .toolbar .search-field {
+    flex: 1 1 16rem;
+    max-width: 28rem;
+  }
+
+  /* Filters share a row on a phone rather than each taking half of one. */
+  .toolbar select {
+    flex: 1 1 10rem;
+    max-width: 16rem;
+  }
+
+  .toolbar__count {
+    margin-left: auto;
+    color: var(--c-text-muted);
+    font-size: var(--text-sm);
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* Under a list: how many are loaded, and the button that loads more. */
+  .list-foot {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: center;
+    gap: var(--space-2);
+    margin-top: var(--space-3);
+  }
+
+  .actions {
+    display: flex;
+    gap: var(--space-2);
+    justify-content: flex-end;
+    flex-wrap: wrap;
+  }
+}

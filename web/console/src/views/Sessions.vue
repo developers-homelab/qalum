@@ -1,0 +1,129 @@
+<script setup lang="ts">
+// Sessions is the history the live view drops (AUD-001..004): what ran, for
+// how long, and how it ended.
+import { onMounted, ref } from 'vue'
+import * as api from '../api'
+import type { SessionRecord } from '../api'
+import LoadMore from '../components/LoadMore.vue'
+import Notice from '../components/Notice.vue'
+import PageHeader from '../components/PageHeader.vue'
+import { bytes, duration, stamp } from '../format'
+import { t } from '../i18n'
+import { useRequestState } from '../requestState'
+
+const sessions = ref<SessionRecord[]>([])
+const cursor = ref('')
+const openOnly = ref(false)
+const { loading, refreshing, loaded, failed, stale, error: notice, run } = useRequestState()
+const loadingMore = ref(false)
+const readFilter = ref(false)
+
+async function load() {
+  if (refreshing.value || loadingMore.value) return
+  const filter = openOnly.value
+  await run(async () => {
+    const body = await api.listSessions(filter ? { open: true } : {})
+    sessions.value = body.sessions
+    cursor.value = body.next_cursor
+    readFilter.value = filter
+  })
+  // Keep the selected filter truthful when a new query could not be loaded.
+  if (failed.value && loaded.value) openOnly.value = readFilter.value
+}
+
+async function loadMore() {
+  if (!cursor.value || refreshing.value || loadingMore.value) return
+  loadingMore.value = true
+  try {
+    await run(async () => {
+      const body = await api.listSessions({ ...(readFilter.value ? { open: true } : {}), cursor: cursor.value })
+      const known = new Set(sessions.value.map((session) => session.id))
+      sessions.value = sessions.value.concat(body.sessions.filter((session) => !known.has(session.id)))
+      cursor.value = body.next_cursor
+    })
+  } finally {
+    loadingMore.value = false
+  }
+}
+
+/** elapsed renders how long a session ran, or how long it has been running. */
+function elapsed(s: SessionRecord): string {
+  const start = new Date(s.started_at).getTime()
+  const end = s.ended_at ? new Date(s.ended_at).getTime() : Date.now()
+  if (Number.isNaN(start) || Number.isNaN(end)) return '-'
+  return duration((end - start) / 1000)
+}
+
+onMounted(load)
+</script>
+
+<template>
+  <PageHeader :title="t('sessionHistory')" />
+
+  <Notice
+    :message="notice"
+    kind="error"
+    :retry="failed && !refreshing"
+    @dismiss="notice = ''"
+    @retry="load()"
+  />
+
+  <p v-if="stale" class="muted text-sm" role="status">{{ t('uxStale') }}</p>
+
+  <div class="toolbar">
+    <label class="check">
+      <input v-model="openOnly" type="checkbox" :disabled="refreshing || loadingMore" @change="load" />
+      <span>{{ t('onlyOpen') }}</span>
+    </label>
+    <button :disabled="refreshing || loadingMore" @click="load">{{ t('refresh') }}</button>
+  </div>
+
+  <p v-if="loading" class="empty">{{ t('loading') }}</p>
+  <!-- "no sessions" is an answer; a failed load has none to give, so this
+       branch renders nothing at all rather than an empty element standing in
+       for it. -->
+  <template v-else-if="loaded">
+    <p v-if="!sessions.length" class="empty">{{ t('noSessions') }}</p>
+
+    <div v-else class="table-scroll table-scroll--bounded" tabindex="0" role="region" :aria-label="t('sessionHistory')">
+      <table class="table">
+        <caption class="sr-only">{{ t('sessionHistory') }}</caption>
+        <thead>
+          <tr>
+            <th scope="col">{{ t('colOwner') }}</th>
+            <th scope="col">{{ t('colPrefix') }}</th>
+            <th scope="col" class="fold-away">{{ t('colStarted') }}</th>
+            <th scope="col" class="fold-away">{{ t('colEnded') }}</th>
+            <th scope="col" class="num">{{ t('colUptime') }}</th>
+            <th scope="col">{{ t('colReason') }}</th>
+            <th scope="col" class="num">{{ t('colRequests') }}</th>
+            <th scope="col" class="num">{{ t('colTraffic') }}</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr v-for="s in sessions" :key="s.id">
+            <td>{{ s.principal_name || s.principal_id }}</td>
+            <td>
+              <code class="id">{{ s.allocated_prefix || '-' }}</code>
+              <span class="cell-sub cell-sub--folded">
+                {{ stamp(s.started_at) }}
+                <template v-if="s.ended_at"> → {{ stamp(s.ended_at) }}</template>
+              </span>
+            </td>
+            <td class="fold-away">{{ stamp(s.started_at) }}</td>
+            <td class="fold-away">
+              <span v-if="s.ended_at">{{ stamp(s.ended_at) }}</span>
+              <span v-else class="tag tag--ok">{{ t('stillOpen') }}</span>
+            </td>
+            <td class="num">{{ elapsed(s) }}</td>
+            <td>{{ s.end_reason || '-' }}</td>
+            <td class="num">{{ s.requests }}</td>
+            <td class="num">{{ bytes(s.bytes_in + s.bytes_out) }}</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <LoadMore :cursor="cursor" :loading="loadingMore" :disabled="refreshing" @more="loadMore" />
+  </template>
+</template>

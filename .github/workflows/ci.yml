@@ -1,0 +1,87 @@
+# Continuous integration (Linux).
+#
+# One job per contract area:
+#
+#   go       CN-071: `go build ./...` and `go test ./...` MUST succeed on a clean
+#            checkout with no Node toolchain. A fresh checkout carries only the
+#            placeholder console, so this job is that clean checkout.
+#   desktop  Avalonia Desktop unit tests (headless, no daemon required).
+#   image    CN-072: a release build MUST fail rather than ship the placeholder.
+#            The Dockerfile builds the console (npm ci, vue-tsc, vite), embeds
+#            it, and runs `QALUM_RELEASE=1 go test ./internal/console/assets/`,
+#            so building the image is the release check. It also covers the
+#            console typecheck; a separate Node job would repeat that work.
+#
+# docs/ is deliberately NOT path-ignored: internal/conformance reads docs/GLOSSARY.md
+# and user documentation, so a documentation change can fail the Go tests.
+
+name: ci
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+
+jobs:
+  go:
+    name: go (linux)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+
+      - name: gofmt
+        run: |
+          unformatted="$(gofmt -l .)"
+          if [ -n "$unformatted" ]; then
+            echo "::error::gofmt would reformat these files:"
+            echo "$unformatted"
+            exit 1
+          fi
+
+      - name: go vet
+        run: |
+          go vet ./...
+          go vet -tags integration ./...
+
+      - name: go build
+        run: go build ./...
+
+      - name: go test
+        run: go test -count=1 ./...
+
+  desktop:
+    name: desktop (linux)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+
+      - name: dotnet test
+        working-directory: desktop
+        run: dotnet test Qalum.Desktop.slnx -c Release --artifacts-path artifacts/ci-test
+
+  image:
+    name: image (release build)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: docker build
+        run: docker build --file deployments/docker/Dockerfile --tag qalum-server:ci .

@@ -1,0 +1,46 @@
+/* .muted was declared in five scoped blocks and nowhere globally, while the
+   global sheet defined .sub and .empty meaning the same thing. One of each,
+   here. */
+
+@layer utilities {
+  .muted {
+    color: var(--c-text-muted);
+  }
+
+  .sub {
+    color: var(--c-text-muted);
+    margin-bottom: var(--space-4);
+  }
+
+  .empty {
+    color: var(--c-text-muted);
+    padding: var(--space-5) 0;
+  }
+
+  .text-sm {
+    font-size: var(--text-sm);
+  }
+
+  .text-xs {
+    font-size: var(--text-xs);
+  }
+
+  /* An identifier the user may need to read character by character: a
+     fingerprint, a session id, a public host. */
+  .id {
+    font-family: var(--font-mono);
+    font-size: var(--text-sm);
+  }
+
+  .fp {
+    font-family: var(--font-mono);
+    font-size: var(--text-sm);
+    word-break: break-all;
+  }
+
+  .truncate {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+}

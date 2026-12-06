@@ -1,0 +1,80 @@
+@layer reset {
+  *,
+  *::before,
+  *::after {
+    box-sizing: border-box;
+  }
+
+  body,
+  h1,
+  h2,
+  h3,
+  p,
+  figure {
+    margin: 0;
+  }
+
+  [hidden] {
+    display: none !important;
+  }
+
+  img,
+  svg {
+    max-width: 100%;
+  }
+
+  /* The console had no :focus-visible rule at all, while button:hover set a
+     border colour -- so a pointer got a stronger affordance than a keyboard.
+     One ring, everywhere, on the token that is guaranteed 3:1 against both
+     surface colours. */
+  :focus-visible {
+    outline: 2px solid var(--c-focus);
+    outline-offset: 2px;
+    border-radius: var(--radius-1);
+  }
+
+  /* Only for browsers that would otherwise double up the ring. */
+  :focus:not(:focus-visible) {
+    outline: none;
+  }
+
+  :root[data-motion="reduced"] *,
+  :root[data-motion="reduced"] *::before,
+  :root[data-motion="reduced"] *::after {
+    animation: none !important;
+    transition: none !important;
+    scroll-behavior: auto !important;
+  }
+  :root[data-visibility="hidden"] *,
+  :root[data-visibility="hidden"] *::before,
+  :root[data-visibility="hidden"] *::after {
+    animation-play-state: paused !important;
+  }
+
+  .sr-only {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  /* Reduced motion stops change-over-time, not the design. The daylight phase
+     still applies -- it is information about the hour, and it changes a few
+     times a day rather than continuously. What stops is the drifting light,
+     the crossfade, and every interface transition.
+
+     1ms rather than 0 so a transitionend listener still fires. */
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+      animation-duration: 1ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 1ms !important;
+      scroll-behavior: auto !important;
+    }
+  }
+}

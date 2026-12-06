@@ -1,0 +1,1995 @@
+# ja.toml — 日本語
+
+["connection.add.missingPort"]
+other = "必須オプションが不足しています:--service-port"
+
+["connection.add.saved"]
+other = "接続 \"{{.Name}}\" を保存しました"
+
+["connection.remove.confirmation"]
+other = "ローカル接続 \"{{.Name}}\" の削除はサーバー上のプレフィックスを解放しません"
+
+["server.add.saved"]
+other = "サーバー \"{{.Name}}\" を保存しました"
+
+["connect.failed.auth"]
+other = "サーバーが認証を拒否しました"
+
+["connect.failed.unreachable"]
+other = "サーバーに接続できません"
+
+["doctor.protocolMismatch.http"]
+other = "127.0.0.1:{{.Port}} は TLS を必要としますが、接続 \"{{.Name}}\" は http に設定されています"
+
+
+["catalog.draft"]
+other = "このメッセージは今のところ en にのみ定義されています"
+
+# --- help (commands and flags; keys derive from the command path) ---
+
+["help.tpl.usage"]
+other = "使い方:"
+
+["help.tpl.aliases"]
+other = "別名:"
+
+["help.tpl.examples"]
+other = "例:"
+
+["help.tpl.availableCommands"]
+other = "使用できるコマンド:"
+
+["help.tpl.flags"]
+other = "フラグ:"
+
+["help.tpl.globalFlags"]
+other = "グローバルフラグ:"
+
+["help.tpl.more"]
+other = "コマンドの詳細は \"{{.Path}} [command] --help\" を実行してください。"
+
+["help.tpl.helpFor"]
+other = "{{.Path}} のヘルプを表示"
+
+["help.help"]
+other = "任意のコマンドのヘルプを表示"
+
+["help.completion"]
+other = "指定したシェル用の自動補完スクリプトを生成"
+
+["help.completion.bash"]
+other = "bash 用の自動補完スクリプトを生成"
+
+["help.completion.zsh"]
+other = "zsh 用の自動補完スクリプトを生成"
+
+["help.completion.fish"]
+other = "fish 用の自動補完スクリプトを生成"
+
+["help.completion.powershell"]
+other = "powershell 用の自動補完スクリプトを生成"
+
+["help.root"]
+other = "QALUM クライアント — 持続的なアウトバウンドトンネル"
+
+["help.admin"]
+other = "サーバーを管理する（対応する権限が必要）"
+
+["help.admin.apikey"]
+other = "API キー"
+
+["help.admin.apikey.list"]
+other = "ユーザーの API キーを一覧表示"
+
+["help.admin.apikey.revoke"]
+other = "API キーを失効させ、それが保持する接続を閉じる"
+
+["help.admin.audit"]
+other = "監査証跡"
+
+["help.admin.audit.export"]
+other = "監査レコードを JSON Lines で出力 (AUD-014)"
+
+["help.admin.audit.verify"]
+other = "ハッシュチェーンを再計算し、最初の断絶を報告 (AUD-011)"
+
+["help.admin.audit.archive"]
+other = "指定時刻より前の監査レコードをサーバーの audit.archive.dir にアーカイブし、監査証跡から移す (ID-067)"
+
+["help.admin.devicekey"]
+other = "デバイスキー"
+
+["help.admin.devicekey.list"]
+other = "ユーザーのデバイスキーを一覧表示"
+
+["help.admin.devicekey.revoke"]
+other = "デバイスキーを失効させ、それが保持する接続を閉じる"
+
+["help.admin.role"]
+other = "ロールとその権限"
+
+["help.admin.role.create"]
+other = "カスタムロールを作成"
+
+["help.admin.role.create.flag.description"]
+other = "ロールの用途"
+
+["help.admin.role.delete"]
+other = "カスタムロールを削除（保持者から外れ、権限も削除されます）"
+
+["help.admin.role.grant"]
+other = "ロールを割り当て"
+
+["help.admin.role.list"]
+other = "ロールとその権限を一覧表示"
+
+["help.admin.role.revoke"]
+other = "ロールを解除"
+
+["help.admin.role.update"]
+other = "カスタムロールの名前または説明を変更"
+
+["help.admin.role.update.flag.description"]
+other = "新しい説明"
+
+["help.admin.role.update.flag.name"]
+other = "新しい名前"
+
+["help.admin.session"]
+other = "トンネルセッション"
+
+["help.admin.session.list"]
+other = "セッションを一覧表示"
+
+["help.admin.user"]
+other = "ユーザー"
+
+["help.admin.user.approve"]
+other = "保留中の登録を承認"
+
+["help.admin.user.delete"]
+other = "ユーザーを削除する。そのトンネルも一緒に閉じる (AUTH-061)"
+
+["help.admin.user.list"]
+other = "ユーザーを一覧表示"
+
+["help.admin.user.pending"]
+other = "承認待ちの登録 (AUTH-054)"
+
+["help.admin.user.reject"]
+other = "保留中の登録を却下"
+
+["help.admin.user.resume"]
+other = "停止中のユーザーを復帰"
+
+["help.admin.user.show"]
+other = "ユーザーを 1 人表示"
+
+["help.admin.user.suspend"]
+other = "ユーザーを停止し、そのトンネルを閉じる"
+
+["help.admin.user.modify"]
+other = "ユーザーの表示名を変更する"
+
+["help.admin.user.modify.flag.display-name"]
+other = "新しい表示名"
+
+["help.admin.user.set-password"]
+other = "ローカルアカウントのパスワードを設定する（すべての場所でコンソールからサインアウトされます）"
+
+["help.app"]
+other = "サーバーのアプリ登録"
+
+["help.config"]
+other = "ローカル設定を管理"
+
+["help.config.connection"]
+other = "保存済みの接続を管理"
+
+["help.config.connection.add"]
+other = "接続を保存"
+
+["help.config.connection.list"]
+other = "保存済みの接続を一覧表示"
+
+["help.config.connection.modify"]
+other = "保存済みの接続を変更"
+
+["help.config.connection.rename"]
+other = "保存済みの接続の名前を変更"
+
+["help.config.connection.remove"]
+other = "保存済みの接続を削除"
+
+["help.config.lang"]
+other = "表示言語を設定"
+
+["help.config.server"]
+other = "保存済みのサーバーを管理"
+
+["help.config.server.add"]
+other = "サーバーを保存"
+
+["help.config.server.list"]
+other = "保存済みのサーバーを一覧表示"
+
+["help.config.server.modify"]
+other = "保存済みのサーバーを変更"
+
+["help.config.server.remove"]
+other = "保存済みのサーバーを削除"
+
+["help.config.server.use"]
+other = "既定のサーバーを選択"
+
+["help.connect"]
+other = "トンネルを開く"
+
+["help.connect.flag.detach"]
+other = "バックグラウンドで実行する。トンネルはこのコマンドより長く生き続ける"
+
+["help.connect.flag.json"]
+other = "NDJSON イベントを出力"
+
+["help.daemon"]
+other = "qalum デーモンを管理"
+
+["help.daemon.restart"]
+other = "デーモンを停止し、新しいものを起動"
+
+["help.daemon.start"]
+other = "デーモンが動いていなければ起動"
+
+["help.daemon.autostart"]
+other = "このマシンの起動時にデーモンを起動"
+
+["help.daemon.autostart.enable"]
+other = "この設定ホームのデーモンを、ログインを待たずに起動時に開始"
+
+["help.daemon.autostart.disable"]
+other = "起動時にデーモンを開始するのをやめる"
+
+["help.daemon.autostart.status"]
+other = "デーモンが起動時に開始するかを表示"
+
+["help.daemon.status"]
+other = "デーモンの状態を表示"
+
+["help.daemon.stop"]
+other = "すべてのトンネルを閉じてデーモンを停止"
+
+["help.disconnect"]
+other = "トンネルを閉じる"
+
+["help.doctor"]
+other = "ローカル環境を診断"
+
+["help.domain"]
+other = "サーバーのドメイン登録"
+
+["help.login"]
+other = "このマシンをサーバーに登録"
+
+["help.logout"]
+other = "保存済みの資格情報を削除"
+
+["help.logs"]
+other = "トンネルのログを表示"
+
+["help.ps"]
+other = "実行中のトンネルを一覧表示"
+
+["help.version"]
+other = "バージョンを表示"
+
+["help.whoami"]
+other = "各サーバーの保存済み資格情報と、その保存場所を表示"
+
+["help.flag.active"]
+other = "現在開いているトンネルのみ (ID-060)"
+
+["help.flag.all"]
+other = "すべてのトンネルを閉じる"
+
+["help.flag.app"]
+other = "希望する公開プレフィックス"
+
+["help.flag.detach"]
+other = "この接続を常にバックグラウンドで実行する（-d は不要）"
+
+["help.flag.restart"]
+other = "デーモン起動時にこの接続をどうするか：no|always|unless-stopped"
+
+["help.flag.follow"]
+other = "新しい行が届くたびに出力し続ける"
+
+["help.flag.force"]
+other = "確認を省略"
+
+["help.flag.host"]
+other = "control host（例: control.example.com）"
+
+["help.flag.interactive"]
+other = "対話的なプロンプトを許可"
+
+["help.flag.json"]
+other = "JSON で出力"
+
+["help.flag.label"]
+other = "コンソールでこのデバイスの横に表示するラベル"
+
+["help.flag.lang"]
+other = "表示言語 (en|zh-TW|ja)。QALUM_LANG と保存済みの設定より優先"
+
+["help.flag.new-key"]
+other = "このマシンのキーがまだ有効でも新しいキーを登録し、置き換えたキーを失効させる"
+
+["help.flag.no-browser"]
+other = "ブラウザを開かずログイン URL だけを表示"
+
+["help.flag.no-header"]
+other = "列見出しを表示しない"
+
+["help.flag.no-interactive"]
+other = "決してプロンプトしない。入力が足りない場合はエラー (CD-031)"
+
+["help.flag.no-random"]
+other = "置き換えられたプレフィックスを受け入れず失敗させる (CD-009)"
+
+["help.flag.principal"]
+other = "1 つのプリンシパルに限定"
+
+["help.flag.qrcode"]
+other = "ログイン URL を QR コードでも表示し、ブラウザは開かない"
+
+["help.flag.random"]
+other = "<requested>-<random> に置き換えられたプレフィックスを受け入れる (CD-009)"
+
+["help.flag.random-fallback"]
+other = "config.randomFallback を上書き (accept|reject)"
+
+["help.flag.save"]
+other = "確認せずにこの接続を保存する（未保存の名前にのみ適用）"
+
+["help.flag.no-save"]
+other = "この接続の保存を確認しない"
+
+["help.flag.reason"]
+other = "失効させる理由。キーと監査証跡に記録される"
+
+["help.flag.server"]
+other = "サーバー名（既定は現在のサーバー）"
+
+["help.flag.service-host"]
+other = "転送先のホスト。loopback 以外のアドレスも許可され、警告が出る (CD-024)"
+
+["help.flag.service-port"]
+other = "ローカルのアップストリームポート"
+
+["help.flag.service-protocol"]
+other = "http|https"
+
+["help.flag.service-sni"]
+other = "TLS サーバー名"
+
+["help.flag.service-tls-verify"]
+other = "アップストリームの証明書を検証"
+
+["help.flag.since"]
+other = "RFC3339 の開始時刻"
+
+["help.flag.before"]
+other = "RFC3339：この時刻より前のレコードをアーカイブする。省略時は保持期間の締め切り"
+
+["help.flag.dry-run"]
+other = "何をするかだけを示し、何も変更しない"
+
+["help.flag.status"]
+other = "active|pending|suspended"
+
+["help.flag.timeout"]
+other = "承認を待つ最大時間"
+
+["help.flag.type"]
+other = "イベントの種類"
+
+["help.flag.until"]
+other = "RFC3339 の終了時刻"
+
+["help.flag.user"]
+other = "1 人のユーザーに限定"
+
+# --- messages printed by the commands ---
+
+["table.name"]
+other = "名前"
+
+["table.server"]
+other = "サーバー"
+
+["table.requested"]
+other = "要求名"
+
+["table.public"]
+other = "公開URL"
+
+["table.local"]
+other = "ローカル"
+
+["table.mode"]
+other = "モード"
+
+["table.status"]
+other = "状態"
+
+["table.host"]
+other = "ホスト"
+
+["table.current"]
+other = "現在"
+
+["table.app"]
+other = "アプリ"
+
+["table.port"]
+other = "ポート"
+
+["error.loadConfig"]
+other = "設定を読み込めませんでした"
+
+["error.saveConfig"]
+other = "設定を保存できませんでした"
+
+["error.noSuchConnection"]
+other = "{{.Name}} という名前の接続はありません"
+
+["error.noSuchServer"]
+other = "{{.Name}} という名前のサーバーはありません"
+
+["error.nothingToChange"]
+other = "変更する内容がありません。オプションを 1 つ以上指定してください"
+
+["lang.current"]
+other = "{{.Lang}}（現在）"
+
+["lang.set"]
+other = "言語を設定しました: {{.Tag}}"
+
+["lang.unsupported"]
+other = "サポートされていない言語 {{.Tag}}。使用できるもの: {{.Supported}}"
+
+["ps.empty"]
+other = "実行中のトンネルはありません。'qalum connect <name>' で開いてください。"
+
+["ps.noDaemon"]
+other = "設定ディレクトリ {{.Home}} のデーモンは動いていないため、実行中のトンネルはありません。'qalum connect <name>' で開いてください。"
+
+["ps.mode.attached"]
+other = "フォアグラウンド"
+
+["ps.mode.detached"]
+other = "バックグラウンド"
+
+["ps.status.connected"]
+other = "接続済み"
+
+["ps.status.connectedReqs"]
+other = "接続済み {{.Dot}} {{.Count}} 件のリクエスト"
+
+["ps.status.connecting"]
+other = "接続中"
+
+["ps.status.reconnecting"]
+other = "再接続中 {{.Dot}} {{.Attempt}} 回目 {{.Dot}} {{.Next}}"
+
+["ps.status.stopped"]
+other = "停止"
+
+["ps.failed.auth"]
+other = "認証拒否"
+
+["ps.failed.revoked"]
+other = "資格情報の失効"
+
+["ps.failed.closedByOwner"]
+other = "コンソールから閉じられた"
+
+["ps.failed.prefixRefused"]
+other = "名前を拒否された"
+
+["ps.failed.unreachable"]
+other = "サーバーに接続できない"
+
+["ps.failed.unavailable"]
+other = "サーバーが応答できない"
+
+["ps.failed.protocolMismatch"]
+other = "CLI とサーバーのリリースが一致しない"
+
+["ps.fix.replaceApiKey"]
+other = "QALUM_TOKEN に新しい API キーを設定"
+
+["disconnect.closed"]
+other = "{{.Name}} を閉じました"
+
+["disconnect.noSuchTunnel"]
+other = "{{.Name}} という実行中のトンネルはありません"
+
+["disconnect.noDaemonAll"]
+other = "デーモンが動いていないため、閉じるトンネルはありません"
+
+["disconnect.noDaemonHint"]
+other = "代わりに保存済みの接続を削除するには: qalum config connection remove {{.Name}}"
+
+["disconnect.noDaemonOne"]
+other = "デーモンが動いていないため、{{.Name}} のトンネルはありません"
+
+["disconnect.noneRunning"]
+other = "実行中のトンネルはありませんでした"
+
+["disconnect.required"]
+other = "disconnect にはトンネル名か --all が必要です"
+
+["daemon.logs.notRunning"]
+other = "デーモンが動いていないため、表示するトンネルのログはありません"
+
+["daemon.logs.noSuchTunnel"]
+other = "{{.Name}} というトンネルはありません"
+
+["daemon.busy"]
+other = "デーモンは動いていますが（{{.Sock}}）、時間内に応答しませんでした"
+
+["daemon.gone"]
+other = "デーモンが応答する前に接続を閉じました。qalum daemon status でまだ動いているか確認してください"
+
+["daemon.incompatible"]
+other = "この設定ホームのデーモンは API v{{.DaemonMin}}〜v{{.DaemonMax}}、この qalum は v{{.ClientMin}}〜v{{.ClientMax}} に対応しており、共通のバージョンがありません"
+
+["daemon.legacy"]
+other = "この設定ホームのデーモンは古い qalum のもので、このバージョンでは使わなくなったプロトコルを話します"
+
+["daemon.restart.closedTunnels"]
+other = "次のトンネルは古いデーモンとともに閉じられました: {{.Names}}"
+
+["daemon.restart.nothing"]
+other = "動いているものはありませんでした"
+
+["daemon.restart.reopen"]
+other = "qalum connect <name> で開き直してください"
+
+["daemon.restart.startFailed"]
+other = "新しいデーモンを起動できませんでした"
+
+["daemon.restart.started"]
+other = "新しいデーモンを起動しました"
+
+["daemon.start.already"]
+other = "デーモンはすでに動いています（{{.Sock}}）"
+
+["daemon.start.started"]
+other = "デーモンを起動しました（{{.Sock}}）"
+
+["daemon.start.failed"]
+other = "デーモンを起動できませんでした"
+
+["daemon.restart.stillAnswering"]
+other = "古いデーモンが {{.Timeout}} 経っても応答しています"
+
+["daemon.restart.stopped"]
+other = "停止しました"
+
+["daemon.status.idleCountdown"]
+other = "アイドル   トンネルが開かない限り {{.In}} 後に終了します"
+
+["daemon.status.idleNone"]
+other = "アイドル   カウントダウンなし。トンネルが稼働中です"
+
+["daemon.status.idleSubscribers"]
+other = "アイドル   カウントダウンなし。{{.Count}} 個のクライアントがデーモンのイベントを購読中です"
+
+["daemon.status.notRunning"]
+other = "停止中"
+
+["daemon.status.running"]
+other = "実行中     pid {{.Pid}}"
+
+["daemon.status.socket"]
+other = "socket     {{.Socket}}"
+
+["daemon.status.tunnels"]
+other = "トンネル数 {{.Count}}"
+
+["daemon.status.version"]
+other = "バージョン {{.Version}}"
+
+["daemon.autostart.enabled"]
+other = "{{.Home}} のデーモンは、このマシンの起動時に開始するようになりました"
+
+["daemon.autostart.disabled"]
+other = "{{.Home}} のデーモンは、このマシンの起動時に開始しなくなりました"
+
+["daemon.autostart.statusOn"]
+other = "{{.Home}} のデーモンはこのマシンの起動時に開始します"
+
+["daemon.autostart.statusOff"]
+other = "{{.Home}} のデーモンはこのマシンの起動時に開始しません"
+
+["daemon.autostart.manual"]
+other = "この手順には root が必要です。次を実行してください："
+
+["daemon.autostart.failed"]
+other = "デーモンの起動方法を変更できませんでした：{{.Err}}"
+
+["daemon.autostart.elevatedHint"]
+other = "「管理者として実行」で開いたターミナルから実行してください"
+
+["daemon.autostart.unsupported"]
+other = "{{.OS}} では起動時にデーモンを開始できません"
+
+["daemon.autostart.noPolicy"]
+other = "再起動ポリシーを持つ保存済みの接続がないため、起動時のデーモンには開くものがありません。qalum config connection modify <名前> --restart always で設定してください"
+
+["daemon.autostart.note.elevated"]
+other = "ログインの有無にかかわらず、パスワードを保存せずにあなたとして実行されます"
+
+["daemon.autostart.note.linger"]
+other = "lingering により、ログインしなくてもユーザーサービスが起動時に開始します。loginctl disable-linger ですべてに対してオフになります"
+
+["daemon.autostart.note.lingerKept"]
+other = "lingering はオンのままです。ほかのユーザーサービスが必要としている可能性があります"
+
+["daemon.autostart.note.root"]
+other = "デーモンはあなたとして実行されます。root が必要なのはインストールだけです"
+
+["connection.restart.invalid"]
+other = "--restart {{.Value}} は再起動ポリシーではありません。no、always、unless-stopped のいずれかを指定してください"
+
+["connection.restart.localConfig"]
+other = "再起動ポリシーはデーモンが読むユーザー設定（~/.qalum/config）に書きます。--global を付けてください"
+
+["daemon.stop.notRunning"]
+other = "停止中"
+
+["daemon.stop.stopped"]
+other = "停止しました。保持していたトンネルはすべて閉じました"
+
+["doctor.configHome.missing"]
+other = "まだ作成されていません（{{.Path}}）"
+
+["doctor.conn.httpsNoVerify"]
+other = "https のアップストリームで TLS 検証が無効です"
+
+["doctor.conn.noPort"]
+other = "ローカルポートが設定されていません"
+
+["doctor.daemon.noSocket"]
+other = "デーモンの socket パスを特定できません: {{.Err}}"
+
+["doctor.daemon.notRunning"]
+other = "停止中。次の connect で起動します"
+
+["doctor.daemon.running"]
+other = "{{.Sock}} で実行中"
+
+["doctor.daemon.stale"]
+other = "{{.Sock}} に古い socket が残っています（クラッシュまたは再起動したデーモンの残骸）。次の connect で削除されます。または qalum daemon restart を実行してください"
+
+["doctor.daemon.unresponsive"]
+other = "{{.Sock}} に何かありますが応答しません（{{.Err}}）。qalum daemon restart を実行してください"
+
+["doctor.daemon.legacy"]
+other = "{{.Sock}} のデーモンは qalum 0.6.0 以前のもので、このバージョンでは停止できません。qalum のプロセスを自分で終了してください（Windows はタスク マネージャー、Linux と macOS は kill）"
+
+["doctor.daemon.incompatible"]
+other = "{{.Sock}} のデーモンは別のバージョンの qalum のものです。qalum daemon restart を実行してください"
+
+["doctor.failed"]
+other = "doctor: 1 つ以上のチェックが失敗しました"
+
+["doctor.port.listening"]
+other = "{{.Addr}} は待ち受けています"
+
+["doctor.port.none"]
+other = "{{.Addr}} で待ち受けているものはありません。先にローカルサービスを起動してください"
+
+["doctor.port.unresolved"]
+other = "{{.Host}} を名前解決できません。トンネルは到達に失敗します"
+
+["doctor.port.noAnswer"]
+other = "{{.Addr}} から応答がありません：{{.Err}}"
+
+["doctor.protocol.certRejected"]
+other = "{{.Addr}} は --service-tls-verify が設定されていますが、証明書が受け入れられません: {{.Reason}}。証明書を信頼するか、--service-sni を証明書の発行先の名前にするか、--service-tls-verify を外してください"
+
+["doctor.protocol.confirmed"]
+other = "{{.Want}} を確認しました"
+
+["doctor.protocol.httpsPlain"]
+other = "プロトコルの不一致: {{.Addr}} は https に設定されていますが、平文の HTTP で応答します。{{.Fix}} を実行してください"
+
+["doctor.protocol.mismatchFix"]
+other = "{{.Desc}}。{{.Fix}} を実行してください"
+
+["doctor.protocol.noAnswer"]
+other = "{{.Addr}} は時間内にプローブリクエストへ応答しませんでした。HTTP かどうか確認できません"
+
+["doctor.protocol.notHTTP"]
+other = "{{.Addr}} は応答しますが HTTP ではありません。ポート {{.Port}} のサービスが Web サーバーか確認してください"
+
+["doctor.secret.from"]
+other = "資格情報の取得元: {{.Source}}"
+
+["doctor.secret.none"]
+other = "資格情報が保存されていません（qalum login を実行してください）"
+
+["doctor.server.reachable"]
+other = "到達可能"
+
+["doctor.server.status"]
+other = "ステータス {{.Code}}"
+
+["doctor.state.counts"]
+other = "サーバー {{.Servers}} 台、接続 {{.Connections}} 件"
+
+["cred.deviceKey.pending"]
+other = "デバイスキー（未承認）"
+
+["cred.deviceKey.this"]
+other = "このマシンのデバイスキー（{{.Id}}）"
+
+["cred.envToken"]
+other = "QALUM_TOKEN の API キー"
+
+["whoami.credentialFrom"]
+other = "資格情報の取得元: {{.Source}}"
+
+["whoami.noServers.err"]
+other = "サーバーが設定されていません"
+
+["whoami.noServers.hint"]
+other = "サーバーが設定されていません。'qalum config server add <name> --host <host>' で追加してください"
+
+["whoami.none"]
+other = "資格情報なし（qalum login {{.Server}} を実行してください）"
+
+["logout.envToken"]
+other = "{{.Name}} は QALUM_TOKEN を使っており、logout では削除できません。環境側で unset してください"
+
+["logout.mayStillList"]
+other = "サーバー側にはこのデバイスが残っている可能性があります。確実にするためコンソールで失効させてください"
+
+["logout.noServers"]
+other = "サーバーが設定されていません"
+
+["logout.none"]
+other = "{{.Name}} には保存済みの資格情報がありません"
+
+["logout.removeKeyFailed"]
+other = "{{.Name}} のデバイスキーを削除できませんでした"
+
+["logout.removedKey"]
+other = "{{.Name}} のデバイスキーを削除しました"
+
+["logout.revokedKey"]
+other = "{{.Name}} のデバイスキーをサーバーで失効させ、このマシンから削除しました"
+
+["logout.revokeFailed"]
+other = "{{.Name}} のデバイスキーをサーバーで失効できませんでした: {{.Err}}"
+
+["login.existingKey"]
+other = "このマシンには {{.Server}} の承認済みキー（{{.KeyId}}）がすでにあります。\n新しいキーが承認されるまでは引き続き使えます。承認後はここで置き換えられてサーバーで失効し、\nそのキーで開いているトンネルは新しいキーで再接続します。"
+
+["login.revokedPrevious"]
+other = "置き換えたキー（{{.KeyId}}）を {{.Server}} で失効させました。"
+
+["login.revokedPreviousAccount"]
+other = "置き換えたキー（{{.KeyId}}、{{.Account}} として動作していたもの）を {{.Server}} で失効させました。"
+
+["login.revokePreviousFailed"]
+other = "置き換えたキー（{{.KeyId}}）を失効できませんでした: {{.Err}}\nサーバーではまだ有効です。コンソールで失効させてください。"
+
+["login.kept"]
+other = "このマシンはすでにデバイスキー {{.KeyId}} で {{.Server}} に登録されています。新しいキーは登録していません。"
+
+["login.newKeyHint"]
+other = "別のアカウントとして使う場合や、このキーを置き換える場合は 'qalum login {{.Server}} --new-key' を実行してください。"
+
+["login.labelNotUsed"]
+other = "--label は新しいキーに付ける名前のため、今回は使われませんでした。このラベルでキーを登録するには 'qalum login {{.Server}} --new-key --label <テキスト>' を実行してください。"
+
+["login.keyNotAccepted"]
+other = "このマシンの {{.Server}} 用キー（{{.KeyId}}）は受け付けられなくなっています。失効したか、\nサーバーが知らないキーです。新しいキーを登録します。"
+
+["login.checkFailed"]
+other = "このマシンの {{.Server}} 用キーを確認できませんでした: {{.Err}}\n何も変更していません。もう一度試すか、'qalum login {{.Name}} --new-key' でキーを置き換えてください。"
+
+["login.keyGenFailed"]
+other = "{{.Server}} のキーを生成できませんでした"
+
+["login.keyMode"]
+other = "警告: 秘密鍵ファイルのモードが {{.Mode}} です。自分だけが読めるようにしてください"
+
+["login.noHost"]
+other = "サーバー {{.Server}} にはホストが設定されていません"
+
+["login.registered"]
+other = "{{.Host}} を {{.Server}} に登録しました。デバイスキーは {{.KeyId}} です"
+
+["login.storeFailed"]
+other = "承認されたキーを保存できませんでした"
+
+["login.thisMachine"]
+other = "このマシン"
+
+["connect.closing"]
+other = "{{.Name}} を閉じています"
+
+["connect.connectionNotConfigured"]
+other = "接続 {{.Name}} は設定されていません"
+
+["connect.alreadyRunning"]
+other = "{{.Name}} はすでに実行中です（{{.State}}）。開き直すには先に qalum disconnect {{.Bare}} を実行してください"
+
+["connect.daemonClosed"]
+other = "デーモンが接続を閉じました"
+
+["connect.daemonStopped"]
+other = "デーモンが停止しました。{{.Name}} は閉じられました"
+
+["connect.noApprovedKey"]
+other = "このマシンには {{.Server}} の承認済みデバイスキーがありません。登録が承認待ちか、もう一度 qalum login を実行してください"
+
+["connect.noCredential"]
+other = "{{.Server}} の資格情報がありません"
+
+["connect.noCredentialHint"]
+other = "qalum login を実行するか、QALUM_HOST と QALUM_TOKEN を設定してください"
+
+["connect.notUp"]
+other = "トンネルが立ち上がりませんでした"
+
+["connect.randomExclusive"]
+other = "--random と --no-random は同時に指定できません"
+
+["connect.saveExclusive"]
+other = "--save と --no-save は同時に指定できません"
+
+["connect.saveExisting"]
+other = "接続 {{.Name}} は保存済みのため、--save は使えません（変更は qalum config connection modify で）"
+
+["connect.save.prompt"]
+other = "接続 {{.Name}} は保存されていません。保存しますか？"
+
+["connect.save.failed"]
+other = "接続 {{.Name}} を保存できませんでした: {{.Err}}"
+
+["connect.retrying"]
+other = "未接続 {{.Dot}} デーモンが再試行中です（{{.Attempt}} 回目）{{.Dot}} qalum ps"
+
+["connect.serverNotConfigured"]
+other = "サーバー {{.Name}} は設定されていません"
+
+["connect.tunnelEnded"]
+other = "トンネルが終了しました"
+
+["hint.checkDaemon"]
+other = "qalum doctor を実行してデーモンの socket を確認してください"
+
+["hint.restartDaemon"]
+other = "qalum daemon restart でこのバージョンのデーモンに置き換えてください（トンネルは閉じます。qalum connect で開き直せます）"
+
+["hint.endLegacyDaemon"]
+other = "このバージョンでは qalum 0.6.0 以前のデーモンを停止できません。qalum のプロセスを自分で終了してから（Windows はタスク マネージャー、Linux と macOS は kill）、コマンドをもう一度実行してください"
+
+["hint.closedFromConsole"]
+other = "このトンネルはコンソールから閉じられました。もう一度 connect を実行すると新しく開けます"
+
+["hint.nothingListening"]
+other = "127.0.0.1:{{.Port}} で待ち受けているものはありません"
+
+["hint.revoked"]
+other = "この資格情報は失効しています。qalum login {{.Server}} を実行してください"
+
+["hint.revokedApiKey"]
+other = "この API キーは失効しています。コンソールで新しいキーを作成し、QALUM_TOKEN に設定してください"
+
+["hint.apiKeyRejected"]
+other = "サーバーは QALUM_TOKEN の API キーを受け付けませんでした。キーを確認するか、コンソールで新しいキーを作成してください"
+
+["hint.tryAnotherName"]
+other = "別の名前を試すか、--random で割り当てられた名前を受け入れてください"
+
+["hint.tryAnotherNameOnly"]
+other = "別の名前を試してください"
+
+["hint.noSubstitute"]
+other = "このサーバーは代わりの名前を割り当てないため、ここでは --random は効果がありません。別の名前を試してください"
+
+["ps.fix.noSubstitute"]
+other = "別の名前を試してください（このサーバーは代わりの名前を割り当てません）"
+
+["hint.protocolMismatch"]
+other = "CLI とサーバーの通信プロトコルが異なります。古い方をもう一方のリリースに更新し、CLI を更新した後は qalum daemon restart を実行してください"
+
+["ps.fix.protocolMismatch"]
+other = "CLI とサーバーを同じ qalum リリースにしてください"
+
+# --- messages printed by the packages below the commands ---
+
+["connect.established.server"]
+other = "サーバー   {{.Name}} ({{.Host}})"
+
+["connect.established.appTaken"]
+other = "アプリ     {{.Requested}} {{.Arrow}} {{.Allocated}}   {{.Warn}} {{.Requested}} はすでに使われています"
+
+["connect.established.app"]
+other = "アプリ     {{.Allocated}}"
+
+["connect.established.public"]
+other = "公開URL    {{.Public}}"
+
+["connect.established.forward"]
+other = "転送先     {{.Arrow}} {{.Proto}}://127.0.0.1:{{.Port}}"
+
+["connect.established.detached"]
+other = "接続済み {{.Dot}} バックグラウンド {{.Dot}} qalum ps"
+
+["connect.established.attached"]
+other = "接続済み {{.Dot}} フォアグラウンド {{.Dot}} Ctrl-C でトンネルを閉じます"
+
+["connect.publicWarning"]
+other = "アップストリームは現在公開されています。URL を知っている人は誰でもアクセスできます"
+
+["upstream.reachability"]
+other = "⚠  アップストリームは現在公開されています。URL を知っている人は誰でもアクセスできます"
+
+["upstream.unresolved"]
+other = "⚠  {{.Host}} を名前解決できません。トンネルは到達に失敗します"
+
+["upstream.otherHost"]
+other = "⚠  {{.Ip}} へ転送します — このマシン以外のホストです"
+
+["upstream.metadata"]
+other = "⚠  {{.Ip}} はクラウドのメタデータエンドポイントです。公開すると URL を知る人に\n     このマシンのインスタンス資格情報が渡ってしまいます"
+
+["upstream.linkLocal"]
+other = "⚠  {{.Ip}} はリンクローカルアドレスです。これらはクラウドのメタデータサービスを提供し、\n     認証なしでこのマシンの資格情報を渡します"
+
+["login.announce.open"]
+other = "このマシンを認可するには、次を開いてください:"
+
+["login.announce.fingerprint"]
+other = "ページにはキーのフィンガープリント {{.Fingerprint}} が表示されるはずです"
+
+["login.announce.noBrowser"]
+other = "ここではブラウザを開けませんでした: {{.Err}}"
+
+["login.announce.qrFailed"]
+other = "URL を QR コードにできませんでした: {{.Err}}"
+
+["login.rejected"]
+other = "登録は拒否されました"
+
+["login.expired"]
+other = "登録の期限が切れました。もう一度 login を実行してください"
+
+["cred.deviceKey.thisFor"]
+other = "このマシンのデバイスキー（{{.Id}}）、アカウント {{.Account}}"
+
+["login.account"]
+other = "このマシンは {{.Account}} として動作します。開くトンネルはすべてこのアカウントの名前で記録されます。"
+
+["login.accountHint"]
+other = "自分のアカウントでなければ、'qalum logout {{.Server}}' を実行してください。サーバーでキーを失効させ、ここから削除します。"
+
+["login.accountUnknown"]
+other = "このマシンがどのアカウントに紐づいたか確認できませんでした: {{.Err}}"
+
+["login.confirm.prompt"]
+other = "このログインを承認したアカウントは確認コードを求めています。\nブラウザに表示されたコードを入力してください:"
+
+["login.confirm.mismatch"]
+other = "コードが一致しません（残り {{.Left}} 回）。"
+
+["login.confirm.exhausted"]
+other = "残りの試行回数がありません。ログインは拒否されました。qalum login をやり直してください"
+
+["login.confirm.noInput"]
+other = "確認コードが入力されませんでした。qalum login をやり直してください"
+
+["login.failed"]
+other = "サーバーがこのログインを完了できませんでした。qalum login をやり直してください"
+
+["login.poll.retrying"]
+other = "サーバーに一時的に接続できません（{{.Err}}）。承認を引き続き待っています"
+
+["login.gone"]
+other = "サーバーにこのログインがもうありません（再起動した可能性があります）。qalum login をやり直してください"
+
+["login.keyRefused"]
+other = "サーバーは承認したばかりのキーを拒否しました（承認ページですぐに失効された可能性があります）。このマシンはログインしておらず、以前のキー（あれば）は変更されていません"
+
+["error.missingInput"]
+other = "必須オプションが不足しています: {{.What}}"
+
+["error.destructiveWithoutForce"]
+other = "--force なしでは {{.What}} を実行しません（非対話モード）"
+
+["error.serverExists"]
+other = "{{.Name}} という名前のサーバーはすでにあります"
+
+["error.connectionExists"]
+other = "{{.Name}} という名前の接続はすでにあります"
+
+["help.tpl.default"]
+other = "既定値"
+
+["connection.add.promptPort"]
+other = "転送先のローカルポート（--service-port）:"
+
+["connection.add.invalidPort"]
+other = "{{.Value}} はポートではありません。1 から 65535 の数字を入力してください"
+
+["connection.remove.prompt"]
+other = "ローカル接続 {{.Name}} を削除しますか？"
+
+["server.remove.prompt"]
+other = "保存済みのサーバー {{.Name}} を削除しますか？"
+
+["config.remove.cancelled"]
+other = "キャンセルしました。何も削除していません"
+
+["prompt.notListed"]
+other = "{{.Value}} は一覧にありません。番号か名前を入力してください"
+
+["prompt.chooseConnection"]
+other = "接続 [1-{{.Count}}]:"
+
+["prompt.chooseServer"]
+other = "サーバー [1-{{.Count}}]:"
+
+["prompt.chooseTunnel"]
+other = "トンネル [1-{{.Count}}]:"
+
+["prompt.noConnections"]
+other = "接続が設定されていません。qalum config connection add <name> --app <prefix> --service-port <port> で追加してください"
+
+["prompt.noServers"]
+other = "サーバーが設定されていません。qalum config server add <name> --host <host> で追加してください"
+
+["prompt.noTunnels"]
+other = "実行中のトンネルはありません"
+
+["prompt.serverName"]
+other = "新しいサーバーの名前:"
+
+["prompt.connectionName"]
+other = "新しい接続の名前:"
+
+["prompt.host"]
+other = "コントロールホスト（--host）:"
+
+["prompt.userID"]
+other = "ユーザー ID:"
+
+["prompt.role"]
+other = "ロール:"
+
+["prompt.keyID"]
+other = "デバイスキー ID:"
+
+["prompt.apiKeyID"]
+other = "API キー ID:"
+
+["admin.user.delete.prompt"]
+other = "ユーザー {{.ID}} を削除しますか？トンネルも閉じられ、元に戻せません"
+
+["admin.user.suspend.prompt"]
+other = "ユーザー {{.ID}} を停止しますか？トンネルはすぐに閉じられます"
+
+["admin.user.reject.prompt"]
+other = "{{.ID}} の登録を拒否しますか？登録は削除され、元に戻せません"
+
+["admin.role.revoke.prompt"]
+other = "ユーザー {{.ID}} のロール {{.Role}} を解除しますか？"
+
+["admin.role.delete.prompt"]
+other = "ロール {{.Role}} を削除しますか？保持しているユーザーすべてから外れ、元に戻せません"
+
+["admin.devicekey.revoke.prompt"]
+other = "ユーザー {{.ID}} のデバイスキー {{.Key}} を取り消しますか？開いているトンネルはすぐに閉じられます"
+
+["admin.apikey.revoke.prompt"]
+other = "ユーザー {{.ID}} の API キー {{.Key}} を取り消しますか？開いているトンネルはすぐに閉じられます"
+
+["admin.cancelled"]
+other = "キャンセルしました。サーバーには何も送信していません"
+
+["admin.user.modify.nothing"]
+other = "変更する項目がありません。--display-name を指定してください"
+
+["admin.role.update.nothing"]
+other = "変更する項目がありません。--name または --description を指定してください"
+
+["admin.user.setPassword.prompt"]
+other = "ユーザー {{.ID}} に新しいパスワードを設定しますか？すべての場所でコンソールからサインアウトされます"
+
+["admin.user.setPassword.mismatch"]
+other = "2 回入力したパスワードが一致しません。サーバーには何も送信していません"
+
+["admin.user.setPassword.none"]
+other = "パスワードが入力されていません。プロンプトで入力するか、stdin から渡してください"
+
+["admin.audit.archive.prompt"]
+other = "{{.Before}} より前の監査レコードをアーカイブし、監査証跡から移しますか？レコードはサーバーのアーカイブディレクトリに残ります"
+
+["admin.audit.archive.window"]
+other = "保持期間の締め切り"
+
+["admin.audit.export.truncated"]
+other = "サーバーは監査エクスポートの一部しか送らず、残りを取得する手段も返しませんでした（ページ分割エクスポートより前のサーバーです）。--since／--until を絞るか、サーバーを更新してください"
+
+["prompt.newPassword"]
+other = "新しいパスワード："
+
+["prompt.newPasswordAgain"]
+other = "新しいパスワード（確認）："
+
+["prompt.required"]
+other = "必須"
+
+["prompt.yes"]
+other = "はい"
+
+["prompt.no"]
+other = "いいえ"
+
+["error.invalidServerURL"]
+other = "{{.Value}} はサーバーのアドレスではありません。https://host[:port] の形式で、パス・クエリ・認証情報は付けられません"
+
+["error.invalidServerName"]
+other = "{{.Name}} はサーバー名に使えません。空か、空白を含んでいます"
+
+["error.serverHostTaken"]
+other = "{{.Host}} はすでにサーバー {{.Name}} として保存されています"
+
+["login.nameExisting"]
+other = "サーバー {{.Server}} は保存済みのため、--name は使えません"
+
+["login.nameInvalid"]
+other = "{{.Name}} はサーバー名に使えません。空か、空白を含んでいます"
+
+["login.nameTaken"]
+other = "{{.Name}} という名前のサーバーはすでにあります"
+
+["login.namePrompt"]
+other = "このサーバーを保存する名前 [{{.Default}}]:"
+
+["login.nameQuestion"]
+other = "このサーバーを保存する名前"
+
+["help.flag.name"]
+other = "サーバーを保存する名前。未保存のサーバーにのみ適用"
+
+["help.completion.install"]
+other = "シェルのタブ補完をインストール"
+
+["help.flag.uninstall"]
+other = "install が設定した内容を削除"
+
+["help.flag.no-descriptions"]
+other = "補完の説明を表示しない"
+
+["completion.install.detected"]
+other = "検出したシェル: {{.Shell}}（別のシェルにするには指定してください: {{.Choices}}）"
+
+["completion.install.unsupported"]
+other = "未対応のシェル {{.Shell}}。次から選んでください: {{.Choices}}"
+
+["completion.install.noShell"]
+other = "使用中のシェルを判別できません。指定してください: qalum completion install <{{.Choices}}>"
+
+["completion.install.noPowershell"]
+other = "PowerShell（pwsh または powershell）が見つからず、プロファイルの場所を特定できません"
+
+["completion.install.badBlock"]
+other = "{{.Path}} に qalum 補完ブロックの開始マーカーがありますが終了マーカーがありません。手動で修正または削除してください。何も変更していません"
+
+["completion.install.writeFailed"]
+other = "{{.Path}} に書き込めません"
+
+["completion.install.script"]
+other = "補完スクリプトを書き込みました: {{.Path}}"
+
+["completion.install.rc"]
+other = "{{.Path}} に読み込み設定を追加しました"
+
+["completion.install.done"]
+other = "完了。新しい {{.Shell}} セッションを開くとタブ補完が有効になります。"
+
+["completion.uninstall.rc"]
+other = "{{.Path}} から読み込み設定を削除しました"
+
+["completion.uninstall.script"]
+other = "{{.Path}} を削除しました"
+
+["completion.uninstall.nothing"]
+other = "{{.Shell}} に削除する内容はありません"
+
+["completion.install.notOnPath"]
+other = "警告: PATH に qalum がないため、PATH に追加するまでタブ補完は動作しません。この実行ファイルは {{.Exe}} です。{{.Dir}} を PATH に追加してください（qalum は PATH を変更していません）。"
+
+["completion.install.otherOnPath"]
+other = "警告: PATH 上の qalum は {{.Found}} で、この実行ファイル（{{.Exe}}）ではありません。タブ補完は {{.Found}} に問い合わせます。"
+
+["completion.install.addToPath"]
+other = "追加するには次を実行してください:"
+
+# --- local config and automatic ports (CD-090 … CD-099) ---
+
+["help.config.init"]
+other = "このディレクトリにディレクトリ設定を作成する"
+
+["help.config.init.flag.server"]
+other = "ディレクトリ設定に記録する保存済みサーバー"
+
+["help.config.init.flag.service-port"]
+other = "ローカルのアップストリームのポート、または auto（このディレクトリで起動したサーバーが listen しているポート）"
+
+["help.flag.service-dir"]
+other = "auto と併用: サーバーを起動する、ディレクトリ設定のルート内のサブディレクトリ"
+
+["help.flag.service-port-range"]
+other = "auto と併用: 探すポートの範囲（lo-hi）"
+
+["table.source"]
+other = "出所"
+
+["local.serverConflict"]
+other = "{{.File}} ではサーバー {{.Name}} が {{.Local}} ですが、保存済みの {{.Name}} は {{.User}} です。device key は名前で保存されるため、qalum はあなたのキーを別のアドレスには使いません。どちらかのサーバー名を変えてください。"
+
+["local.unreadable"]
+other = "ディレクトリ設定 {{.File}} を使えません: {{.Err}}"
+
+["config.localOnly"]
+other = "{{.Name}} はディレクトリ設定 {{.File}} で定義されています。変更するには --global を付けずに実行してください"
+
+["config.useShadowed"]
+other = "保存しました。ただしこのディレクトリでは、ディレクトリ設定 {{.File}} がサーバー {{.Name}} を指定しています（ディレクトリ設定の指定を変えるには --global を付けずに実行してください）"
+
+["init.created"]
+other = "{{.File}} を作成しました"
+
+["init.next"]
+other = "次に、ローカルサービスを起動してから qalum connect {{.Name}} を実行してください"
+
+["init.exists"]
+other = "ディレクトリ設定はすでにあります: {{.File}}"
+
+["init.userConfig"]
+other = "{{.File}} はユーザー設定で、ディレクトリ設定ではありません。ディレクトリ設定を置くディレクトリで config init を実行してください"
+
+["init.shadows"]
+other = "このディレクトリは {{.Root}} のディレクトリ設定の下にあります。ここから下では、そちらではなく新しい設定が使われます"
+
+["init.noServer"]
+other = "サーバーが記録されておらず、現在のサーバーもありません。--server を付けるか、先に qalum login を実行してください"
+
+["init.invalidPort"]
+other = "{{.Value}} はポートではありません。1-65535 か auto を指定してください"
+
+["init.flagsNeedName"]
+other = "--app、--service-port、--service-dir、--service-port-range は接続を表します。名前を指定してください: config init <name>"
+
+["auto.outsideLocal"]
+other = "接続 {{.Name}} の servicePort は \"auto\" ですが、これはディレクトリ設定でしか使えません（ポートはディレクトリ設定のルートで起動したサーバーの中から探します）。ポートを指定するか、接続をディレクトリ設定に移してください（そのディレクトリで --global を付けずに実行。ディレクトリ設定がなければ先に qalum config init）"
+
+["auto.badDir"]
+other = "serviceDir {{.Value}} はディレクトリ設定のルート内のディレクトリでなければなりません"
+
+["auto.badRange"]
+other = "servicePortRange {{.Value}} は 1-65535 の範囲で lo-hi と書いてください"
+
+["auto.remoteHost"]
+other = "自動ポートはこのマシン上で探しますが、serviceHost {{.Value}} は別のマシンです"
+
+["auto.onlyField"]
+other = "{{.Value}} は servicePort \"auto\" のときだけ使えます"
+
+["auto.unsupported"]
+other = "このシステムではポートを自動で探せません。servicePort にポート番号を指定してください"
+
+["auto.listFailed"]
+other = "listen 中のポートを一覧できませんでした: {{.Err}}"
+
+["auto.none"]
+other = "{{.Dir}} で起動したサーバーは listen していません。先にローカルサービスを起動してください"
+
+["auto.noneInRange"]
+other = "{{.Dir}} で起動したサーバーは {{.Range}} で listen していません。先にローカルサービスを起動してください"
+
+["auto.uninspected"]
+other = "listen 中のプロセスのうち {{.Count}} 個は調べられませんでした（別のユーザーのもの、または管理者として実行中）。サーバーがその中にあるなら、自分のユーザーで起動するか servicePort にポート番号を指定してください"
+
+["auto.choose"]
+other = "{{.Dir}} で起動したサーバーが {{.Count}} 個 listen しています。トンネルの転送先はどれですか？"
+
+["auto.many"]
+other = "{{.Dir}} で起動したサーバーが複数 listen しています:"
+
+["auto.manyHint"]
+other = "{{.File}} の serviceDir か servicePortRange で 1 つに絞るか、対話モードで実行して選んでください"
+
+["connect.established.forwardAuto"]
+other = "forward   {{.Arrow}} {{.Proto}}://{{.Addr}}   自動: pid {{.PID}} {{.Process}}、{{.Dir}}"
+
+["doctor.auto.found"]
+other = "自動: ポート {{.Port}}、pid {{.PID}} {{.Process}}、{{.Dir}} で起動"
+
+["doctor.auto.many"]
+other = "自動: {{.Dir}} で起動したサーバーが {{.Ports}} で listen しています。connect はどれを使うか尋ね、端末がなければ失敗します"
+
+["ps.status.waitingService"]
+other = "接続済み {{.Dot}} ローカルサービスを待機中"
+
+# --- inspect and replay (CD-100..CD-109) ---
+
+["inspect.notRunning"]
+other = "デーモンは実行されていません。記録されたリクエストはありません"
+
+["inspect.noSuchTunnel"]
+other = "{{.Name}} という名前のトンネルの記録はありません"
+
+["inspect.noSuchExchange"]
+other = "{{.Name}} にリクエスト #{{.ID}} はありません。記録されていないか、上限のため削除されました"
+
+["inspect.enableNotRunning"]
+other = "{{.Name}} という名前の実行中のトンネルはありません。qalum connect に --inspect を付けて開いてください"
+
+["inspect.enabled"]
+other = "{{.Name}} のリクエストの記録を開始しました"
+
+["inspect.disabled"]
+other = "{{.Name}} のリクエストの記録を停止しました。記録済みの内容は残ります"
+
+["inspect.cleared"]
+other = "{{.Name}} の記録をクリアしました"
+
+["inspect.controlsExclusive"]
+other = "--enable、--disable、--clear は別々の操作です。1 つだけ指定してください"
+
+["inspect.bodyWhich"]
+other = "--body には req か resp を指定してください"
+
+["inspect.badID"]
+other = "{{.Value}} はリクエスト番号ではありません。qalum inspect <name> の # 列の番号を指定してください"
+
+["inspect.needsID"]
+other = "--body、--raw、--curl は 1 件のリクエストに使います。番号を指定してください"
+
+["inspect.badStatus"]
+other = "{{.Value}} はステータスの絞り込みではありません。404、5xx、2xx,4xx のように指定してください"
+
+["inspect.badPort"]
+other = "ポート {{.Value}} は範囲外です"
+
+["inspect.limitsNegative"]
+other = "--inspect-max-entries と --inspect-max-mb に負の値は指定できません"
+
+["inspect.recording"]
+other = "記録中"
+
+["inspect.notRecording"]
+other = "記録していません"
+
+["inspect.fill"]
+other = "{{.Count}} 件 · {{.Bytes}}／{{.Max}}"
+
+["inspect.empty"]
+other = "まだリクエストはありません。-f を付けると届いた順に表示します"
+
+["inspect.emptyOff"]
+other = "このトンネルは記録していません。qalum inspect {{.Name}} --enable で有効にしてください"
+
+["inspect.messages"]
+other = "{{.Count}} 件"
+
+["inspect.outcome.in_flight"]
+other = "処理中"
+
+["inspect.outcome.upstream_error"]
+other = "接続不可"
+
+["inspect.outcome.unavailable"]
+other = "サーバーなし"
+
+["inspect.outcome.cancelled"]
+other = "キャンセル"
+
+["inspect.outcome.aborted"]
+other = "中断"
+
+["inspect.outcome.upgraded"]
+other = "アップグレード"
+
+["inspect.from"]
+other = "送信元 {{.Addr}}"
+
+["inspect.replayOf"]
+other = "#{{.ID}} の再送"
+
+["inspect.request"]
+other = "リクエスト"
+
+["inspect.response"]
+other = "レスポンス"
+
+["inspect.decompressed"]
+other = "{{.Enc}} から展開"
+
+["inspect.compressedRaw"]
+other = "{{.Enc}} 圧縮のため受信したまま表示"
+
+["inspect.truncated"]
+other = "{{.Size}} 中 {{.Kept}} で切り詰め"
+
+["inspect.binary"]
+other = "バイナリ、{{.Size}}（{{.Type}}）"
+
+["inspect.moreBody"]
+other = "… 残りは省略しました。--body {{.Which}} ですべて表示します"
+
+["inspect.rewritten"]
+other = "呼び出し元向けに書き換え（CD-003）："
+
+["inspect.websocket"]
+other = "WebSocket · {{.Count}} 件のメッセージ · ↑{{.In}} ↓{{.Out}}"
+
+["inspect.wsDropped"]
+other = "古いメッセージ {{.Count}} 件は保持していません"
+
+["inspect.wsClosed"]
+other = "クローズ {{.Code}} {{.Reason}}"
+
+["inspect.wsParseError"]
+other = "記録を停止しました：{{.Err}}"
+
+["inspect.curlNoBody"]
+other = "ボディがバイナリか切り詰められているため、上のコマンドには含めていません"
+
+["inspect.web.link"]
+other = "インスペクターページ（サインインリンク。{{.Seconds}} 秒間、1 回だけ有効）："
+
+["inspect.web.opened"]
+other = "ブラウザで開きました"
+
+["inspect.web.noBrowser"]
+other = "ここではブラウザを開けません。リンクを手動で開いてください"
+
+["inspect.web.portTaken"]
+other = "ポート {{.Port}} は別のプログラムが使用中です。代わりに {{.Free}} でインスペクターページを開きますか？"
+
+["inspect.web.portInUse"]
+other = "インスペクターページを開始できませんでした：ポート {{.Port}} は別のプログラムが使用中です。記録は続いており、qalum inspect で確認できます。"
+
+["inspect.web.portHint"]
+other = "qalum inspect --web --port {{.Free}}   （または ~/.qalum/config に \"inspectPort\" を設定）"
+
+["inspect.web.revoked"]
+other = "インスペクターページのセッション {{.Count}} 件をサインアウトしました"
+
+["replay.badHeader"]
+other = "{{.Value}} はヘッダーではありません。\"Name: value\" の形で指定してください"
+
+["replay.bodyFile"]
+other = "{{.File}} を読み込めません：{{.Err}}"
+
+["replay.notTruncated"]
+other = "#{{.ID}} はそのままでは再送できません。記録時にボディが切り詰められました。--body-file でボディ全体を指定してください。"
+
+["replay.notUpgrade"]
+other = "#{{.ID}} はアップグレード（WebSocket）のため再送できません"
+
+["replay.needsYes"]
+other = "{{.Method}} は冪等ではなく、確認もできません。再送するには --yes を付けてください"
+
+["replay.confirm"]
+other = "#{{.ID}} {{.Method}} → {{.Target}}（{{.Size}}）を再送しますか？{{.Method}} は冪等ではないため、副作用が繰り返される可能性があります。"
+
+["replay.cancelled"]
+other = "送信しませんでした"
+
+["replay.failed"]
+other = "アプリケーションに接続できません：{{.Err}}"
+
+["replay.original"]
+other = "元 #{{.ID}}"
+
+["replay.this"]
+other = "再送 #{{.ID}}"
+
+["replay.body"]
+other = "レスポンス"
+
+["replay.seeIt"]
+other = "詳細：{{.Command}}"
+
+["connect.established.inspect"]
+other = "inspect   有効 {{.Dot}} qalum inspect {{.Name}}"
+
+["connect.established.inspectLocal"]
+other = "inspect   有効（ディレクトリ設定より）{{.Dot}} qalum inspect {{.Name}}"
+
+["table.id"]
+other = "#"
+
+["table.time"]
+other = "時刻"
+
+["table.method"]
+other = "メソッド"
+
+["table.path"]
+other = "パス"
+
+["table.duration"]
+other = "所要時間"
+
+["table.size"]
+other = "サイズ"
+
+["help.inspect"]
+other = "トンネルが転送したリクエストを表示"
+
+["help.replay"]
+other = "記録したリクエストをアプリケーションに再送"
+
+["help.inspect.flag.json"]
+other = "JSON で出力"
+
+["help.inspect.flag.follow"]
+other = "完了した新しいリクエストを順に表示"
+
+["help.inspect.flag.status"]
+other = "指定したステータスのみ（例：5xx、404、2xx,4xx）"
+
+["help.inspect.flag.path"]
+other = "パスにこの文字列を含むものだけ"
+
+["help.inspect.flag.last"]
+other = "最新の N 件のみ"
+
+["help.inspect.flag.enable"]
+other = "実行中のトンネルのリクエストの記録を開始"
+
+["help.inspect.flag.disable"]
+other = "記録を停止（記録済みの内容は残す）"
+
+["help.inspect.flag.clear"]
+other = "記録したリクエストをすべて消去"
+
+["help.inspect.flag.body"]
+other = "ボディを 1 つだけ出力（req か resp）"
+
+["help.inspect.flag.raw"]
+other = "ボディを展開・整形せず受信したまま表示"
+
+["help.inspect.flag.curl"]
+other = "このリクエストを再送する curl コマンドを出力"
+
+["help.inspect.flag.web"]
+other = "ブラウザでインスペクターページを開く"
+
+["help.inspect.flag.revoke"]
+other = "--web と併用：すべてのブラウザをインスペクターページからサインアウト"
+
+["help.inspect.flag.no-open"]
+other = "--web と併用：ブラウザを開かずサインインリンクだけ表示"
+
+["help.inspect.flag.port"]
+other = "--web と併用：ページを開くポート（既定は inspectPort か 4653）"
+
+["help.replay.flag.yes"]
+other = "冪等でないリクエストも確認せずに送信"
+
+["help.replay.flag.json"]
+other = "JSON で出力"
+
+["help.replay.flag.method"]
+other = "このメソッドで送信"
+
+["help.replay.flag.path"]
+other = "このパス（クエリを含む）に送信"
+
+["help.replay.flag.header"]
+other = "ヘッダーを設定（\"Name: value\"、複数指定可）"
+
+["help.replay.flag.remove-header"]
+other = "このヘッダーを除外（複数指定可）"
+
+["help.replay.flag.body-file"]
+other = "このファイルをボディとして送信（- で標準入力）"
+
+["help.connect.flag.inspect"]
+other = "このトンネルのリクエストを qalum inspect 用に記録"
+
+["help.flag.inspect"]
+other = "この接続のリクエストを qalum inspect 用に記録"
+
+["help.flag.inspect-max-entries"]
+other = "保持するリクエスト数（0 は 100）"
+
+["help.flag.inspect-max-mb"]
+other = "保持するリクエストの容量（MB、0 は 32）"
+
+# --- which config a command writes (CD-093) ---
+
+["help.flag.global"]
+other = "ユーザー設定（~/.qalum/config）だけを使う（git config --global と同じ）"
+
+["help.flag.local"]
+other = "ディレクトリ設定（最も近い .qalum/config）だけを使う。ディレクトリ設定の下での書き込みはもともとここに書かれる"
+
+["help.connect.flag.global"]
+other = "新しい接続をユーザー設定（~/.qalum/config）に保存する"
+
+["help.connect.flag.local"]
+other = "新しい接続をディレクトリ設定（最も近い .qalum/config）に保存する。ディレクトリ設定の下ではこれが既定"
+
+["help.connect.flag.no-check"]
+other = "サービスポートでまだ何も待ち受けていなくても開く（ユーザー設定の接続は常にそうする）"
+
+["help.config.connection.add.flag.service-port"]
+other = "ローカルのアップストリームのポート。ディレクトリ設定では auto も使える"
+
+["help.config.connection.modify.flag.service-port"]
+other = "ローカルのアップストリームのポート。ディレクトリ設定では auto も使える"
+
+["local.none"]
+other = "{{.Dir}} とその上のディレクトリにディレクトリ設定がありません。qalum config init で作成してください"
+
+["local.askInit"]
+other = "{{.Dir}} とその上のディレクトリにディレクトリ設定がありません。ここに作成しますか（qalum config init）？"
+
+["config.userOnly"]
+other = "{{.Name}} はディレクトリ設定 {{.File}} ではなく、ユーザー設定にあります。変更するには --global を付けてください"
+
+["config.scopeExclusive"]
+other = "--global と --local は同時に指定できません"
+
+["connect.scopeWithoutSave"]
+other = "--global と --local は新しい接続の保存先を指定するものですが、今回は何も保存されません（{{.Name}} は保存済みか、--no-save が指定されています）"
+
+# --- Qalum Remote (RM-050..RM-054, RM-063) ---
+
+["help.remote"]
+other = "サーバーの Web コンソールから、このマシンの接続を開閉できるようにする"
+
+["help.remote.allow"]
+other = "ディレクトリ設定の接続をリモートで開閉できるようにする、または除外したユーザー設定の接続を戻す"
+
+["help.remote.allow.flag.local"]
+other = "このディレクトリから上にたどって見つかるディレクトリ設定にある接続"
+
+["help.remote.allow.flag.global"]
+other = "ユーザー設定（~/.qalum/config）にある接続"
+
+["help.remote.allow.flag.server"]
+other = "ユーザー設定の接続：どのサーバーに戻すか（省略時は現在のサーバー）"
+
+["help.remote.allow.flag.yes"]
+other = "ディレクトリ設定の接続を確認なしで許可する。確認できる人がいない場合は必須"
+
+["help.remote.disallow"]
+other = "ユーザー設定の接続をサーバーの Remote から除外する、またはディレクトリ設定の接続の許可を取り消す"
+
+["help.remote.disallow.flag.local"]
+other = "このディレクトリから上にたどって見つかるディレクトリ設定から許可した接続"
+
+["help.remote.disallow.flag.global"]
+other = "ユーザー設定（~/.qalum/config）の接続"
+
+["help.remote.disallow.flag.server"]
+other = "ユーザー設定の接続：どのサーバーから除外するか（省略時は現在のサーバー）"
+
+["help.remote.on"]
+other = "サーバーの Remote を有効にする。未ペアリングなら先にペアリングする"
+
+["help.remote.off"]
+other = "サーバーの Remote を無効にする。Remote が開いたトンネルは閉じ、ペアリングは残る"
+
+["help.remote.manage"]
+other = "サーバーの Web コンソールがこのマシンのユーザー設定の接続を追加・変更・削除できるようにする、またはやめる"
+
+["help.remote.status"]
+other = "ペアリング、Remote が有効か、接続状態、リモートで開閉できる接続を表示する"
+
+["help.remote.status.flag.server"]
+other = "このサーバーだけ（既定は Remote を設定したすべてのサーバー）"
+
+["help.admin.remote"]
+other = "Qalum Remote：システムの既定とペアリング済みのデバイス"
+
+["help.admin.remote.default"]
+other = "システムの既定に従うアカウントが Remote を使えるかを表示・設定"
+
+["help.admin.remote.devices"]
+other = "ペアリング済みのデバイスを一覧表示（指定時刻以降オンラインになっていないものに絞り込み可）"
+
+["help.admin.remote.devices.flag.seen-before"]
+other = "RFC3339：最後のオンラインがこれより前のデバイスだけ"
+
+["help.admin.remote.revoke"]
+other = "デバイスのペアリングを失効させ、デバイスを削除"
+
+["help.admin.user.remote"]
+other = "ユーザーが Remote を使えるかを設定：システムの既定に従う・許可・拒否"
+
+["prompt.remoteDeviceID"]
+other = "デバイス ID:"
+
+["prompt.remoteAccess"]
+other = "このユーザーの Remote:"
+
+["admin.remote.default.prompt"]
+other = "システムの既定に従うすべてのアカウントで Remote を拒否しますか？それらのペアリングはすぐに失効します"
+
+["admin.user.remote.prompt"]
+other = "ユーザー {{.ID}} の Remote を拒否しますか？ペアリングはすぐに失効します"
+
+["admin.remote.revoke.prompt"]
+other = "デバイス {{.ID}} を失効させて削除しますか？使うには再ペアリングが必要です"
+
+["admin.remote.badValue"]
+other = "{{.Value}} は使える値ではありません：{{.Allowed}}"
+
+["remote.where.global"]
+other = "ユーザー設定"
+
+["remote.where.local"]
+other = "ディレクトリ設定 {{.Dir}}"
+
+["remote.noConnection"]
+other = "{{.Where}}に {{.Name}} という接続はありません"
+
+["error.noServerChosen"]
+other = "サーバーが選ばれていません。--server を指定するか、qalum config server use で選んでください"
+
+["remote.allow.auto"]
+other = "{{.Name}} は自動ポートへ転送するため、リモートからは開けません。固定の servicePort にしてください"
+
+["remote.allow.noneAllowable"]
+other = "許可できる接続がありません。自動ポートの接続はリモート操作できません"
+
+["remote.allow.unresolved"]
+other = "{{.Host}} を名前解決できません（{{.Err}}）。許可できるのは解決できる宛先だけです"
+
+["remote.allow.forbidden"]
+other = "{{.Host}} は {{.IP}} に解決されます。これはリンクローカル、未指定、マルチキャスト、クラウドのメタデータのいずれかのアドレスで、リモート操作では開きません"
+
+["remote.allow.summary"]
+other = "Remote が有効なすべてのサーバーが、Web コンソールから {{.Name}}（{{.Where}}）を開閉できるようになります:"
+
+["remote.allow.target"]
+other = "  宛先       {{.Host}}、ポート {{.Port}}"
+
+["remote.allow.addresses"]
+other = "  アドレス   {{.Addresses}}"
+
+["remote.allow.prompt"]
+other = "許可しますか？"
+
+["remote.allow.needsYes"]
+other = "確認できる人がいません。{{.Name}} を許可するには --yes を付けてください"
+
+["remote.allow.cancelled"]
+other = "許可しませんでした。何も変更していません"
+
+["remote.allow.tooMany"]
+other = "ディレクトリ設定の接続はすでに {{.Max}} 件許可されており、これが 1 台のサーバーに出せる上限です"
+
+["remote.allow.done"]
+other = "許可しました：Remote が有効なすべてのサーバーが {{.Name}}（{{.Where}}）を開閉できます"
+
+["remote.allow.notOn"]
+other = "{{.Server}} の Remote はまだ有効ではありません。qalum remote on --server {{.Server}} で有効にしてください"
+
+["remote.allow.noneOn"]
+other = "どのサーバーでも Remote は有効ではありません。qalum remote on で有効にしてください"
+
+["remote.allow.globalDone"]
+other = "戻しました：Remote が有効な間、{{.Server}} は再び {{.Name}}（ユーザー設定）を開閉できます"
+
+["remote.allow.globalAlready"]
+other = "{{.Name}} はユーザー設定の接続で、Remote が有効な間 {{.Server}} はもともと開閉できます。許可は不要です"
+
+["remote.disallow.none"]
+other = "{{.Where}}の {{.Name}} はリモート操作を許可されていません"
+
+["remote.disallow.ambiguous"]
+other = "{{.Name}} は複数の場所で許可されています（{{.List}}）。そのディレクトリで --local を付けるか、--global で指定してください"
+
+["remote.disallow.choose"]
+other = "{{.Name}} は複数の場所で許可されています。どれを取り消しますか？"
+
+["remote.disallow.noneHere"]
+other = "取り消せるものがありません：ユーザー設定に操作できる接続はなく、ディレクトリ設定に許可した接続もありません"
+
+["remote.disallow.done"]
+other = "許可を取り消しました：どのサーバーも {{.Name}}（{{.Where}}）を開閉できなくなりました"
+
+["remote.disallow.globalDone"]
+other = "除外しました：{{.Server}} は {{.Name}}（ユーザー設定）を一覧にも出さず開きもしません。その Remote が開いたトンネルは閉じます。qalum remote allow {{.Name}} で戻せます"
+
+["remote.disallow.globalAlready"]
+other = "{{.Name}} はすでに {{.Server}} の Remote から除外されています"
+
+["remote.on.notLoggedIn"]
+other = "このマシンには {{.Server}} で承認されたデバイスキーがありません。先に qalum login {{.Server}} を実行してください"
+
+["remote.on.done"]
+other = "{{.Server}} の Remote を有効にしました。Web コンソールからユーザー設定の接続と、許可したディレクトリ設定の接続を開閉できます"
+
+["remote.on.hint"]
+other = "状態は qalum remote status --server {{.Server}} で確認できます"
+
+["remote.pair.start"]
+other = "このマシンを {{.Server}} とペアリングしています。このマシンでログインしたアカウントで Web コンソールにサインインし、確認してください:"
+
+["remote.pair.code"]
+other = "そこでこのコードを入力してください：{{.Code}}"
+
+["remote.pair.waiting"]
+other = "確認を待っています（Ctrl-C で中止）..."
+
+["remote.pair.cancelled"]
+other = "ペアリングを中止しました。何も保存していません"
+
+["remote.pair.expired"]
+other = "確認される前にペアリングの期限が切れました。もう一度 qalum remote on を実行してください"
+
+["remote.pair.revoked"]
+other = "ペアリングは Web コンソールで取り消されました"
+
+["remote.pair.badAnswer"]
+other = "ペアリングへのサーバーの応答をこの CLI は解釈できません：{{.Err}}"
+
+["remote.pair.done"]
+other = "{{.Server}} とデバイス {{.Device}} としてペアリングしました"
+
+["remote.off.done"]
+other = "{{.Server}} の Remote を無効にしました。Remote が開いたトンネルは閉じ、ペアリングは残しています"
+
+["remote.off.saved"]
+other = "{{.Server}} の Remote を無効にしました。デーモンは動いておらず、次に起動するときも無効のままです"
+
+["remote.status.none"]
+other = "このマシンでは Remote が設定されていません。qalum remote on で有効にしてください"
+
+["remote.status.off"]
+other = "Remote は無効"
+
+["remote.status.connecting"]
+other = "Remote は有効、接続中"
+
+["remote.status.connected"]
+other = "Remote は有効、{{.Since}} から接続中"
+
+["remote.status.retrying"]
+other = "Remote は有効、未接続。再試行しています"
+
+["remote.status.notRunning"]
+other = "Remote は有効。デーモンは動いておらず、次に起動したときに接続します"
+
+["remote.status.paired"]
+other = "デバイス {{.Device}} としてペアリング済み"
+
+["remote.status.unpaired"]
+other = "未ペアリング。qalum remote on --server {{.Server}} でペアリングします"
+
+["remote.status.lastError"]
+other = "最後のエラー：{{.Error}}"
+
+["remote.status.noConnections"]
+other = "開閉できる接続がありません：ユーザー設定に接続がなく、ディレクトリ設定に許可した接続もありません"
+
+["remote.status.allowed"]
+other = "操作可：{{.Name}}（{{.Where}}）-> {{.Target}}"
+
+["remote.status.excluded"]
+other = "除外中：{{.Name}}（{{.Where}}）-> {{.Target}}。qalum remote allow {{.Name}} --server {{.Server}} で戻せます"
+
+["remote.status.stale"]
+other = "許可した後に接続先が変わったか接続がなくなったため、再度許可するまでコンソールには出しません：qalum remote allow {{.Name}}"
+
+["remote.status.manageOn"]
+other = "接続の管理：有効（コンソールがユーザー設定の接続を追加・変更・削除できます）"
+
+["remote.status.manageOff"]
+other = "接続の管理：無効"
+
+["remote.manage.on"]
+other = "{{.Server}} のコンソールがこのマシンのユーザー設定の接続を追加・変更・削除できるようになりました。コンソールが保存する接続の転送先はこのマシン（localhost、127.0.0.1、::1）に限られます"
+
+["remote.manage.alreadyOn"]
+other = "{{.Server}} のコンソールはすでにこのマシンのユーザー設定の接続を追加・変更・削除できます"
+
+["remote.manage.off"]
+other = "{{.Server}} のコンソールはこのマシンの接続を追加・変更・削除できなくなりました"
+
+["remote.manage.alreadyOff"]
+other = "{{.Server}} のコンソールはすでにこのマシンの接続を追加・変更・削除できません"
+
+["remote.manage.remoteOff"]
+other = "{{.Server}} の Remote は無効です。有効にすると反映されます：qalum remote on --server {{.Server}}"
+
+["daemon.status.idleRemote"]
+other = "アイドル   カウントダウンなし。Remote が有効です"
+
+["daemon.status.idleDisabled"]
+other = "アイドル   カウントダウンなし。--no-idle-shutdown で起動されています（起動項目）"
+
+["remote.daemonTooOld"]
+other = "この設定ホームのデーモンは Remote のない古い qalum のものです"
+
+["prompt.renameConnection"]
+other = "{{.Name}} の新しい名前:"
+
+["connection.rename.done"]
+other = "接続 {{.Old}} の名前を {{.New}} に変更しました"
+
+["connection.rename.invalidName"]
+other = "{{.Name}} は接続の名前に使えません"
+
+["connection.rename.tunnelRunning"]
+other = "{{.Name}} のトンネルが実行中です。先に閉じてください：{{.Command}}"
+
+["connection.rename.shadowedByLocal"]
+other = "ディレクトリ設定 {{.File}} にも {{.Name}} という名前の接続があります。その下では、この接続ではなくそちらが使われます"
+
+["connection.rename.shadowsUser"]
+other = "ユーザー設定にも {{.Name}} という名前の接続があります。ディレクトリ設定 {{.File}} の下では、そちらではなくこの接続が使われます"
+
+["connection.rename.prepareFailed"]
+other = "名前は変更されていません：remote.json を更新できませんでした：{{.Err}}"
+
+["connection.rename.remoteFailed"]
+other = "設定の {{.Old}} は {{.New}} に変更されましたが、remote.json をすべては更新できませんでした：{{.Err}}。{{.New}} は {{.Old}} が除外されていたすべてのサーバーから除外されています。remote.json の {{.Old}} の記録は削除されていません。ディレクトリ設定の接続は qalum remote allow を実行するまで新しい名前では許可されません"
+
+["connection.rename.stateFailed"]
+other = "設定と remote.json の {{.Old}} は {{.New}} に変更されましたが、daemon-state.json を更新できませんでした：{{.Err}}。停止されたかどうかと最後に使ったサーバーは古い名前のまま残ります"
+
+# --- CLI plugins (CD-129) ---
+
+["help.tpl.pluginMark"]
+other = "* の付いたものはプラグインです（組み込みのコマンドではない、独立したプログラム）"
+
+["help.tpl.invalidPlugins"]
+other = "無効なプラグイン:"
+
+["plugin.invalid.name"]
+other = "名前は英小文字で始まり、英小文字と数字だけで構成する必要があります（^[a-z][a-z0-9]*$）"
+
+["plugin.invalid.builtin"]
+other = "組み込みのコマンドと同じ名前です"
+
+["plugin.invalid.metadataFailed"]
+other = "メタデータを取得できませんでした（{{.Command}}）：{{.Err}}"
+
+["plugin.invalid.metadataInvalid"]
+other = "メタデータが正しい JSON ではありません：{{.Err}}"
+
+["plugin.invalid.schemaVersion"]
+other = "SchemaVersion {{.Version}} には対応していません：0.x.y または 1.x.y である必要があります"
+
+["plugin.dir.relative"]
+other = "cliPluginsExtraDirs：絶対パスではないため無視しました"
+
+["plugin.dir.unreadable"]
+other = "プラグインのディレクトリを読み込めません：{{.Err}}"
+
+["plugin.dir.executable"]
+other = "qalum の実行ファイルのディレクトリがわからないため、その cli-plugins は検索しません：{{.Err}}"
+
+["plugin.runFailed"]
+other = "プラグイン {{.Name}}（{{.Path}}）を実行できませんでした：{{.Err}}"

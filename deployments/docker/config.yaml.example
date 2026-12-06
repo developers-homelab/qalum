@@ -1,0 +1,24 @@
+server:
+  listen: "127.0.0.1:18080"
+  adminListen: "127.0.0.1:18081"
+  # AUD-004: keep the database on the mounted volume. Unset, it defaults to the
+  # process working directory — inside a container that is the writable layer,
+  # so the volume stays empty and a recreate discards every credential,
+  # session and audit record.
+  dataDir: "/var/lib/qalum"
+proxy:
+  # EP-012 NOTE: this example trusts no proxy — forwardedHeaders is off and
+  # trustedProxies is unset, so X-Forwarded-* and Forwarded are ignored and the
+  # client IP is the transport peer. That is safe to copy as-is; what is NOT
+  # safe is turning forwardedHeaders on without setting trustedProxies to the
+  # address of the hop in front of THIS host. Do not copy this file to a
+  # deployment that has an edge proxy without adjusting both.
+  forwardedHeaders: false
+control:
+  host: "control.local.developers-homelab.net"
+limits:
+  maxRequestBody: 33554432
+domains:
+  - id: default
+    host: tunnel.local.developers-homelab.net
+    default: true

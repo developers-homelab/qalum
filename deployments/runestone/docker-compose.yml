@@ -1,0 +1,179 @@
+# D1 — Runestone (full local acceptance ecosystem: qalum-server + PostgreSQL 16
+# + Redis 7 + optional MySQL 8.4 behind the existing Runestone Traefik edge)
+#
+# Runestone provides:
+#   - Wildcard DNS resolution (*.tunnel.<runestone-domain> → 127.0.0.1)
+#   - mkcert wildcard TLS certificate (no ACME needed locally)
+#   - Traefik as the edge proxy (configured by runestone, not here)
+#
+# DO NOT start a separate Traefik container — the runestone environment
+# already runs one. This compose starts qalum-server together with its full
+# backing services (PostgreSQL 16 + Redis 7, plus optional MySQL 8.4 via
+# `--profile mysql`) on the project's private `default` network, and joins ONLY
+# qalum-server to the shared `runestone-network` via Traefik Docker labels.
+#
+# PREREQUISITE: bring the environment up with its own CLI first, because
+# `runestone-network` is external and runestone is what creates it.
+#
+#   runestone up          # environment: traefik, shared network, volumes
+#   runestone status      # confirm
+#   runestone down        # tear down
+#
+# Drive runestone ONLY through that CLI. Its compose project is also named
+# "runestone", so a `docker compose -p runestone down` aimed at this
+# deployment stops the operator's Traefik instead — which is why the project
+# name below is pinned to `qalum-runestone`.
+#
+# EP requirements satisfied by runestone's Traefik:
+#   EP-002: Host preservation (traefik passthrough)
+#   EP-003: idle timeout ≥ 120s (runestone traefik config)
+#   EP-004: buffering off (traefik streams by default)
+#   OBS-003: admin listener excluded (not proxied by runestone)
+#
+# EP-012 NOTE: narrow trustedProxies to the Runestone Traefik container IP:
+#
+#   EDGE=$(docker inspect runestone --format \
+#     '{{(index .NetworkSettings.Networks "runestone-network").IPAddress}}')
+#   QALUM_TRUSTED_PROXIES="$EDGE/32" docker compose up -d
+#
+# Local integration test environment variables exposed on loopback only:
+#   QALUM_TEST_POSTGRES_URL=postgres://qalum:qalum@127.0.0.1:25432/qalum?sslmode=disable
+#   QALUM_TEST_REDIS_URL=redis://:qalumredis@127.0.0.1:26379/1
+#   QALUM_TEST_MYSQL_URL=mysql://root:qalumroot@127.0.0.1:23306/qalum   # with --profile mysql
+#
+# To run qalum-server against SQLite / in-memory cache instead, clear the URLs:
+#   QALUM_DATABASE_URL="" QALUM_CACHE_URL="" docker compose up -d
+#
+# TLS NOTE: the wildcard cert Runestone issues covers ONE label (*.<domain>).
+# Issue the second certificate for the Tunnel Domain and trust the root CA:
+#   runestone certs create tunnel.local.developers-homelab.net
+#   runestone certs install
+
+name: qalum-runestone
+
+services:
+  qalum-postgres:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: "${QALUM_POSTGRES_USER:-qalum}"
+      POSTGRES_PASSWORD: "${QALUM_POSTGRES_PASSWORD:-qalum}"
+      POSTGRES_DB: "${QALUM_POSTGRES_DB:-qalum}"
+    ports:
+      - "127.0.0.1:${QALUM_PG_PORT:-25432}:5432"
+    volumes:
+      - qalum-pgdata:/var/lib/postgresql/data
+    networks:
+      - default
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 3s
+      retries: 15
+
+  qalum-redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    command: ["redis-server", "--requirepass", "${QALUM_REDIS_PASSWORD:-qalumredis}", "--appendonly", "yes"]
+    ports:
+      - "127.0.0.1:${QALUM_REDIS_PORT:-26379}:6379"
+    volumes:
+      - qalum-redisdata:/data
+    networks:
+      - default
+    healthcheck:
+      test: ["CMD", "redis-cli", "-a", "${QALUM_REDIS_PASSWORD:-qalumredis}", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 15
+
+  # Optional MySQL 8.4 backing service for cross-database integration tests:
+  #   docker compose --profile mysql up -d
+  qalum-mysql:
+    profiles: ["mysql"]
+    image: mysql:8.4
+    restart: unless-stopped
+    command:
+      - --character-set-server=utf8mb4
+      - --collation-server=utf8mb4_bin
+    environment:
+      MYSQL_ROOT_PASSWORD: "${QALUM_MYSQL_ROOT_PASSWORD:-qalumroot}"
+      MYSQL_DATABASE: "${QALUM_MYSQL_DB:-qalum}"
+      MYSQL_USER: "${QALUM_MYSQL_USER:-qalum}"
+      MYSQL_PASSWORD: "${QALUM_MYSQL_PASSWORD:-qalum}"
+    ports:
+      - "127.0.0.1:${QALUM_MYSQL_PORT:-23306}:3306"
+    volumes:
+      - qalum-mysqldata:/var/lib/mysql
+    networks:
+      - default
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -uroot -p$${MYSQL_ROOT_PASSWORD} --silent"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  qalum-server:
+    image: qalum-server:latest
+    build:
+      context: ../..
+      dockerfile: deployments/docker/Dockerfile
+    restart: unless-stopped
+    depends_on:
+      qalum-postgres:
+        condition: service_healthy
+      qalum-redis:
+        condition: service_healthy
+    expose:
+      - "18080"
+    volumes:
+      - qalum-data:/var/lib/qalum
+    environment:
+      QALUM_SERVER_CONFIG: ""
+      QALUM__SERVER__LISTEN: "0.0.0.0:18080"
+      # OBS-003: admin NOT proxied.
+      QALUM__SERVER__ADMIN_LISTEN: "127.0.0.1:18081"
+      QALUM__SERVER__DATA_DIR: "/var/lib/qalum"
+      # Full backing stack by default: PostgreSQL 16 + Redis 7 (DB 0).
+      QALUM__DATABASE__URL: "${QALUM_DATABASE_URL:-postgres://qalum:qalum@qalum-postgres:5432/qalum?sslmode=disable}"
+      QALUM__CACHE__URL: "${QALUM_CACHE_URL:-redis://:qalumredis@qalum-redis:6379/0}"
+      QALUM__PROXY__FORWARDED_HEADERS: "true"
+      QALUM__PROXY__TRUSTED_PROXIES: "${QALUM_TRUSTED_PROXIES:-172.18.0.0/16}"
+      QALUM__CONTROL__HOST: "control.local.developers-homelab.net"
+      QALUM__DOMAINS__0__ID: "default"
+      QALUM__DOMAINS__0__HOST: "tunnel.local.developers-homelab.net"
+      QALUM__DOMAINS__0__DEFAULT: "true"
+      QALUM__DOMAINS__0__RESERVED_LABELS: "www,api,admin,control"
+      # Throwaway local acceptance administrator (never use on a reachable host).
+      QALUM__SEED__USERNAME: "${QALUM_SEED_USERNAME:-admin}"
+      QALUM__SEED__PASSWORD: "${QALUM_SEED_PASSWORD:-qalumadmin@99}"
+    healthcheck:
+      test: ["CMD", "wget", "-q", "--spider", "http://127.0.0.1:18081/healthz"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    # Both `default` (private backing services: qalum-postgres, qalum-redis) and
+    # `runestone-network` (Traefik edge proxy) are required; listing networks
+    # replaces the implicit default network.
+    networks:
+      - default
+      - runestone-network
+    labels:
+      # RUN-001: runestone Traefik is an environment dependency, not a spec requirement.
+      - traefik.enable=true
+      - 'traefik.http.routers.qalum.rule=Host(`control.local.developers-homelab.net`) || HostRegexp(`^[a-z0-9-]+\.tunnel\.local\.developers-homelab\.net$`)'
+      - traefik.http.routers.qalum.entryPoints=websecure
+      - traefik.http.routers.qalum.tls=true
+      - traefik.http.routers.qalum.service=qalum
+      - traefik.http.services.qalum.loadbalancer.server.port=18080
+      - traefik.docker.network=runestone-network
+
+networks:
+  runestone-network:
+    external: true   # provided by the runestone environment
+
+volumes:
+  qalum-data:
+  qalum-pgdata:
+  qalum-redisdata:
+  qalum-mysqldata:
