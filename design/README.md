@@ -24,8 +24,10 @@ design/
 │   ├── qalum-logo-sheet.png               # 四時光影穿山甲標誌合稿
 │   ├── qalum-logo-dawn.png                # 清晨標誌稿
 │   ├── qalum-logo-day.png                 # 白天標誌稿
+│   ├── qalum-logo-day.webp                # 白天標誌輕量版（README 亮色主題）
 │   ├── qalum-logo-dusk.png                # 傍晚標誌稿
-│   └── qalum-logo-night.png               # 夜晚標誌稿
+│   ├── qalum-logo-night.png               # 夜晚標誌稿
+│   └── qalum-logo-night.webp              # 夜晚標誌輕量版（README 暗色主題）
 └── source/
     ├── burrow-master-layer.png            # 986×725 鎖定主洞穴透明底層（白底反混色抗鋸齒）
     ├── pangolin-dawn-layer.png            # 986×725 獨立穿山甲透明角色圖層（清晨・回巢）
