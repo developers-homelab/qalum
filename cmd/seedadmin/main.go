@@ -21,10 +21,7 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/developers-homelab/qalum/internal/db"
-	"github.com/developers-homelab/qalum/internal/db/migrations"
-	"github.com/developers-homelab/qalum/internal/identity"
-	"github.com/developers-homelab/qalum/internal/identity/sqlitestore"
+	"github.com/developers-homelab/qalum/internal/server"
 )
 
 func main() {
@@ -60,33 +57,8 @@ func run(args []string, stdout, stderr *os.File) error {
 	}
 
 	ctx := context.Background()
-	schema, err := migrations.Schema()
-	if err != nil {
-		return fmt.Errorf("schema: %w", err)
-	}
-	store, err := db.Open(ctx, path, schema)
-	if err != nil {
-		return fmt.Errorf("open %s: %w", path, err)
-	}
-	defer store.Close()
-
-	ps := sqlitestore.NewPrincipalStore(store.Ent)
-	pws := sqlitestore.NewPasswordStore(store.Ent)
-
-	la := identity.NewLocalAccountService(ps, pws)
-	p, err := la.CreateOrUpdateAccount(ctx, *user, pw, "Admin")
-	if err != nil {
-		return fmt.Errorf("create account: %w", err)
-	}
-
-	// AUTH-070: administration is authorised by permissions, which come from
-	// roles. Granting the role is what makes this account an administrator;
-	// there is no flag to set any more.
-	roles := sqlitestore.NewRoleStore(store.Ent)
-	for _, role := range []string{identity.RoleUser, identity.RoleAdmin} {
-		if err := roles.GrantRole(ctx, p.ID, role, ""); err != nil {
-			return fmt.Errorf("grant %s: %w", role, err)
-		}
+	if _, err := server.SeedAdminOffline(ctx, path, *user, pw, "Admin"); err != nil {
+		return fmt.Errorf("seed %s: %w", path, err)
 	}
 
 	fmt.Fprintf(stdout, "database   %s\n", path)

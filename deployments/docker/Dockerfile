@@ -18,11 +18,11 @@
 #
 # Skipping this stage produces a server that runs, serves the API, and answers
 # /console/ with a page explaining that the frontend was not built (CN-071).
-# `QALUM_RELEASE=1 go test ./internal/console/assets/` refuses such a build
+# `QALUM_RELEASE=1 go test ./internal/server/transport/console/assets/` refuses such a build
 # (CN-072), which is what a release pipeline runs.
 #
 # The working directory mirrors the repository layout, because the Vite config
-# writes to a path relative to itself (../../internal/console/assets/dist).
+# writes to a path relative to itself (../../internal/server/transport/console/assets/dist).
 # Building somewhere else would silently put the output where nothing embeds
 # it.
 #
@@ -52,10 +52,10 @@ RUN want="$(sed -n 's/^toolchain //p' go.mod)"; have="$(go env GOVERSION)"; \
     [ "$have" = "$want" ] || { echo "builder runs $have, go.mod pins $want: bump FROM golang:<version>-alpine" >&2; exit 1; }
 RUN go mod download
 COPY . .
-# The frontend build writes into internal/console/assets/dist, which go:embed
+# The frontend build writes into internal/server/transport/console/assets/dist, which go:embed
 # reads at compile time. Copied over whatever the source tree carried, so a
 # stale local build cannot end up in the image.
-COPY --from=console /src/internal/console/assets/dist ./internal/console/assets/dist
+COPY --from=console /src/internal/server/transport/console/assets/dist ./internal/server/transport/console/assets/dist
 # A version for an image built by hand, without its v, e.g. 0.2.0
 # (docs/server/README.md). The server reports it as v<version>:
 # `qalum-server -version` and its first log line. Unset, the server says what
@@ -72,7 +72,7 @@ RUN CGO_ENABLED=0 GOOS=$TARGETOS GOARCH=$TARGETARCH go build -ldflags "${VERSION
 RUN CGO_ENABLED=0 GOOS=$TARGETOS GOARCH=$TARGETARCH go build -o /seedadmin ./cmd/seedadmin
 # The release check, run where it can actually stop a bad image (CN-072). It
 # runs on the build platform, so it gets no GOOS/GOARCH.
-RUN QALUM_RELEASE=1 go test ./internal/console/assets/
+RUN QALUM_RELEASE=1 go test ./internal/server/transport/console/assets/
 
 FROM alpine:3.20 AS runtime
 RUN apk add --no-cache ca-certificates wget

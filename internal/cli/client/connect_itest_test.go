@@ -14,174 +14,99 @@ import (
 	"testing"
 	"time"
 
-	"github.com/coder/websocket"
-	"github.com/developers-homelab/qalum/internal/identity"
-	"github.com/developers-homelab/qalum/internal/server"
-	"github.com/developers-homelab/qalum/internal/server/routing"
-	"github.com/developers-homelab/qalum/pkg/protocol"
+	"github.com/developers-homelab/qalum/internal/config"
+	"github.com/developers-homelab/qalum/internal/server/foundation"
+	accesscontracts "github.com/developers-homelab/qalum/internal/server/modules/access/contracts"
+	"github.com/developers-homelab/qalum/internal/server/modules/exposure"
+	"github.com/developers-homelab/qalum/internal/server/transport/edge"
 )
 
-// stubAuthenticator accepts a fixed credential for the test's bearer token.
-type stubAuthenticator struct{ cred *identity.Credential }
-
-func (s *stubAuthenticator) AuthenticateControlChannel(ctx context.Context, r *http.Request) (*identity.Credential, error) {
-	if h := r.Header.Get("Authorization"); strings.HasPrefix(h, "Bearer good") {
-		return s.cred, nil
-	}
-	return nil, identity.ErrInvalidToken
+// stubVerifier accepts a fixed API key bearer token for CLI end-to-end tests.
+type stubVerifier struct {
+	principal accesscontracts.TunnelPrincipal
 }
 
-// TestConnectEndToEnd opens a server, dials the Control Channel, registers a
-// prefix, and serves a public GET through the tunnel to a local upstream. This
-// is the milestone-defining C3 verification: the first working tunnel.
-func TestConnectEndToEnd(t *testing.T) {
-	cred := &identity.Credential{ID: "cred-e2e", PrincipalID: "principal-e2e"}
-
-	// Local upstream the client forwards to.
-	upstream := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		w.Header().Set("Content-Type", "text/plain")
-		_, _ = w.Write([]byte("hello from upstream @ " + r.URL.Path))
-	}))
-	defer upstream.Close()
-	upPort := strings.TrimPrefix(strings.Split(upstream.URL, ":")[2], "//")
-	upstreamPort, _ := atoi(upPort)
-
-	// Server with Control Channel (authenticator + wire loop) + data plane.
-	resolver := routing.NewResolver(routing.ControlHost{Host: "control.example.com"}, []routing.Domain{
-		{ID: "default", Host: "tunnel.example.com"},
-	})
-	prefixes := routing.NewPrefixAllocator(func(p string) bool { return routing.IsReserved(p, routing.DefaultReservedLabels()) }, time.Minute, false)
-	channels := routing.NewChannelMux()
-	dp := &routing.DataPlane{Resolver: resolver, Prefixes: prefixes, MuxFor: channels.MuxFor, RespHeaderTO: 30 * time.Second}
-
-	srv := httptest.NewUnstartedServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		// Build a server on the fly and delegate — this test server uses
-		// the same mux shape as the real server for one handler.
-		if r.URL.Path == "/connect" && r.Header.Get("Upgrade") != "" {
-			// Minimal Control Channel accept with our auth + wire loop.
-			serveControlChannelForTest(t, w, r, cred, prefixes, channels)
-			return
-		}
-		// Everything else: routing via the data plane.
-		m := resolver.Resolve(r.Host)
-		if m.Kind == routing.MatchTunnel {
-			dp.ServeTunnel(m.Prefix).ServeHTTP(w, r)
-			return
-		}
-		http.Error(w, `{"error":"not_found","code":404}`, http.StatusNotFound)
-	}))
-	// Disable HTTP/2 so WebSocket upgrade on HTTP/1.1 is the path used; some
-	// hosts abort the upgraded conn under h2 negotiation.
-	srv.EnableHTTP2 = false
-	srv.Start()
-	defer srv.Close()
-
-	// Run the client tunnel in the background targeting this server.
-	ctx, cancel := context.WithCancel(context.Background())
-	defer cancel()
-	go func() {
-		err := DialAndRun(ctx, ConnectOptions{
-			ServerURL:       srv.URL, // http(s)→ws handled inside
-			Token:           "good",
-			Upstream:        Upstream{Port: upstreamPort, Protocol: "http"},
-			RequestedPrefix: "demo",
-			AcceptRandom:    false,
-		})
-		if err != nil && !strings.Contains(strings.ToLower(err.Error()), "closed") && err != errPrefixRefused {
-			t.Logf("client ended: %v", err)
-		}
-	}()
-
-	// Give the client a moment to register + allocate.
-	time.Sleep(300 * time.Millisecond)
-
-	// Now hit the public host through the same server (the data plane forwards
-	// via the tunnel's wire mux down to the client which proxies to upstream).
-	host := "demo.tunnel.example.com"
-	req, _ := http.NewRequest(http.MethodGet, srv.URL+"/hello", nil)
-	req.Host = host
-	resp, err := http.DefaultClient.Do(req)
-	if err != nil {
-		t.Fatalf("public GET: %v", err)
+func (s *stubVerifier) VerifyAPIKey(_ context.Context, bearerToken string) (accesscontracts.TunnelPrincipal, error) {
+	if strings.HasPrefix(bearerToken, "good") {
+		return s.principal, nil
 	}
-	defer resp.Body.Close()
-	body, _ := io.ReadAll(resp.Body)
-	if resp.StatusCode != 200 || !strings.Contains(string(body), "hello from upstream") {
-		t.Fatalf("expected proxied body, got %d: %s", resp.StatusCode, body)
-	}
+	return accesscontracts.TunnelPrincipal{}, accesscontracts.ErrUnauthorized
 }
 
-func serveControlChannelForTest(t testing.TB, w http.ResponseWriter, r *http.Request, cred *identity.Credential, prefixes *routing.PrefixAllocator, channels *routing.ChannelMux) {
-	t.Helper()
-	if h := r.Header.Get("Authorization"); !strings.HasPrefix(h, "Bearer good") {
-		http.Error(w, `{"error":"unauthorized","code":401}`, 401)
-		return
-	}
-	c, err := websocket.Accept(w, r, nil)
-	if err != nil {
-		return
-	}
-	defer c.CloseNow()
-	// Mirrors the production accept path. Both ends must raise the limit above
-	// the library default or a full body frame closes the channel; the real
-	// handler is covered by TestControlChannelAcceptsAFullBodyFrame.
-	c.SetReadLimit(protocol.MaxFrameBytes)
-	// Run the server-side wire loop inline (alloc + attach + deliver). Use a
-	// fresh context, NOT r.Context(): httptest cancels the request context
-	// once the HTTP handler returns (or the upgrade completes), but the WS
-	// stays open as long as we block here. Using r.Context() would abort
-	// reads/writes immediately after the upgrade on some hosts (Windows).
-	loop := server.NewChannelWireLoop(prefixes, channels, slog.Default())
-	sctx, scancel := context.WithCancel(context.Background())
-	defer scancel()
-	_ = loop.Serve(sctx, c, cred, slog.Default())
+func (s *stubVerifier) VerifyDeviceKeyChallenge(context.Context, accesscontracts.SignedRequest) (accesscontracts.TunnelPrincipal, error) {
+	return accesscontracts.TunnelPrincipal{}, accesscontracts.ErrUnauthorized
 }
 
-func atoi(s string) (int, error) {
-	n := 0
-	for _, c := range s {
-		if c < '0' || c > '9' {
-			return 0, fmt.Errorf("not int: %s", s)
-		}
-		n = n*10 + int(c-'0')
-	}
-	return n, nil
+func (s *stubVerifier) VerifyDeviceKeyHTTPRequest(context.Context, accesscontracts.SignedRequest) (accesscontracts.TunnelPrincipal, accesscontracts.Account, error) {
+	return accesscontracts.TunnelPrincipal{}, accesscontracts.Account{}, accesscontracts.ErrUnauthorized
 }
 
-// tunnelTestbed wires an upstream, a server with the data plane and Control
-// Channel, and a real client -- then returns the public URL to drive.
+func (s *stubVerifier) VerifyOwnerActive(context.Context, string) (accesscontracts.Account, error) {
+	return accesscontracts.Account{ID: s.principal.PrincipalID, Status: accesscontracts.StatusActive}, nil
+}
+
+func (s *stubVerifier) PermissionsOf(context.Context, string) (map[string]bool, error) {
+	return map[string]bool{foundation.PermTunnelsRead: true}, nil
+}
+
+func (s *stubVerifier) GetDeviceKey(context.Context, string) (accesscontracts.DeviceKey, error) {
+	return accesscontracts.DeviceKey{}, accesscontracts.ErrNotFound
+}
+
+// tunnelTestbed wires an upstream, an in-process panGOlin edge server with
+// modules/exposure, and a real CLI client -- then returns the public URL.
 func tunnelTestbed(t testing.TB, upstreamHandler http.Handler) string {
 	t.Helper()
-	cred := &identity.Credential{ID: "cred-size", PrincipalID: "principal-size"}
 
 	upstream := httptest.NewServer(upstreamHandler)
 	t.Cleanup(upstream.Close)
 	upPort := strings.TrimPrefix(strings.Split(upstream.URL, ":")[2], "//")
 	upstreamPort, _ := atoi(upPort)
 
-	resolver := routing.NewResolver(routing.ControlHost{Host: "control.example.com"}, []routing.Domain{
-		{ID: "default", Host: "tunnel.example.com"},
-	})
-	prefixes := routing.NewPrefixAllocator(
-		func(p string) bool { return routing.IsReserved(p, routing.DefaultReservedLabels()) },
-		time.Minute, false)
-	channels := routing.NewChannelMux()
-	dp := &routing.DataPlane{
-		Resolver: resolver, Prefixes: prefixes, MuxFor: channels.MuxFor,
+	cfg := config.Default()
+	cfg.Control.Host = "control.example.com"
+	cfg.Domains = []config.DomainConfig{
+		{ID: "default", Host: "tunnel.example.com", Default: true},
+	}
+	cfg.Tunnels.GracePeriod = time.Minute
+	cfg.Tunnels.RandomFallback = false
+
+	verifier := &stubVerifier{
+		principal: accesscontracts.TunnelPrincipal{
+			PrincipalID:    "principal-e2e",
+			Username:       "e2e",
+			DisplayName:    "E2E User",
+			CredentialID:   "cred-e2e",
+			CredentialKind: "api_key",
+		},
+	}
+	stack := &foundation.Stack{
+		Config: cfg,
+		Events: foundation.NewEventBus(),
+		Clock:  func() time.Time { return time.Now().UTC() },
+	}
+	expPort, livePort := exposure.WireDirect(stack, verifier, nil)
+	channels := edge.NewChannelMux()
+	dp := &edge.DataPlane{
+		Live:         livePort,
+		Channels:     channels,
 		RespHeaderTO: 30 * time.Second,
+		Logger:       slog.Default(),
 	}
 
-	srv := httptest.NewUnstartedServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.URL.Path == "/connect" && r.Header.Get("Upgrade") != "" {
-			serveControlChannelForTest(t, w, r, cred, prefixes, channels)
-			return
-		}
-		if m := resolver.Resolve(r.Host); m.Kind == routing.MatchTunnel {
-			dp.ServeTunnel(m.Prefix).ServeHTTP(w, r)
-			return
-		}
-		http.Error(w, `{"error":"not_found","code":404}`, http.StatusNotFound)
-	}))
+	edgeSrv, err := edge.New(cfg, slog.Default())
+	if err != nil {
+		t.Fatalf("edge.New: %v", err)
+	}
+	edgeSrv.SetDataPlane(dp)
+	edgeSrv.SetControlChannel(edge.ControlChannelOptions{
+		Verifier: verifier,
+		Exposure: expPort,
+		Channels: channels,
+		Logger:   slog.Default(),
+	})
+
+	srv := httptest.NewUnstartedServer(edgeSrv.PublicHandler())
 	srv.EnableHTTP2 = false
 	srv.Start()
 	t.Cleanup(srv.Close)
@@ -196,18 +121,56 @@ func tunnelTestbed(t testing.TB, upstreamHandler http.Handler) string {
 			RequestedPrefix: "demo",
 			AcceptRandom:    false,
 		})
-		fmt.Printf("CLIENT TUNNEL ENDED: err=%v ctxErr=%v\n", err, ctx.Err())
+		if err != nil && !strings.Contains(strings.ToLower(err.Error()), "closed") && err != errPrefixRefused && ctx.Err() == nil {
+			t.Logf("client ended: %v", err)
+		}
 	}()
-	time.Sleep(300 * time.Millisecond)
+
+	deadline := time.Now().Add(3 * time.Second)
+	for time.Now().Before(deadline) {
+		if live, ok := livePort.Serveable("demo"); ok && live {
+			return srv.URL
+		}
+		time.Sleep(20 * time.Millisecond)
+	}
+	t.Fatalf("tunnel prefix demo did not become live within deadline")
 	return srv.URL
 }
 
+// TestConnectEndToEnd opens a server, dials the Control Channel, registers a
+// prefix, and serves a public GET through the tunnel to a local upstream.
+func TestConnectEndToEnd(t *testing.T) {
+	base := tunnelTestbed(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "text/plain")
+		_, _ = w.Write([]byte("hello from upstream @ " + r.URL.Path))
+	}))
+
+	req, _ := http.NewRequest(http.MethodGet, base+"/hello", nil)
+	req.Host = "demo.tunnel.example.com"
+	resp, err := http.DefaultClient.Do(req)
+	if err != nil {
+		t.Fatalf("public GET: %v", err)
+	}
+	defer resp.Body.Close()
+	body, _ := io.ReadAll(resp.Body)
+	if resp.StatusCode != http.StatusOK || !strings.Contains(string(body), "hello from upstream") {
+		t.Fatalf("expected proxied body, got %d: %s", resp.StatusCode, body)
+	}
+}
+
+func atoi(s string) (int, error) {
+	n := 0
+	for _, c := range s {
+		if c < '0' || c > '9' {
+			return 0, fmt.Errorf("not int: %s", s)
+		}
+		n = n*10 + int(c-'0')
+	}
+	return n, nil
+}
+
 func TestLargeResponseSurvivesTheTunnel(t *testing.T) {
-	// LIM-002. The server chunks at MaxBodyChunk and base64 inflates that by
-	// 4/3, so with the library's default read limit any response over roughly
-	// 24 KiB produced an oversized frame -- and an oversized frame is not a
-	// failed request, it is a StatusMessageTooBig close that drops every
-	// tunnel on the channel. 1 MiB is comfortably past the old ceiling.
+	// LIM-002: 1 MiB response must survive WebSocket frame chunking.
 	const size = 1 << 20
 	base := tunnelTestbed(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/octet-stream")
@@ -231,12 +194,10 @@ func TestLargeResponseSurvivesTheTunnel(t *testing.T) {
 	if len(body) != size {
 		t.Fatalf("got %d bytes, want %d", len(body), size)
 	}
-
 }
 
 func TestLargeUploadSurvivesTheTunnel(t *testing.T) {
-	// The same ceiling in the other direction: the request body is chunked and
-	// base64-expanded on its way to the client.
+	// LIM-002: 1 MiB upload must survive WebSocket frame chunking.
 	const size = 1 << 20
 	base := tunnelTestbed(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		n, _ := io.Copy(io.Discard, r.Body)
@@ -250,7 +211,10 @@ func TestLargeUploadSurvivesTheTunnel(t *testing.T) {
 		t.Fatalf("POST: %v", err)
 	}
 	defer resp.Body.Close()
-	body, _ := io.ReadAll(resp.Body)
+	body, err := io.ReadAll(resp.Body)
+	if err != nil {
+		t.Fatalf("read body: %v", err)
+	}
 	if resp.StatusCode != http.StatusOK {
 		t.Fatalf("status = %d, want 200 (%s)", resp.StatusCode, body)
 	}

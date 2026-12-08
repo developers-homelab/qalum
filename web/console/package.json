@@ -3,7 +3,7 @@
   "private": true,
   "version": "0.9.0-dev",
   "type": "module",
-  "description": "Qalum web console. Builds into internal/console/assets/dist, which the server embeds.",
+  "description": "Qalum web console. Builds into internal/server/transport/console/assets/dist, which the server embeds.",
   "scripts": {
     "dev": "vite",
     "build": "vue-tsc --noEmit && vite build && node scripts/keep.mjs",

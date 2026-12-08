@@ -1,3 +1,7 @@
+# Local Go workspace linking panGOlin framework (never commit)
+go.work
+go.work.sum
+
 # Workflow run state (per-run, not source)
 .workflow/
 
@@ -28,8 +32,8 @@ Thumbs.db
 # Console frontend build output (CN-070/CN-071). Only .gitkeep is committed:
 # the built files are artifacts, and a repository that carries them ends up
 # reviewing minified diffs. `npm run build` in web/console writes here.
-/internal/console/assets/dist/*
-!/internal/console/assets/dist/.gitkeep
+/internal/server/transport/console/assets/dist/*
+!/internal/server/transport/console/assets/dist/.gitkeep
 /web/console/node_modules/
 /web/console/test-results/
 /web/console/playwright-report/

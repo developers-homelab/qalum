@@ -9,10 +9,13 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/developers-homelab/qalum/internal/db"
-	"github.com/developers-homelab/qalum/internal/db/migrations"
-	"github.com/developers-homelab/qalum/internal/identity"
-	"github.com/developers-homelab/qalum/internal/identity/sqlitestore"
+	dbport "github.com/pangolin-framework/pangolin/persistence/database"
+
+	"github.com/developers-homelab/qalum/internal/config"
+	"github.com/developers-homelab/qalum/internal/server/foundation"
+	"github.com/developers-homelab/qalum/internal/server/modules"
+	"github.com/developers-homelab/qalum/internal/server/modules/access"
+	accesscontracts "github.com/developers-homelab/qalum/internal/server/modules/access/contracts"
 )
 
 // capture runs the tool with args, returning stdout and stderr. The tool takes
@@ -164,24 +167,33 @@ func TestSeedAdminGrantsTheAdminRole(t *testing.T) {
 		t.Fatalf("seedadmin: %v", err)
 	}
 
-	store := openSeeded(t, filepath.Join(dir, "qalum.db"))
-	ps := sqlitestore.NewPrincipalStore(store.Ent)
-	p, err := ps.PrincipalByKey(context.Background(), "local", "admin")
+	svc := openSeeded(t, filepath.Join(dir, "qalum.db"))
+	accounts, err := svc.ListAccounts(context.Background(), accesscontracts.StatusActive)
 	if err != nil {
-		t.Fatalf("PrincipalByKey: %v", err)
+		t.Fatalf("ListAccounts: %v", err)
 	}
-	if p.Status != identity.StatusActive {
+	var p *accesscontracts.Account
+	for i := range accounts {
+		if accounts[i].Username == "admin" {
+			p = &accounts[i]
+			break
+		}
+	}
+	if p == nil {
+		t.Fatalf("seeded account admin not found in %+v", accounts)
+	}
+	if p.Status != accesscontracts.StatusActive {
 		t.Fatalf("status = %q, want active", p.Status)
 	}
 
-	perms, err := sqlitestore.NewPermissions(store.Ent).PermissionsOf(context.Background(), p.ID)
+	perms, err := svc.EffectivePermissions(context.Background(), p.ID)
 	if err != nil {
-		t.Fatalf("PermissionsOf: %v", err)
+		t.Fatalf("EffectivePermissions: %v", err)
 	}
-	for _, want := range []identity.Permission{
-		identity.PermRolesAssign, identity.PermUsersDelete, identity.PermUsersApprove,
+	for _, want := range []string{
+		foundation.PermRolesAssign, foundation.PermUsersDelete, foundation.PermUsersApprove,
 	} {
-		if !perms.Has(want) {
+		if !perms[want] {
 			t.Errorf("the seeded account does not hold %q; a fresh deployment would have no administrator", want)
 		}
 	}
@@ -197,32 +209,45 @@ func TestSeedAdminKeepsTheAdminRoleOnRerun(t *testing.T) {
 		t.Fatalf("second run: %v", err)
 	}
 
-	store := openSeeded(t, filepath.Join(dir, "qalum.db"))
-	ps := sqlitestore.NewPrincipalStore(store.Ent)
-	p, err := ps.PrincipalByKey(context.Background(), "local", "admin")
+	svc := openSeeded(t, filepath.Join(dir, "qalum.db"))
+	accounts, err := svc.ListAccounts(context.Background(), accesscontracts.StatusActive)
 	if err != nil {
-		t.Fatalf("PrincipalByKey: %v", err)
+		t.Fatalf("ListAccounts: %v", err)
 	}
-	perms, err := sqlitestore.NewPermissions(store.Ent).PermissionsOf(context.Background(), p.ID)
+	var p *accesscontracts.Account
+	for i := range accounts {
+		if accounts[i].Username == "admin" {
+			p = &accounts[i]
+			break
+		}
+	}
+	if p == nil {
+		t.Fatalf("seeded account admin not found")
+	}
+	perms, err := svc.EffectivePermissions(context.Background(), p.ID)
 	if err != nil {
-		t.Fatalf("PermissionsOf: %v", err)
+		t.Fatalf("EffectivePermissions: %v", err)
 	}
-	if !perms.Has(identity.PermRolesAssign) {
+	if !perms[foundation.PermRolesAssign] {
 		t.Fatal("re-running seedadmin took the admin role away")
 	}
 }
 
 // openSeeded reopens the database the tool wrote.
-func openSeeded(t *testing.T, path string) *db.Store {
+func openSeeded(t *testing.T, path string) accesscontracts.AccessService {
 	t.Helper()
-	schema, err := migrations.Schema()
-	if err != nil {
-		t.Fatalf("schema: %v", err)
-	}
-	store, err := db.Open(context.Background(), path, schema)
+	stack, err := foundation.Open(context.Background(), foundation.Options{
+		Config:          &config.Config{Control: config.ControlConfig{Host: "localhost"}},
+		SQLitePath:      path,
+		ExtraMigrations: modules.AllMigrations(dbport.EngineSQLite),
+	})
 	if err != nil {
 		t.Fatalf("open: %v", err)
 	}
-	t.Cleanup(func() { _ = store.Close() })
-	return store
+	t.Cleanup(func() { _ = stack.Close() })
+	svc, _, _, err := access.WireDirect(stack)
+	if err != nil {
+		t.Fatalf("WireDirect: %v", err)
+	}
+	return svc
 }

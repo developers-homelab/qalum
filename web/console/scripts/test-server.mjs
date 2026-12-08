@@ -7,14 +7,14 @@ import { dirname, extname, resolve, sep } from 'node:path'
 import { spawnSync } from 'node:child_process'
 
 const cwd = resolve(dirname(fileURLToPath(import.meta.url)), '..')
-const root = resolve(cwd, '../../internal/console/assets/dist')
+const root = resolve(cwd, '../../internal/server/transport/console/assets/dist')
 if (process.argv.includes('--build')) {
   for (const file of ['node_modules/vite/bin/vite.js', 'scripts/keep.mjs']) {
     const result = spawnSync(process.execPath, [resolve(cwd, file), ...(file.includes('vite') ? ['build'] : [])], { cwd, stdio: 'inherit' })
     if (result.status !== 0) process.exit(result.status ?? 1)
   }
 }
-const source = await readFile(resolve(cwd, '../../internal/console/spa.go'), 'utf8')
+const source = await readFile(resolve(cwd, '../../internal/server/transport/console/spa.go'), 'utf8')
 const policySource = source.match(/w\.Header\(\)\.Set\("Content-Security-Policy",([\s\S]*?)\)\s*\n/)
 if (!policySource) throw new Error('Cannot read the production Content-Security-Policy')
 const csp = [...policySource[1].matchAll(/"([^"]*)"/g)].map((match) => match[1]).join('')

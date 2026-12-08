@@ -15,7 +15,7 @@ export default defineConfig({
     alias: { '@': fileURLToPath(new URL('./src', import.meta.url)) },
   },
   build: {
-    outDir: '../../internal/console/assets/dist',
+    outDir: '../../internal/server/transport/console/assets/dist',
     emptyOutDir: true,
     modulePreload: { polyfill: false },
     // Small assets would otherwise become data: URIs in the CSS, which the

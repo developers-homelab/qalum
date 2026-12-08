@@ -12,7 +12,6 @@ import (
 	"os/signal"
 	"syscall"
 
-	"github.com/developers-homelab/qalum/internal/bootstrap"
 	"github.com/developers-homelab/qalum/internal/config"
 	"github.com/developers-homelab/qalum/internal/logging"
 	"github.com/developers-homelab/qalum/internal/server"
@@ -165,23 +164,17 @@ func main() {
 		logger.Info("configuration override", "detail", line)
 	}
 
-	srv, err := server.New(cfg, logger)
-	if err != nil {
-		logger.Error("server init failed", "error", err)
-		os.Exit(1)
-	}
-
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 
-	deps, err := bootstrap.WireResolved(ctx, resolved, srv, version)
+	app, err := server.NewApp(ctx, resolved, version, logger)
 	if err != nil {
-		logger.Error("bootstrap failed", "error", err)
+		logger.Error("server bootstrap failed", "error", err)
 		os.Exit(1)
 	}
-	defer deps.Close()
+	defer func() { _ = app.Close() }()
 
-	if err := srv.Run(ctx); err != nil {
+	if err := app.Run(ctx); err != nil {
 		logger.Error("server stopped with error", "error", err)
 		os.Exit(1)
 	}

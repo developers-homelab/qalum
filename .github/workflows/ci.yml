@@ -110,7 +110,7 @@ jobs:
                   desktop=true
                   console=true
                   ;;
-                web/console/*|internal/console/*)
+                web/console/*|internal/server/transport/console/*)
                   console=true
                   ;;
               esac
@@ -223,7 +223,7 @@ jobs:
         if: steps.scope.outputs.console == 'true'
         run: |
           (cd web/console && npm ci && npm run build)
-          QALUM_RELEASE=1 go test -count=1 ./internal/console/assets/
+          QALUM_RELEASE=1 go test -count=1 ./internal/server/transport/console/assets/
 
       - name: Docusaurus 操作手冊型別檢查與建置
         if: steps.scope.outputs.docs_site == 'true'
