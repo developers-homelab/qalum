@@ -31,7 +31,7 @@ Before printing `qalum --help` or launching a plugin, the CLI invokes the execut
 ```json
 {
   "SchemaVersion": "0.1.0",
-  "Version": "0.8.0",
+  "Version": "0.9.0",
   "ShortDescription": "Open and manage stacks from qalum-compose.yaml",
   "ShortDescriptions": {
     "en": "Open and manage stacks from qalum-compose.yaml",

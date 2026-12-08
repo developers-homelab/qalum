@@ -70,7 +70,7 @@ qalum version
 qalum --help
 ```
 
-只要看到版本號（例如 `qalum v0.8.0`），且命令清單中出現 `compose*` 與 `desktop*`（星號代表已載入的 plugin），就表示安裝圓滿成功！
+只要看到版本號（例如 `qalum v0.9.0`），且命令清單中出現 `compose*` 與 `desktop*`（星號代表已載入的 plugin），就表示安裝圓滿成功！
 
 ## 日後如何升級或解除安裝
 
@@ -78,14 +78,14 @@ qalum --help
 
 ### 升級到最新版本或指定版本
 
-重新跑一次相同的安裝指令即可原地更新。若想鎖定特定版本（例如 `v0.8.0` 或先行版 `v0.8.0-rc.1`）：
+重新跑一次相同的安裝指令即可原地更新。若想鎖定特定版本（例如 `v0.9.0` 或先行版 `v0.9.0-rc.1`）：
 
 ```powershell title="Windows PowerShell"
-$env:QALUM_VERSION='v0.8.0'; $env:QALUM_PLUGINS='desktop,compose'; irm https://developers-homelab.github.io/qalum/install.ps1 | iex
+$env:QALUM_VERSION='v0.9.0'; $env:QALUM_PLUGINS='desktop,compose'; irm https://developers-homelab.github.io/qalum/install.ps1 | iex
 ```
 
 ```bash title="macOS / Linux"
-curl -fsSL https://developers-homelab.github.io/qalum/install.sh | sh -s -- --plugins desktop,compose --version v0.8.0
+curl -fsSL https://developers-homelab.github.io/qalum/install.sh | sh -s -- --plugins desktop,compose --version v0.9.0
 ```
 
 :::tip 升級完別忘了重啟背景服務

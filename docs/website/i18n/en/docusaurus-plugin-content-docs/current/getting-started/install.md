@@ -70,7 +70,7 @@ qalum version
 qalum --help
 ```
 
-As long as you see a version number (for example, `qalum v0.8.0`) and `compose*` and `desktop*` appear in the command list (the asterisk marks a loaded plugin), your installation is ready to go!
+As long as you see a version number (for example, `qalum v0.9.0`) and `compose*` and `desktop*` appear in the command list (the asterisk marks a loaded plugin), your installation is ready to go!
 
 ## Upgrading or Uninstalling Later
 
@@ -78,14 +78,14 @@ Upgrades and uninstalls both use **the same official installer**, and you never 
 
 ### Upgrading to the latest or a specific version
 
-Re-run the same installation command to update in place. To pin a specific version (such as `v0.8.0` or a prerelease like `v0.8.0-rc.1`):
+Re-run the same installation command to update in place. To pin a specific version (such as `v0.9.0` or a prerelease like `v0.9.0-rc.1`):
 
 ```powershell title="Windows PowerShell"
-$env:QALUM_VERSION='v0.8.0'; $env:QALUM_PLUGINS='desktop,compose'; irm https://developers-homelab.github.io/qalum/install.ps1 | iex
+$env:QALUM_VERSION='v0.9.0'; $env:QALUM_PLUGINS='desktop,compose'; irm https://developers-homelab.github.io/qalum/install.ps1 | iex
 ```
 
 ```bash title="macOS / Linux"
-curl -fsSL https://developers-homelab.github.io/qalum/install.sh | sh -s -- --plugins desktop,compose --version v0.8.0
+curl -fsSL https://developers-homelab.github.io/qalum/install.sh | sh -s -- --plugins desktop,compose --version v0.9.0
 ```
 
 :::tip Remember to restart the background daemon after upgrading

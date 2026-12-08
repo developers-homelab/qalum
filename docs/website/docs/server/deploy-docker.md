@@ -19,14 +19,14 @@ ghcr.io/developers-homelab/qalum-server:<版本標籤>
 - **自動對應架構**：同一個標籤同時支援 `linux/amd64`（一般 x86 伺服器）與 `linux/arm64`（AWS Graviton、Raspberry Pi、Apple Silicon），Docker 會自動抓對版本。
 - **極致輕量**：基於 `alpine:3.20`，裡面只有 `qalum-server`、`seedadmin`、CA 憑證與 `wget`，沒有多餘的編譯工具。
 - **怎麼選版本標籤**：
-  - 正式環境建議鎖定版號，例如 **`0.8`**（自動對應 `0.8.0`）或精確修正版 **`0.8.1`**。
-  - 搶先試用測試版可用 **`0.9.0-beta.1`**。
+  - 正式環境建議鎖定版號，例如 **`0.9`**（自動對應 `0.9.0`）或精確修正版 **`0.9.1`**。
+  - 搶先試用測試版可用 **`0.10.0-beta.1`**。
 
 先拉取並驗證映像是否正常：
 
 ```bash
-docker pull ghcr.io/developers-homelab/qalum-server:0.8
-docker run --rm ghcr.io/developers-homelab/qalum-server:0.8 -version
+docker pull ghcr.io/developers-homelab/qalum-server:0.9
+docker run --rm ghcr.io/developers-homelab/qalum-server:0.9 -version
 ```
 
 ---
@@ -40,7 +40,7 @@ name: qalum-demo
 
 services:
   qalum-server:
-    image: ghcr.io/developers-homelab/qalum-server:0.8
+    image: ghcr.io/developers-homelab/qalum-server:0.9
     restart: unless-stopped
     ports:
       - "127.0.0.1:18080:18080"
@@ -155,7 +155,7 @@ services:
       retries: 15
 
   qalum-server:
-    image: ghcr.io/developers-homelab/qalum-server:0.8
+    image: ghcr.io/developers-homelab/qalum-server:0.9
     restart: unless-stopped
     depends_on:
       postgres:

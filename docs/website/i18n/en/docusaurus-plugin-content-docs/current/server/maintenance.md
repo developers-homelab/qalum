@@ -22,6 +22,10 @@ description: "Day-2 operations guide for Qalum Server: backup and safe upgrade r
 - **Back up the database before every upgrade**: Qalum database schemas only migrate forward—**an older binary will refuse to start against a newer database**. If you ever need to roll back, you must restore the pre-upgrade database backup alongside the older binary.
 - **Upgrade CLI and Server independently**: Starting with 0.7.0, clients and servers automatically negotiate the highest protocol version both support (each release remains compatible with the previous minor version), so your whole team doesn't need to upgrade on the same day.
 
+:::warning Database Schema Change When Upgrading from `v0.8.0` to `v0.9.0`
+Starting in `v0.9.0`, `qalum-server` adopts the modular **panGOlin Framework** and a new database schema—**existing `v0.8.0` databases cannot be upgraded in place**. Back up your `v0.8.0` database first, start `v0.9.0` against a fresh database or volume, and re-seed the initial administrator (existing CLI/Desktop binaries remain wire-compatible and only need to re-run `qalum login`).
+:::
+
 ### Periodically Verify Your Audit Trail Hasn't Been Tampered With
 Qalum links audit records together in a cryptographic hash chain. Schedule this check weekly or monthly:
 

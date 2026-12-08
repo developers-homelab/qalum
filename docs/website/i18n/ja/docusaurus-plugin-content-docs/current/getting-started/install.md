@@ -70,7 +70,7 @@ qalum version
 qalum --help
 ```
 
-バージョン番号（例：`qalum v0.8.0`）が表示され、コマンド一覧に `compose*` と `desktop*`（アスタリスクは読み込み済みのプラグインを意味します）が出ていれば、インストールはバッチリ完了です！
+バージョン番号（例：`qalum v0.9.0`）が表示され、コマンド一覧に `compose*` と `desktop*`（アスタリスクは読み込み済みのプラグインを意味します）が出ていれば、インストールはバッチリ完了です！
 
 ## アップデートとアンインストール
 
@@ -78,14 +78,14 @@ qalum --help
 
 ### 最新バージョンまたは指定バージョンへアップデート
 
-同じインストールコマンドをもう一度実行するだけで上書き更新できます。特定のバージョン（例：`v0.8.0` や先行版 `v0.8.0-rc.1`）に固定する場合：
+同じインストールコマンドをもう一度実行するだけで上書き更新できます。特定のバージョン（例：`v0.9.0` や先行版 `v0.9.0-rc.1`）に固定する場合：
 
 ```powershell title="Windows PowerShell"
-$env:QALUM_VERSION='v0.8.0'; $env:QALUM_PLUGINS='desktop,compose'; irm https://developers-homelab.github.io/qalum/install.ps1 | iex
+$env:QALUM_VERSION='v0.9.0'; $env:QALUM_PLUGINS='desktop,compose'; irm https://developers-homelab.github.io/qalum/install.ps1 | iex
 ```
 
 ```bash title="macOS / Linux"
-curl -fsSL https://developers-homelab.github.io/qalum/install.sh | sh -s -- --plugins desktop,compose --version v0.8.0
+curl -fsSL https://developers-homelab.github.io/qalum/install.sh | sh -s -- --plugins desktop,compose --version v0.9.0
 ```
 
 :::tip アップデート後はバックグラウンドサービスの再起動をお忘れなく
