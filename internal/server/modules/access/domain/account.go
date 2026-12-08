@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"strings"
 	"unicode"
+	"unicode/utf8"
 
 	"github.com/developers-homelab/qalum/internal/server/modules/access/contracts"
 )
@@ -52,7 +53,7 @@ func MapStatusToState(status contracts.AccountStatus) string {
 
 // ValidatePassword checks console password strength rules (CN-028).
 func ValidatePassword(password string) error {
-	if len(password) < MinPasswordLength {
+	if utf8.RuneCountInString(password) < MinPasswordLength {
 		return fmt.Errorf("%w: password must be at least %d characters", contracts.ErrInvalid, MinPasswordLength)
 	}
 	if len(password) > MaxPasswordBytes {

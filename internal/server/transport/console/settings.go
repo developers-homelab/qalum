@@ -2,11 +2,13 @@ package console
 
 import (
 	"errors"
+	"fmt"
 	"net/http"
 	"sort"
 	"strconv"
 	"strings"
 
+	"github.com/developers-homelab/qalum/internal/logging"
 	srverrors "github.com/developers-homelab/qalum/internal/server/errors"
 	"github.com/developers-homelab/qalum/internal/server/foundation"
 	accesscontracts "github.com/developers-homelab/qalum/internal/server/modules/access/contracts"
@@ -61,6 +63,9 @@ type settingListView struct {
 func (h *Handler) handleSettings(w http.ResponseWriter, r *http.Request, actor *Actor) {
 	if h.Settings == nil {
 		srverrors.WriteJSON(w, r, http.StatusNotFound, srverrors.CodeNotFound, "")
+		return
+	}
+	if !onlyKnownParams(w, r, "scope") {
 		return
 	}
 	scopeName := r.URL.Query().Get("scope")
@@ -159,7 +164,7 @@ func (h *Handler) writeSettings(w http.ResponseWriter, r *http.Request, actor *A
 	}
 	scalars := make([]settingView, 0, len(all))
 	for _, v := range all {
-		if strings.HasPrefix(v.Name, "domains.") {
+		if strings.HasPrefix(v.Name, "domains.") || strings.HasPrefix(v.Name, "identity.providers.") {
 			continue
 		}
 		if !settingVisibleFor(v, actor, scopeName) {
@@ -199,17 +204,71 @@ func (h *Handler) writeSettings(w http.ResponseWriter, r *http.Request, actor *A
 			})
 		}
 		nextIndex["domains"] = maxIdx + 1
+		domainProviders := []string{"global", "config", "default"}
 		lists = append(lists, settingListView{
 			Name:     "domains",
-			Group:    "domains",
+			Group:    "tunnels",
 			Writable: true,
 			Fields: []settingView{
-				{Name: "domains.<n>.id", Group: "domains", Kind: "string", Apply: "live", Providers: []string{"global", "config"}, Writable: true},
-				{Name: "domains.<n>.host", Group: "domains", Kind: "string", Apply: "live", Providers: []string{"global", "config"}, Writable: true},
-				{Name: "domains.<n>.default", Group: "domains", Kind: "bool", Apply: "live", Providers: []string{"global", "config"}, Writable: true},
-				{Name: "domains.<n>.reservedLabels", Group: "domains", Kind: "stringList", Apply: "live", Providers: []string{"global", "config"}, Writable: true},
+				{Name: "domains.<n>.id", Group: "tunnels", Kind: "string", Apply: "immediately", Providers: domainProviders, Writable: true, Chain: []settingLayerView{}},
+				{Name: "domains.<n>.host", Group: "tunnels", Kind: "string", Apply: "immediately", Providers: domainProviders, Writable: true, Chain: []settingLayerView{}},
+				{Name: "domains.<n>.default", Group: "tunnels", Kind: "bool", Apply: "immediately", Providers: domainProviders, Writable: true, Chain: []settingLayerView{}},
+				{Name: "domains.<n>.reservedLabels", Group: "tunnels", Kind: "list", Apply: "immediately", Providers: domainProviders, Writable: true, Chain: []settingLayerView{}},
 			},
 			Items: items,
+		})
+
+		provItems := []settingItemView{}
+		if h.Access != nil {
+			if provs, perr := h.Access.ListOIDCProviders(r.Context()); perr == nil {
+				provItems = make([]settingItemView, 0, len(provs))
+				for i, p := range provs {
+					provSource := "global"
+					if p.Source == accesscontracts.OIDCSourceConfig {
+						provSource = "config"
+					}
+					var secretSet []string
+					if p.HasSecret {
+						secretSet = []string{"clientSecret"}
+					}
+					provItems = append(provItems, settingItemView{
+						Index:     i,
+						Provider:  provSource,
+						Writable:  false,
+						SecretSet: secretSet,
+						Fields: map[string]string{
+							"id":            p.ID,
+							"issuer":        p.Issuer,
+							"clientID":      p.ClientID,
+							"scopes":        strings.Join(p.Scopes, ", "),
+							"groupsClaim":   p.GroupsClaim,
+							"allowedGroups": strings.Join(p.AllowedGroups, ", "),
+							"adminGroups":   strings.Join(p.AdminGroups, ", "),
+							"registration":  p.Registration,
+						},
+					})
+				}
+			}
+		}
+		nextIndex["identity.providers"] = len(provItems)
+		oidcProviders := []string{"global", "config", "default"}
+		lists = append(lists, settingListView{
+			Name:      "identity.providers",
+			Group:     "identity",
+			Writable:  false,
+			ManagedBy: "oidc",
+			Fields: []settingView{
+				{Name: "identity.providers.<n>.id", Group: "identity", Kind: "string", Apply: "next_sign_in", Providers: oidcProviders, Writable: false, ManagedBy: "oidc", Chain: []settingLayerView{}},
+				{Name: "identity.providers.<n>.issuer", Group: "identity", Kind: "string", Apply: "next_sign_in", Providers: oidcProviders, Writable: false, ManagedBy: "oidc", Chain: []settingLayerView{}},
+				{Name: "identity.providers.<n>.clientID", Group: "identity", Kind: "string", Apply: "next_sign_in", Providers: oidcProviders, Writable: false, ManagedBy: "oidc", Chain: []settingLayerView{}},
+				{Name: "identity.providers.<n>.clientSecret", Group: "identity", Kind: "string", Apply: "next_sign_in", Providers: oidcProviders, Secret: true, Writable: false, ManagedBy: "oidc", Chain: []settingLayerView{}},
+				{Name: "identity.providers.<n>.scopes", Group: "identity", Kind: "list", Apply: "next_sign_in", Providers: oidcProviders, Writable: false, ManagedBy: "oidc", Chain: []settingLayerView{}},
+				{Name: "identity.providers.<n>.groupsClaim", Group: "identity", Kind: "string", Apply: "next_sign_in", Providers: oidcProviders, Writable: false, ManagedBy: "oidc", Chain: []settingLayerView{}},
+				{Name: "identity.providers.<n>.allowedGroups", Group: "identity", Kind: "list", Apply: "next_sign_in", Providers: oidcProviders, Writable: false, ManagedBy: "oidc", Chain: []settingLayerView{}},
+				{Name: "identity.providers.<n>.adminGroups", Group: "identity", Kind: "list", Apply: "next_sign_in", Providers: oidcProviders, Writable: false, ManagedBy: "oidc", Chain: []settingLayerView{}},
+				{Name: "identity.providers.<n>.registration", Group: "identity", Kind: "enum", Enum: []string{"", "approval", "auto", "disabled"}, Apply: "next_sign_in", Providers: oidcProviders, Writable: false, ManagedBy: "oidc", Chain: []settingLayerView{}},
+			},
+			Items: provItems,
 		})
 	}
 
@@ -248,59 +307,51 @@ func (h *Handler) handleSetSettings(w http.ResponseWriter, r *http.Request, acto
 
 	// Separate domain list mutations from scalar settings.
 	domainOps := map[int]map[string]*string{}
-	var scalarNames []string
+	batch := accesscontracts.SettingsBatchRequest{}
 	for _, name := range names {
-		if idx, field, ok := parseDomainSettingKey(name); ok {
+		if strings.HasPrefix(name, "domains.") {
+			idx, field, ok := parseDomainSettingKey(name)
+			if !ok {
+				h.writeSettingWriteError(w, r, name, accesscontracts.ErrSettingUnknown)
+				return
+			}
 			if domainOps[idx] == nil {
 				domainOps[idx] = map[string]*string{}
 			}
 			domainOps[idx][field] = req.Values[name]
 		} else {
-			scalarNames = append(scalarNames, name)
+			batch.Scalars = append(batch.Scalars, accesscontracts.SettingBatchScalar{
+				Name:  name,
+				Value: req.Values[name],
+			})
 		}
 	}
 
-	// Process domain list updates first.
 	if len(domainOps) > 0 {
 		if scopeName != scopeGlobal || !actor.Can(foundation.PermSettingsWrite) {
-			srverrors.WriteJSON(w, r, http.StatusForbidden, srverrors.CodeForbidden, "you cannot change domains here")
+			h.writeSettingWriteError(w, r, "domains", accesscontracts.ErrForbidden)
 			return
 		}
-		if !h.applyDomainSettingOps(w, r, actor, domainOps) {
+		parsedDomains, ok := h.buildDomainBatchOps(w, r, domainOps)
+		if !ok {
 			return
 		}
+		batch.Domains = parsedDomains
 	}
 
-	// Process scalar setting updates/resets.
-	for _, name := range scalarNames {
-		valPtr := req.Values[name]
-		var err error
-		if valPtr == nil {
-			_, err = h.Settings.Reset(r.Context(), actor.Account.ID, scopeName, targetID, name)
-		} else {
-			_, err = h.Settings.Set(r.Context(), actor.Account.ID, scopeName, targetID, name, *valPtr)
-		}
-		if err != nil {
-			h.writeSettingWriteError(w, r, name, err)
-			return
-		}
-		if h.Access != nil {
-			detail := map[string]any{"actor_id": actor.Account.ID, "scope": scopeName, "name": name}
-			if valPtr == nil {
-				detail["cleared"] = true
-			}
-			_ = h.Access.RecordAudit(r.Context(), targetID, "", "setting_changed", detail)
-		}
+	if err := h.Settings.ApplyBatch(r.Context(), actor.Account.ID, scopeName, targetID, batch); err != nil {
+		h.writeSettingWriteError(w, r, "", err)
+		return
 	}
 
 	h.writeSettings(w, r, actor, scopeName)
 }
 
-func (h *Handler) applyDomainSettingOps(w http.ResponseWriter, r *http.Request, actor *Actor, ops map[int]map[string]*string) bool {
+func (h *Handler) buildDomainBatchOps(w http.ResponseWriter, r *http.Request, ops map[int]map[string]*string) ([]accesscontracts.SettingBatchDomain, bool) {
 	existing, err := h.Settings.ListDomains(r.Context())
 	if err != nil {
 		h.internal(w, r, "list domains", err)
-		return false
+		return nil, false
 	}
 	byIdx := map[int]accesscontracts.SettingDomain{}
 	for _, d := range existing {
@@ -313,84 +364,135 @@ func (h *Handler) applyDomainSettingOps(w http.ResponseWriter, r *http.Request, 
 	}
 	sort.Ints(indices)
 
+	out := make([]accesscontracts.SettingBatchDomain, 0, len(indices))
 	for _, idx := range indices {
 		fields := ops[idx]
 		cur, exists := byIdx[idx]
+		domKey := fmt.Sprintf("domains.%d", idx)
 		if exists && cur.Locked {
-			srverrors.WriteJSON(w, r, http.StatusConflict, srverrors.CodeConflict,
-				"the deployment's configuration sets this item; change it there")
-			return false
+			lockedKey := domKey
+			if _, ok := fields["host"]; ok {
+				lockedKey = domKey + ".host"
+			} else {
+				for _, f := range []string{"id", "default", "reservedLabels"} {
+					if _, ok := fields[f]; ok {
+						lockedKey = domKey + "." + f
+						break
+					}
+				}
+			}
+			h.writeSettingWriteError(w, r, lockedKey, accesscontracts.ErrSettingLocked)
+			return nil, false
 		}
-		allNil := true
-		for _, v := range fields {
-			if v != nil {
-				allNil = false
-				break
+
+		hostPtr, hasHost := fields["host"]
+		if hasHost && hostPtr == nil {
+			allNil := true
+			for _, v := range fields {
+				if v != nil {
+					allNil = false
+					break
+				}
 			}
-		}
-		if allNil {
-			if !exists {
-				continue
+			if !allNil {
+				h.writeSettingWriteError(w, r, domKey+".host",
+					fmt.Errorf("%w: domain host is required", accesscontracts.ErrInvalid))
+				return nil, false
 			}
-			if h.Live != nil && h.Live.Count() > 0 {
-				srverrors.WriteJSON(w, r, http.StatusBadRequest, srverrors.CodeBadRequest,
-					"a tunnel domain cannot be removed while tunnels are open")
-				return false
+			if exists && h.Live != nil && h.Live.Count() > 0 {
+				h.writeSettingWriteError(w, r, domKey,
+					fmt.Errorf("%w: a tunnel domain cannot be removed while tunnels are open", accesscontracts.ErrInvalid))
+				return nil, false
 			}
-			if err := h.Settings.DeleteDomain(r.Context(), actor.Account.ID, idx); err != nil {
-				h.writeSettingWriteError(w, r, "domains", err)
-				return false
-			}
+			out = append(out, accesscontracts.SettingBatchDomain{Index: idx, Delete: true})
 			continue
 		}
 
-		host := cur.Host
-		isDef := cur.Default
-		reserved := cur.ReservedLabels
-		if p, ok := fields["host"]; ok && p != nil {
-			host = strings.TrimSpace(*p)
+		op := accesscontracts.SettingBatchDomain{Index: idx}
+		if p, ok := fields["id"]; ok {
+			v := ""
+			if p != nil {
+				v = strings.TrimSpace(*p)
+			}
+			op.ID = &v
 		}
-		if p, ok := fields["default"]; ok && p != nil {
-			isDef = strings.EqualFold(strings.TrimSpace(*p), "true")
+		if hasHost {
+			v := strings.TrimSpace(*hostPtr)
+			op.Host = &v
 		}
-		if p, ok := fields["reservedLabels"]; ok && p != nil {
-			reserved = nil
-			for _, tok := range strings.Split(*p, ",") {
-				if t := strings.TrimSpace(tok); t != "" {
-					reserved = append(reserved, t)
+		if p, ok := fields["default"]; ok {
+			if p == nil {
+				f := false
+				op.Default = &f
+			} else {
+				switch strings.ToLower(strings.TrimSpace(*p)) {
+				case "true":
+					t := true
+					op.Default = &t
+				case "false":
+					f := false
+					op.Default = &f
+				default:
+					h.writeSettingWriteError(w, r, domKey+".default",
+						fmt.Errorf("%w: %s.default must be true or false", accesscontracts.ErrInvalid, domKey))
+					return nil, false
 				}
 			}
 		}
-		if exists {
-			if _, err := h.Settings.UpdateDomain(r.Context(), actor.Account.ID, idx, host, isDef, reserved); err != nil {
-				h.writeSettingWriteError(w, r, "domains", err)
-				return false
+		if p, ok := fields["reservedLabels"]; ok {
+			labels := []string{}
+			if p != nil {
+				for _, tok := range strings.Split(*p, ",") {
+					if t := strings.TrimSpace(tok); t != "" {
+						labels = append(labels, t)
+					}
+				}
 			}
-		} else {
-			if _, err := h.Settings.AddDomain(r.Context(), actor.Account.ID, host, isDef, reserved); err != nil {
-				h.writeSettingWriteError(w, r, "domains", err)
-				return false
-			}
+			op.ReservedLabels = &labels
 		}
+		out = append(out, op)
 	}
-	return true
+	return out, true
+}
+
+func (h *Handler) writeSettingErrorJSON(w http.ResponseWriter, r *http.Request, status int, code srverrors.ErrorCode, msg, settingName string) {
+	reqID := logging.CorrelationFrom(r.Context())
+	w.Header().Set("X-Qalum-Request-Id", reqID)
+	body := map[string]any{
+		"error":   code,
+		"code":    status,
+		"message": msg,
+	}
+	if reqID != "" {
+		body["request_id"] = reqID
+	}
+	if settingName != "" {
+		body["setting"] = settingName
+	}
+	writeJSON(w, status, body)
 }
 
 func (h *Handler) writeSettingWriteError(w http.ResponseWriter, r *http.Request, name string, err error) {
+	var swe *accesscontracts.SettingWriteError
+	if errors.As(err, &swe) && swe.Setting != "" {
+		name = swe.Setting
+	}
 	switch {
 	case errors.Is(err, accesscontracts.ErrSettingUnknown):
-		srverrors.WriteJSON(w, r, http.StatusBadRequest, srverrors.CodeBadRequest, "no setting named "+name)
+		h.writeSettingErrorJSON(w, r, http.StatusBadRequest, srverrors.CodeBadRequest, "no setting named "+name, name)
 	case errors.Is(err, accesscontracts.ErrSettingManagedByFeature):
-		srverrors.WriteJSON(w, r, http.StatusBadRequest, srverrors.CodeBadRequest, name+" is managed on its own page")
+		h.writeSettingErrorJSON(w, r, http.StatusBadRequest, srverrors.CodeBadRequest, name+" is managed on its own page", name)
 	case errors.Is(err, accesscontracts.ErrSettingLocked):
-		srverrors.WriteJSON(w, r, http.StatusConflict, srverrors.CodeConflict,
-			"the deployment's configuration sets this item; change it there")
+		h.writeSettingErrorJSON(w, r, http.StatusConflict, srverrors.CodeConflict,
+			"the deployment's configuration sets this item; change it there", name)
 	case errors.Is(err, accesscontracts.ErrSettingReadOnly), errors.Is(err, accesscontracts.ErrForbidden):
-		srverrors.WriteJSON(w, r, http.StatusForbidden, srverrors.CodeForbidden, "you cannot change "+name+" here")
+		h.writeSettingErrorJSON(w, r, http.StatusForbidden, srverrors.CodeForbidden, "you cannot change "+name+" here", name)
+	case errors.Is(err, accesscontracts.ErrNotFound):
+		h.writeSettingErrorJSON(w, r, http.StatusNotFound, srverrors.CodeNotFound, "no such setting item", name)
 	case errors.Is(err, accesscontracts.ErrConflict):
-		srverrors.WriteJSON(w, r, http.StatusConflict, srverrors.CodeConflict, err.Error())
+		h.writeSettingErrorJSON(w, r, http.StatusConflict, srverrors.CodeConflict, err.Error(), name)
 	case errors.Is(err, accesscontracts.ErrInvalid):
-		srverrors.WriteJSON(w, r, http.StatusBadRequest, srverrors.CodeBadRequest, err.Error())
+		h.writeSettingErrorJSON(w, r, http.StatusBadRequest, srverrors.CodeBadRequest, err.Error(), name)
 	default:
 		h.internal(w, r, "set setting "+name, err)
 	}
@@ -405,7 +507,7 @@ func parseDomainSettingKey(name string) (int, string, bool) {
 		return 0, "", false
 	}
 	idx, err := strconv.Atoi(parts[1])
-	if err != nil || idx < 0 {
+	if err != nil || idx < 0 || strconv.Itoa(idx) != parts[1] {
 		return 0, "", false
 	}
 	switch parts[2] {

@@ -14,6 +14,7 @@ import (
 
 	"github.com/coder/websocket"
 
+	"github.com/developers-homelab/qalum/internal/logging"
 	srverrors "github.com/developers-homelab/qalum/internal/server/errors"
 	accesscontracts "github.com/developers-homelab/qalum/internal/server/modules/access/contracts"
 	remotecontracts "github.com/developers-homelab/qalum/internal/server/modules/remote/contracts"
@@ -120,6 +121,9 @@ func (h *RemoteChannelHandler) handleChallenge(w http.ResponseWriter, r *http.Re
 		case errors.Is(err, remotecontracts.ErrNotFound):
 			srverrors.WriteJSON(w, r, http.StatusNotFound, srverrors.CodeNotFound,
 				"no active Remote pairing has this device id; pair again with qalum remote on")
+		case errors.Is(err, accesscontracts.ErrUnavailable):
+			h.opts.Logger.ErrorContext(r.Context(), "issue remote challenge: backing service unavailable", "error", err)
+			srverrors.WriteJSON(w, r, http.StatusServiceUnavailable, srverrors.CodeUnavailable, "")
 		default:
 			h.opts.Logger.ErrorContext(r.Context(), "issue remote challenge", "error", err)
 			srverrors.WriteJSON(w, r, http.StatusInternalServerError, srverrors.CodeInternal, "")
@@ -135,6 +139,8 @@ func (h *RemoteChannelHandler) handleChallenge(w http.ResponseWriter, r *http.Re
 
 func remoteAuthFailure(err error) (int, srverrors.ErrorCode) {
 	switch {
+	case errors.Is(err, accesscontracts.ErrUnavailable):
+		return http.StatusServiceUnavailable, srverrors.CodeUnavailable
 	case errors.Is(err, remotecontracts.ErrRemotePairingRevoked):
 		return http.StatusForbidden, "pairing_revoked"
 	case errors.Is(err, remotecontracts.ErrRemoteNotAllowed):
@@ -156,6 +162,12 @@ func (h *RemoteChannelHandler) handleConnect(w http.ResponseWriter, r *http.Requ
 		return
 	}
 	ctx := r.Context()
+	rid := logging.CorrelationFrom(ctx)
+	if rid == "" {
+		rid = logging.NewCorrelationID()
+		ctx = logging.WithCorrelation(ctx, rid)
+		r = r.WithContext(ctx)
+	}
 	peer := h.resolvePeer(r)
 	deviceID := strings.TrimSpace(r.Header.Get(protocol.HeaderRemoteDevice))
 	nonce, nerr := base64.RawURLEncoding.DecodeString(strings.TrimSpace(r.Header.Get(protocol.HeaderChallenge)))
@@ -170,10 +182,12 @@ func (h *RemoteChannelHandler) handleConnect(w http.ResponseWriter, r *http.Requ
 		status, code := remoteAuthFailure(err)
 		h.opts.Logger.InfoContext(ctx, "remote channel refused",
 			"device_id", deviceID, "status", status, "error", err.Error())
-		h.recordAudit(ctx, "", "auth_failure", map[string]any{
-			"channel": "remote", "device_id": deviceID, "reason": string(code),
-			"source": peer.Address, "trusted": peer.Trusted,
-		})
+		if !errors.Is(err, accesscontracts.ErrUnavailable) {
+			h.recordAudit(ctx, "", "auth_failure", map[string]any{
+				"channel": "remote", "device_id": deviceID, "reason": string(code),
+				"source": peer.Address, "trusted": peer.Trusted, "request_id": rid,
+			})
+		}
 		srverrors.WriteJSON(w, r, status, code, "")
 		return
 	}
@@ -198,7 +212,7 @@ func (h *RemoteChannelHandler) handleConnect(w http.ResponseWriter, r *http.Requ
 	gen := h.opts.Commands.Attach(dev.ID, dev.PrincipalID, dev.PairingVersion, handle)
 	h.recordAudit(ctx, dev.PrincipalID, "auth_success", map[string]any{
 		"channel": "remote", "device_id": dev.ID, "generation": gen,
-		"source": peer.Address, "trusted": peer.Trusted,
+		"source": peer.Address, "trusted": peer.Trusted, "request_id": rid,
 	})
 	h.opts.Logger.InfoContext(ctx, "remote channel connected",
 		"device_id", dev.ID, "principal_id", dev.PrincipalID, "generation", gen)
@@ -268,6 +282,7 @@ func (h *RemoteChannelHandler) supervise(ctx context.Context, deviceID string, p
 	defer check.Stop()
 	defer touch.Stop()
 
+	var pinging atomic.Bool
 	for {
 		select {
 		case <-ctx.Done():
@@ -277,11 +292,15 @@ func (h *RemoteChannelHandler) supervise(ctx context.Context, deviceID string, p
 				handle.closeWith(remoteStatusGoingAway, "heartbeat timeout")
 				return
 			}
-			pingCtx, cancel := context.WithTimeout(ctx, h.opts.WriteTimeout)
-			err := handle.ws.Ping(pingCtx)
-			cancel()
-			if err == nil {
-				handle.markSeen()
+			if pinging.CompareAndSwap(false, true) {
+				go func() {
+					defer pinging.Store(false)
+					pingCtx, cancel := context.WithTimeout(ctx, h.opts.WriteTimeout)
+					defer cancel()
+					if err := handle.ws.Ping(pingCtx); err == nil {
+						handle.markSeen()
+					}
+				}()
 			}
 		case <-check.C:
 			if h.opts.Auth == nil {
@@ -336,27 +355,62 @@ func (c *wsRemoteHandle) lastSeen() time.Time {
 	return time.Unix(0, c.seenUnixNano.Load())
 }
 
-func (c *wsRemoteHandle) Send(msg protocol.RemoteMessage) error {
+func (c *wsRemoteHandle) sendBounded(msg protocol.RemoteMessage, timeout time.Duration) error {
 	b, err := json.Marshal(msg)
 	if err != nil {
 		return err
 	}
 	c.writeMu.Lock()
 	defer c.writeMu.Unlock()
-	wctx, cancel := context.WithTimeout(context.Background(), c.writeTimeout)
+	if c.ws == nil {
+		return errors.New("edge: remote channel not open")
+	}
+	if timeout <= 0 {
+		timeout = c.writeTimeout
+	}
+	if timeout <= 0 {
+		timeout = defaultRemoteWriteTO
+	}
+	wctx, cancel := context.WithTimeout(context.Background(), timeout)
 	defer cancel()
 	return c.ws.Write(wctx, websocket.MessageText, b)
 }
 
+func (c *wsRemoteHandle) Send(msg protocol.RemoteMessage) error {
+	return c.sendBounded(msg, c.writeTimeout)
+}
+
 func (c *wsRemoteHandle) closeWith(code websocket.StatusCode, reason string) {
 	c.closeOnce.Do(func() {
-		if c.ws != nil {
-			_ = c.ws.Close(code, reason)
+		ws := c.ws
+		if ws == nil {
+			return
 		}
+		go func() {
+			_ = ws.Close(code, reason)
+		}()
 	})
 }
 
-func (c *wsRemoteHandle) Revoke(reason string)         { c.closeWith(remoteStatusRevoked, reason) }
+func (c *wsRemoteHandle) Revoke(reason string) {
+	c.closeOnce.Do(func() {
+		ws := c.ws
+		if ws == nil {
+			return
+		}
+		go func() {
+			to := c.writeTimeout
+			if to <= 0 || to > 2*time.Second {
+				to = 2 * time.Second
+			}
+			_ = c.sendBounded(protocol.RemoteMessage{
+				T:      protocol.RemoteRevoke,
+				Reason: reason,
+			}, to)
+			_ = ws.Close(remoteStatusRevoked, reason)
+		}()
+	})
+}
 func (c *wsRemoteHandle) Refuse(reason string)         { c.closeWith(remoteStatusRefused, reason) }
 func (c *wsRemoteHandle) Replace()                     { c.closeWith(remoteStatusReplaced, "replaced") }
 func (c *wsRemoteHandle) CloseGoingAway(reason string) { c.closeWith(remoteStatusGoingAway, reason) }

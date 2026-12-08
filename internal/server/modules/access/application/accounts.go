@@ -10,6 +10,7 @@ import (
 
 	modid "github.com/pangolin-framework/pangolin/modules/identity"
 	"github.com/pangolin-framework/pangolin/persistence/uow"
+	"github.com/pangolin-framework/pangolin/platform/ratelimit"
 	"github.com/pangolin-framework/pangolin/security/policy"
 	"github.com/pangolin-framework/pangolin/security/scope"
 
@@ -17,6 +18,16 @@ import (
 	"github.com/developers-homelab/qalum/internal/server/modules/access/contracts"
 	"github.com/developers-homelab/qalum/internal/server/modules/access/domain"
 )
+
+func mapThrottleErr(err error) error {
+	if err == nil {
+		return nil
+	}
+	if errors.Is(err, ratelimit.ErrInvalid) {
+		return fmt.Errorf("%w: %v", contracts.ErrInvalid, err)
+	}
+	return fmt.Errorf("%w: %v", contracts.ErrUnavailable, err)
+}
 
 // LoginPassword authenticates a local account with brute-force throttling.
 // Per CN-019, suspended, rejected, unknown, and wrong-password attempts all
@@ -34,14 +45,16 @@ func (s *Service) LoginPassword(ctx context.Context, identifier, password, clien
 	if sourceKey == "" {
 		sourceKey = "unknown"
 	}
-	dec, err := s.stack.LoginThrottler.Reserve(ctx, foundation.HostTenantID, identifier, sourceKey)
-	if err != nil {
-		return contracts.AuthTokens{}, err
-	}
-	if !dec.Allowed {
-		return contracts.AuthTokens{}, &contracts.ThrottledError{
-			RetryAfter: dec.RetryAfter,
-			Dimension:  dec.Dimension,
+	if s.stack.LoginThrottler != nil {
+		dec, err := s.stack.LoginThrottler.Reserve(ctx, foundation.HostTenantID, identifier, sourceKey)
+		if err != nil {
+			return contracts.AuthTokens{}, mapThrottleErr(err)
+		}
+		if !dec.Allowed {
+			return contracts.AuthTokens{}, &contracts.ThrottledError{
+				RetryAfter: dec.RetryAfter,
+				Dimension:  dec.Dimension,
+			}
 		}
 	}
 
@@ -104,7 +117,79 @@ func (s *Service) LoginPassword(ctx context.Context, identifier, password, clien
 			return contracts.AuthTokens{}, contracts.ErrUnauthorized
 		}
 	}
-	_ = s.stack.LoginThrottler.RecordSuccess(ctx, foundation.HostTenantID, identifier, sourceKey)
+	if s.stack.LoginThrottler != nil {
+		_ = s.stack.LoginThrottler.RecordSuccess(ctx, foundation.HostTenantID, identifier, sourceKey)
+	}
+	return out, nil
+}
+
+// VerifyLocalPassword verifies local account credentials with LoginThrottler
+// enforcement and Argon2id password verification without creating or revoking a
+// session or writing console_login/console_logout audits.
+func (s *Service) VerifyLocalPassword(ctx context.Context, identifier, password, clientIP string) (contracts.Account, error) {
+	if !s.LocalAccountsEnabled() {
+		return contracts.Account{}, contracts.ErrLocalAccountsDisabled
+	}
+	identifier = strings.TrimSpace(identifier)
+	if identifier == "" || password == "" {
+		return contracts.Account{}, contracts.ErrUnauthorized
+	}
+
+	sourceKey := strings.TrimSpace(clientIP)
+	if sourceKey == "" {
+		sourceKey = "unknown"
+	}
+	if s.stack.LoginThrottler != nil {
+		dec, err := s.stack.LoginThrottler.Reserve(ctx, foundation.HostTenantID, identifier, sourceKey)
+		if err != nil {
+			return contracts.Account{}, mapThrottleErr(err)
+		}
+		if !dec.Allowed {
+			return contracts.Account{}, &contracts.ThrottledError{
+				RetryAfter: dec.RetryAfter,
+				Dimension:  dec.Dimension,
+			}
+		}
+	}
+
+	sysCtx, err := s.bindSystem(ctx)
+	if err != nil {
+		return contracts.Account{}, err
+	}
+	var out contracts.Account
+	err = s.stack.UOW.Within(sysCtx, uow.Options{Mode: uow.ReadOnly}, func(work context.Context) error {
+		acc, err := s.stack.IdentityStore.FindAccountByIdentifier(work, foundation.HostTenantID, identifier)
+		if err != nil {
+			if errors.Is(err, modid.ErrNotFound) {
+				return contracts.ErrUnauthorized
+			}
+			return err
+		}
+		if acc.PasswordHash == "" {
+			return contracts.ErrUnauthorized
+		}
+		ok, verr := modid.VerifyPassword(password, acc.PasswordHash)
+		if verr != nil || !ok {
+			return contracts.ErrUnauthorized
+		}
+		switch acc.State {
+		case modid.StatePending:
+			return contracts.ErrAccountPending
+		case modid.StateSuspended:
+			return contracts.ErrAccountSuspended
+		case modid.StateActive:
+			out, err = s.mapAccountWithRoles(work, acc)
+			return err
+		default:
+			return contracts.ErrUnauthorized
+		}
+	})
+	if err != nil {
+		return contracts.Account{}, err
+	}
+	if s.stack.LoginThrottler != nil {
+		_ = s.stack.LoginThrottler.RecordSuccess(ctx, foundation.HostTenantID, identifier, sourceKey)
+	}
 	return out, nil
 }
 
@@ -225,7 +310,7 @@ func (s *Service) VerifyAccessToken(ctx context.Context, token string) (contract
 	}
 	var out contracts.Account
 	var sessionID string
-	err = s.stack.UOW.Within(sysCtx, uow.Options{Mode: uow.ReadWrite}, func(work context.Context) error {
+	err = s.stack.UOW.Within(sysCtx, uow.Options{Mode: uow.ReadOnly}, func(work context.Context) error {
 		claims, err := s.stack.Identity.AccessTokenVerifier().ParseAndVerify(work, token)
 		if err != nil {
 			return contracts.ErrUnauthorized
@@ -410,6 +495,14 @@ func (s *Service) CreateAccount(ctx context.Context, actorID string, req contrac
 	if len(rolesToGrant) == 0 {
 		rolesToGrant = []string{foundation.RoleUser}
 	}
+	for _, r := range rolesToGrant {
+		if !strings.EqualFold(strings.TrimSpace(r), foundation.RoleUser) {
+			if _, err := s.requirePerm(ctx, actorID, foundation.PermRolesAssign); err != nil {
+				return contracts.Account{}, err
+			}
+			break
+		}
+	}
 
 	var out contracts.Account
 	err = s.stack.UOW.Within(actorCtx, uow.Options{Mode: uow.ReadWrite}, func(work context.Context) error {
@@ -425,7 +518,7 @@ func (s *Service) CreateAccount(ctx context.Context, actorID string, req contrac
 			return mapIdentityErr(err)
 		}
 		for _, roleName := range rolesToGrant {
-			roleObj, err := s.stack.PolicyStore.GetRoleByName(work, foundation.HostScopeRef, roleName)
+			roleObj, err := s.stack.PolicyStore.GetRoleByName(work, foundation.HostScopeRef, strings.TrimSpace(roleName))
 			if err != nil {
 				return mapPolicyErr(err)
 			}
@@ -500,7 +593,7 @@ func (s *Service) UpdateAccount(ctx context.Context, actorID, targetID, displayN
 
 // ChangePassword updates the caller's password and revokes all sessions other than keepSessionID.
 // Returns the number of other active sessions revoked.
-func (s *Service) ChangePassword(ctx context.Context, actorID, oldPassword, newPassword, keepSessionID string) (int, error) {
+func (s *Service) ChangePassword(ctx context.Context, actorID, oldPassword, newPassword, keepSessionID, clientIP string) (int, error) {
 	if err := domain.ValidatePassword(newPassword); err != nil {
 		return 0, err
 	}
@@ -508,7 +601,31 @@ func (s *Service) ChangePassword(ctx context.Context, actorID, oldPassword, newP
 	if err != nil {
 		return 0, err
 	}
+	throttleKey := actorID
+	_ = s.stack.UOW.Within(actorCtx, uow.Options{Mode: uow.ReadOnly}, func(work context.Context) error {
+		if acc, aerr := s.stack.IdentityStore.GetAccount(work, foundation.HostTenantID, actorID); aerr == nil && acc.Username != "" {
+			throttleKey = acc.Username
+		}
+		return nil
+	})
+	sourceKey := strings.TrimSpace(clientIP)
+	if sourceKey == "" {
+		sourceKey = "unknown"
+	}
+	if s.stack.LoginThrottler != nil {
+		dec, err := s.stack.LoginThrottler.Reserve(ctx, foundation.HostTenantID, throttleKey, sourceKey)
+		if err != nil {
+			return 0, mapThrottleErr(err)
+		}
+		if !dec.Allowed {
+			return 0, &contracts.ThrottledError{
+				RetryAfter: dec.RetryAfter,
+				Dimension:  dec.Dimension,
+			}
+		}
+	}
 	var revoked int
+	var changeErr error
 	err = s.stack.UOW.Within(actorCtx, uow.Options{Mode: uow.ReadWrite}, func(work context.Context) error {
 		sessions, _ := s.stack.IdentityStore.ListSessions(work, foundation.HostTenantID, actorID)
 		now := s.now()
@@ -517,7 +634,15 @@ func (s *Service) ChangePassword(ctx context.Context, actorID, oldPassword, newP
 				revoked++
 			}
 		}
-		if _, err := s.stack.Identity.ChangePassword(work, foundation.HostTenantID, actorID, oldPassword, newPassword, keepSessionID, ""); err != nil {
+		if _, err := s.stack.Identity.ChangePassword(work, foundation.HostTenantID, actorID, oldPassword, newPassword, keepSessionID, clientIP); err != nil {
+			if errors.Is(err, modid.ErrInvalidCredentials) {
+				changeErr = contracts.ErrUnauthorized
+				_ = s.recordAuditInUOW(work, actorID, "", "password_change_failure", map[string]any{
+					"actor_id":  actorID,
+					"client_ip": clientIP,
+				})
+				return nil
+			}
 			return mapIdentityErr(err)
 		}
 		return s.recordAuditInUOW(work, actorID, "", "principal_modified", map[string]any{
@@ -527,6 +652,12 @@ func (s *Service) ChangePassword(ctx context.Context, actorID, oldPassword, newP
 	})
 	if err != nil {
 		return 0, err
+	}
+	if changeErr != nil {
+		return 0, changeErr
+	}
+	if s.stack.LoginThrottler != nil {
+		_ = s.stack.LoginThrottler.RecordSuccess(ctx, foundation.HostTenantID, throttleKey, sourceKey)
 	}
 	return revoked, nil
 }
@@ -591,7 +722,7 @@ func (s *Service) ApproveAccount(ctx context.Context, actorID, targetID string) 
 	return out, err
 }
 
-// RejectAccount rejects a pending_approval account (requires users:approve).
+// RejectAccount rejects and removes a pending_approval account (requires users:approve).
 func (s *Service) RejectAccount(ctx context.Context, actorID, targetID string) (contracts.Account, error) {
 	actorCtx, err := s.requirePerm(ctx, actorID, foundation.PermUsersApprove)
 	if err != nil {
@@ -599,20 +730,81 @@ func (s *Service) RejectAccount(ctx context.Context, actorID, targetID string) (
 	}
 	var out contracts.Account
 	err = s.stack.UOW.Within(actorCtx, uow.Options{Mode: uow.ReadWrite}, func(work context.Context) error {
-		acc, err := s.stack.Identity.RejectAccount(work, allowPermAuthorizer{base: s.stack.Authorizer, granted: foundation.PermUsersWrite}, targetID, "")
+		acc, err := s.stack.IdentityStore.GetAccount(work, foundation.HostTenantID, targetID)
 		if err != nil {
 			return mapIdentityErr(err)
 		}
-		if err := s.recordAuditInUOW(work, targetID, "", "user_rejected", map[string]any{
-			"actor_id":     actorID,
-			"display_name": acc.DisplayName,
-		}); err != nil {
-			return err
+		if acc.State != modid.StatePending {
+			return fmt.Errorf("%w: account is not pending approval", contracts.ErrInvalid)
 		}
 		out, err = s.mapAccountWithRoles(work, acc)
-		return err
+		if err != nil {
+			return err
+		}
+		out.Status = contracts.StatusRejected
+
+		pRef := scope.PrincipalRef{Kind: "user", ID: targetID}
+		roleIDs, err := s.stack.PolicyStore.PrincipalRoleIDs(work, foundation.HostScopeRef, pRef)
+		if err != nil {
+			return err
+		}
+		for _, rid := range roleIDs {
+			if err := s.stack.PolicyStore.UnassignRole(work, foundation.HostScopeRef, pRef, rid); err != nil {
+				return err
+			}
+		}
+		if err := s.meta.DeletePrincipalGrantSources(work, targetID); err != nil {
+			return err
+		}
+		userGrants, err := s.stack.PolicyStore.ListGrants(work, foundation.HostScopeRef, policy.ProviderUser, policy.PrincipalKey(pRef))
+		if err != nil {
+			return err
+		}
+		for _, g := range userGrants {
+			if err := s.stack.PolicyStore.SetGrant(work, policy.Grant{
+				Scope:       foundation.HostScopeRef,
+				Provider:    policy.ProviderUser,
+				ProviderKey: policy.PrincipalKey(pRef),
+				Permission:  g.Permission,
+				Decision:    policy.Abstain,
+			}); err != nil {
+				return err
+			}
+		}
+		links, err := s.stack.OIDCStore.ListAccountLinks(work, foundation.HostTenantID, targetID)
+		if err != nil {
+			return err
+		}
+		for _, l := range links {
+			if err := s.stack.OIDCStore.DeleteLink(work, foundation.HostTenantID, l.ProviderID, l.ExternalSubject); err != nil {
+				return err
+			}
+		}
+		if err := s.meta.DeleteAccountExternalIdentities(work, targetID); err != nil {
+			return err
+		}
+		if err := s.stack.Identity.DeleteAccount(work, allowPermAuthorizer{base: s.stack.Authorizer, granted: foundation.PermUsersWrite}, targetID); err != nil {
+			return mapIdentityErr(err)
+		}
+		return s.recordAuditInUOW(work, targetID, "", "user_rejected", map[string]any{
+			"actor_id":     actorID,
+			"display_name": acc.DisplayName,
+		})
 	})
 	return out, err
+}
+
+func (s *Service) checkLastAdminRemovalInUOW(work context.Context, targetID string) error {
+	for _, perm := range []string{foundation.PermRolesAssign, foundation.PermRolesPermissionsWrite} {
+		holders, err := s.activeHoldersOfPerm(work, perm)
+		if err != nil {
+			return err
+		}
+		if len(holders) > 0 && domain.RemainingActiveHolders(holders, targetID) == 0 {
+			return contracts.ErrLastAdmin
+		}
+	}
+	return nil
 }
 
 // SuspendAccount suspends targetID (enforcing CN-024 last-admin guard), revokes
@@ -624,16 +816,8 @@ func (s *Service) SuspendAccount(ctx context.Context, actorID, targetID, reason 
 	}
 	var out contracts.Account
 	err = s.stack.UOW.Within(actorCtx, uow.Options{Mode: uow.ReadWrite}, func(work context.Context) error {
-		holders, err := s.activeHoldersOfPerm(work, foundation.PermRolesAssign)
-		if err != nil {
+		if err := s.checkLastAdminRemovalInUOW(work, targetID); err != nil {
 			return err
-		}
-		if domain.RemainingActiveHolders(holders, targetID) == 0 {
-			for _, h := range holders {
-				if h == targetID {
-					return contracts.ErrLastAdmin
-				}
-			}
 		}
 		acc, err := s.stack.Identity.SuspendAccount(work, allowPermAuthorizer{base: s.stack.Authorizer, granted: foundation.PermUsersWrite}, targetID, strings.TrimSpace(reason))
 		if err != nil {
@@ -688,16 +872,8 @@ func (s *Service) DeleteAccount(ctx context.Context, actorID, targetID string) e
 		return err
 	}
 	err = s.stack.UOW.Within(actorCtx, uow.Options{Mode: uow.ReadWrite}, func(work context.Context) error {
-		holders, err := s.activeHoldersOfPerm(work, foundation.PermRolesAssign)
-		if err != nil {
+		if err := s.checkLastAdminRemovalInUOW(work, targetID); err != nil {
 			return err
-		}
-		if domain.RemainingActiveHolders(holders, targetID) == 0 {
-			for _, h := range holders {
-				if h == targetID {
-					return contracts.ErrLastAdmin
-				}
-			}
 		}
 
 		pRef := scope.PrincipalRef{Kind: "user", ID: targetID}
@@ -741,6 +917,9 @@ func (s *Service) DeleteAccount(ctx context.Context, actorID, targetID string) e
 				return err
 			}
 		}
+		if err := s.meta.DeleteAccountExternalIdentities(work, targetID); err != nil {
+			return err
+		}
 
 		// Revoke device keys and API keys so deleted principals cannot authenticate.
 		dKeys, err := s.stack.PubKeyStore.ListKeys(work, foundation.HostScopeRef, pRef)
@@ -779,6 +958,47 @@ func (s *Service) DeleteAccount(ctx context.Context, actorID, targetID string) e
 	}
 	foundation.Publish(s.stack.Events, ctx, contracts.PrincipalDeletedEvent{PrincipalID: targetID})
 	return nil
+}
+
+// AccountCredentialCounts returns total and revoked device-key and API-key
+// counts for targetID without requiring devicekeys:read.any or apikeys:read.any
+// (requires users:read).
+func (s *Service) AccountCredentialCounts(ctx context.Context, actorID, targetID string) (devices, revokedDevices, apiKeys, revokedAPIKeys int, err error) {
+	actorCtx, err := s.requirePerm(ctx, actorID, foundation.PermUsersRead)
+	if err != nil {
+		return 0, 0, 0, 0, err
+	}
+	err = s.stack.UOW.Within(actorCtx, uow.Options{Mode: uow.ReadOnly}, func(work context.Context) error {
+		if _, err := s.stack.IdentityStore.GetAccount(work, foundation.HostTenantID, targetID); err != nil {
+			return mapIdentityErr(err)
+		}
+		pRef := scope.PrincipalRef{Kind: "user", ID: targetID}
+		dks, err := s.stack.PubKeyStore.ListKeys(work, foundation.HostScopeRef, pRef)
+		if err != nil {
+			return err
+		}
+		devices = len(dks)
+		for _, k := range dks {
+			if k.Revoked {
+				revokedDevices++
+			}
+		}
+		aks, err := s.stack.APIKeyStore.ListByCreator(work, foundation.HostScopeRef, pRef)
+		if err != nil {
+			return err
+		}
+		apiKeys = len(aks)
+		for _, k := range aks {
+			if k.RevokedAt != nil {
+				revokedAPIKeys++
+			}
+		}
+		return nil
+	})
+	if err != nil {
+		return 0, 0, 0, 0, err
+	}
+	return devices, revokedDevices, apiKeys, revokedAPIKeys, nil
 }
 
 func mapIdentityErr(err error) error {

@@ -146,6 +146,7 @@ type serverOptions struct {
 	maxTunnelsPerID int
 	localAccounts   *bool
 	pollInterval    string
+	enableDebug     bool
 }
 
 type contractServer struct {
@@ -153,6 +154,7 @@ type contractServer struct {
 	publicAddr  string
 	publicPort  string
 	adminAddr   string
+	debugAddr   string
 	controlBase string
 	dataDir     string
 	archiveDir  string
@@ -183,6 +185,10 @@ func startContractServer(t *testing.T, opts serverOptions) *contractServer {
 
 	pubAddr, pubPort := freeLoopbackAddr(t)
 	adminAddr, _ := freeLoopbackAddr(t)
+	debugAddr := ""
+	if opts.enableDebug {
+		debugAddr, _ = freeLoopbackAddr(t)
+	}
 
 	dataDir := opts.dataDir
 	if dataDir == "" {
@@ -205,7 +211,7 @@ func startContractServer(t *testing.T, opts serverOptions) *contractServer {
 	fmt.Fprintf(&cfg, "server:\n")
 	fmt.Fprintf(&cfg, "  listen: %q\n", pubAddr)
 	fmt.Fprintf(&cfg, "  adminListen: %q\n", adminAddr)
-	fmt.Fprintf(&cfg, "  debugListen: \"\"\n")
+	fmt.Fprintf(&cfg, "  debugListen: %q\n", debugAddr)
 	fmt.Fprintf(&cfg, "  dataDir: %q\n", filepath.ToSlash(dataDir))
 	fmt.Fprintf(&cfg, "  drainTimeout: 2s\n")
 	fmt.Fprintf(&cfg, "  nodeID: \"contract-node\"\n")
@@ -280,6 +286,7 @@ func startContractServer(t *testing.T, opts serverOptions) *contractServer {
 		publicAddr:  pubAddr,
 		publicPort:  pubPort,
 		adminAddr:   adminAddr,
+		debugAddr:   debugAddr,
 		controlBase: "http://" + contractControlHost + ":" + pubPort,
 		dataDir:     dataDir,
 		archiveDir:  archiveDir,

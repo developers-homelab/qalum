@@ -48,7 +48,22 @@ func (a *AuthEndpoints) Handler() http.Handler {
 	mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
 		srverrors.WriteJSON(w, r, http.StatusNotFound, srverrors.CodeNotFound, "")
 	})
-	return mux
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Cache-Control", "no-store")
+		w.Header().Set("X-Content-Type-Options", "nosniff")
+		w.Header().Set("Referrer-Policy", "no-referrer")
+		mux.ServeHTTP(w, r)
+	})
+}
+
+func decodeAuthBody(w http.ResponseWriter, r *http.Request, dst any) bool {
+	dec := json.NewDecoder(http.MaxBytesReader(w, r.Body, maxAuthBody))
+	dec.DisallowUnknownFields()
+	if err := dec.Decode(dst); err != nil {
+		srverrors.WriteJSON(w, r, http.StatusBadRequest, srverrors.CodeBadRequest, "could not read the request body")
+		return false
+	}
+	return true
 }
 
 func (a *AuthEndpoints) logger() *slog.Logger {
@@ -72,7 +87,7 @@ func (a *AuthEndpoints) handleMethods(w http.ResponseWriter, r *http.Request) {
 		srverrors.WriteJSON(w, r, http.StatusMethodNotAllowed, srverrors.CodeBadRequest, "this endpoint accepts GET")
 		return
 	}
-	localAccounts := true
+	localAccounts := false
 	providers := []map[string]string{}
 	if a.Access != nil {
 		localAccounts = a.Access.LocalAccountsEnabled()
@@ -107,9 +122,12 @@ func (a *AuthEndpoints) handleRegister(w http.ResponseWriter, r *http.Request) {
 		srverrors.WriteJSON(w, r, http.StatusMethodNotAllowed, srverrors.CodeBadRequest, "this endpoint accepts POST")
 		return
 	}
+	if a.Access == nil {
+		srverrors.WriteJSON(w, r, http.StatusNotFound, srverrors.CodeNotFound, "")
+		return
+	}
 	var req registerDeviceRequest
-	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, maxAuthBody)).Decode(&req); err != nil {
-		srverrors.WriteJSON(w, r, http.StatusBadRequest, srverrors.CodeBadRequest, "could not read the request body")
+	if !decodeAuthBody(w, r, &req) {
 		return
 	}
 	pub, err := DecodePublicKey(req.PublicKey)
@@ -131,8 +149,17 @@ func (a *AuthEndpoints) handleRegister(w http.ResponseWriter, r *http.Request) {
 		RegisteredFromTrusted: trusted,
 	})
 	if err != nil {
-		a.logger().ErrorContext(r.Context(), "open device key registration", "error", err)
-		srverrors.WriteJSON(w, r, http.StatusInternalServerError, srverrors.CodeInternal, "could not open a registration")
+		switch {
+		case errors.Is(err, accesscontracts.ErrInvalid):
+			srverrors.WriteJSON(w, r, http.StatusBadRequest, srverrors.CodeBadRequest, err.Error())
+		case errors.Is(err, accesscontracts.ErrConflict):
+			srverrors.WriteJSON(w, r, http.StatusConflict, srverrors.CodeConflict, err.Error())
+		case errors.Is(err, accesscontracts.ErrUnavailable):
+			srverrors.WriteJSON(w, r, http.StatusServiceUnavailable, srverrors.CodeUnavailable, "")
+		default:
+			a.logger().ErrorContext(r.Context(), "open device key registration", "error", err)
+			srverrors.WriteJSON(w, r, http.StatusInternalServerError, srverrors.CodeInternal, "could not open a registration")
+		}
 		return
 	}
 	writeJSON(w, http.StatusOK, map[string]any{
@@ -154,19 +181,34 @@ func (a *AuthEndpoints) handlePoll(w http.ResponseWriter, r *http.Request) {
 		srverrors.WriteJSON(w, r, http.StatusMethodNotAllowed, srverrors.CodeBadRequest, "this endpoint accepts POST")
 		return
 	}
+	if a.Access == nil {
+		srverrors.WriteJSON(w, r, http.StatusNotFound, srverrors.CodeNotFound, "")
+		return
+	}
 	var req pollDeviceRequest
-	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, maxAuthBody)).Decode(&req); err != nil {
-		srverrors.WriteJSON(w, r, http.StatusBadRequest, srverrors.CodeBadRequest, "could not read the request body")
+	if !decodeAuthBody(w, r, &req) {
+		return
+	}
+	req.Handle = strings.TrimSpace(req.Handle)
+	if req.Handle == "" {
+		srverrors.WriteJSON(w, r, http.StatusBadRequest, srverrors.CodeBadRequest, "handle is required")
 		return
 	}
 	enr, err := a.Access.PollDeviceEnrollment(r.Context(), req.Handle)
 	if err != nil {
-		if errors.Is(err, accesscontracts.ErrNotFound) {
+		switch {
+		case errors.Is(err, accesscontracts.ErrNotFound):
 			srverrors.WriteJSON(w, r, http.StatusNotFound, srverrors.CodeNotFound, "no such registration")
-			return
+		case errors.Is(err, accesscontracts.ErrInvalid):
+			srverrors.WriteJSON(w, r, http.StatusBadRequest, srverrors.CodeBadRequest, err.Error())
+		case errors.Is(err, accesscontracts.ErrConflict):
+			srverrors.WriteJSON(w, r, http.StatusConflict, srverrors.CodeConflict, err.Error())
+		case errors.Is(err, accesscontracts.ErrUnavailable):
+			srverrors.WriteJSON(w, r, http.StatusServiceUnavailable, srverrors.CodeUnavailable, "")
+		default:
+			a.logger().ErrorContext(r.Context(), "poll device key registration", "error", err)
+			srverrors.WriteJSON(w, r, http.StatusInternalServerError, srverrors.CodeInternal, "could not read the registration")
 		}
-		a.logger().ErrorContext(r.Context(), "poll device key registration", "error", err)
-		srverrors.WriteJSON(w, r, http.StatusInternalServerError, srverrors.CodeInternal, "could not read the registration")
 		return
 	}
 	resp := map[string]any{
@@ -194,9 +236,18 @@ func (a *AuthEndpoints) handleConfirm(w http.ResponseWriter, r *http.Request) {
 		srverrors.WriteJSON(w, r, http.StatusMethodNotAllowed, srverrors.CodeBadRequest, "this endpoint accepts POST")
 		return
 	}
+	if a.Access == nil {
+		srverrors.WriteJSON(w, r, http.StatusNotFound, srverrors.CodeNotFound, "")
+		return
+	}
 	var req confirmDeviceRequest
-	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, maxAuthBody)).Decode(&req); err != nil {
-		srverrors.WriteJSON(w, r, http.StatusBadRequest, srverrors.CodeBadRequest, "could not read the request body")
+	if !decodeAuthBody(w, r, &req) {
+		return
+	}
+	req.Handle = strings.TrimSpace(req.Handle)
+	req.Code = strings.TrimSpace(req.Code)
+	if req.Handle == "" || req.Code == "" {
+		srverrors.WriteJSON(w, r, http.StatusBadRequest, srverrors.CodeBadRequest, "handle and code are required")
 		return
 	}
 	res, err := a.Access.ConfirmDeviceEnrollment(r.Context(), req.Handle, req.Code)
@@ -218,10 +269,14 @@ func (a *AuthEndpoints) handleConfirm(w http.ResponseWriter, r *http.Request) {
 			"message":       msg,
 			"attempts_left": mismatch.AttemptsLeft,
 		})
+	case errors.Is(err, accesscontracts.ErrInvalid):
+		srverrors.WriteJSON(w, r, http.StatusBadRequest, srverrors.CodeBadRequest, err.Error())
 	case errors.Is(err, accesscontracts.ErrNotFound):
 		srverrors.WriteJSON(w, r, http.StatusNotFound, srverrors.CodeNotFound, "no such registration")
 	case errors.Is(err, accesscontracts.ErrConflict):
 		srverrors.WriteJSON(w, r, http.StatusConflict, srverrors.CodeConflict, "this login cannot be confirmed right now; run qalum login again")
+	case errors.Is(err, accesscontracts.ErrUnavailable):
+		srverrors.WriteJSON(w, r, http.StatusServiceUnavailable, srverrors.CodeUnavailable, "")
 	default:
 		a.logger().ErrorContext(r.Context(), "confirm device key registration", "error", err)
 		srverrors.WriteJSON(w, r, http.StatusInternalServerError, srverrors.CodeInternal, "could not confirm the registration")
@@ -238,20 +293,30 @@ func (a *AuthEndpoints) handleChallenge(w http.ResponseWriter, r *http.Request) 
 		srverrors.WriteJSON(w, r, http.StatusMethodNotAllowed, srverrors.CodeBadRequest, "this endpoint accepts POST")
 		return
 	}
+	if a.Access == nil {
+		srverrors.WriteJSON(w, r, http.StatusNotFound, srverrors.CodeNotFound, "")
+		return
+	}
 	var req challengeDeviceRequest
-	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, maxAuthBody)).Decode(&req); err != nil {
-		srverrors.WriteJSON(w, r, http.StatusBadRequest, srverrors.CodeBadRequest, "could not read the request body")
+	if !decodeAuthBody(w, r, &req) {
 		return
 	}
 	ch, err := a.Access.IssueDeviceChallenge(r.Context(), req.KeyID)
 	if err != nil {
-		if errors.Is(err, accesscontracts.ErrNotFound) || errors.Is(err, accesscontracts.ErrCredentialRevoked) || errors.Is(err, accesscontracts.ErrInvalid) {
+		switch {
+		case errors.Is(err, accesscontracts.ErrInvalid):
+			srverrors.WriteJSON(w, r, http.StatusBadRequest, srverrors.CodeBadRequest, err.Error())
+		case errors.Is(err, accesscontracts.ErrConflict):
+			srverrors.WriteJSON(w, r, http.StatusConflict, srverrors.CodeConflict, err.Error())
+		case errors.Is(err, accesscontracts.ErrUnavailable):
+			srverrors.WriteJSON(w, r, http.StatusServiceUnavailable, srverrors.CodeUnavailable, "")
+		case errors.Is(err, accesscontracts.ErrNotFound), errors.Is(err, accesscontracts.ErrCredentialRevoked):
 			srverrors.WriteJSON(w, r, http.StatusUnauthorized, srverrors.CodeUnauthorized,
 				"this device key is not registered or has been revoked; run qalum login again")
-			return
+		default:
+			a.logger().ErrorContext(r.Context(), "issue device key challenge", "error", err)
+			srverrors.WriteJSON(w, r, http.StatusInternalServerError, srverrors.CodeInternal, "could not issue a challenge")
 		}
-		a.logger().ErrorContext(r.Context(), "issue device key challenge", "error", err)
-		srverrors.WriteJSON(w, r, http.StatusInternalServerError, srverrors.CodeInternal, "could not issue a challenge")
 		return
 	}
 	writeJSON(w, http.StatusOK, map[string]any{

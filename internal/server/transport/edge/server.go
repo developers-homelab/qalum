@@ -39,16 +39,17 @@ type Server struct {
 	admin  *http.Server
 	debug  *http.Server
 
-	controlOpts   *ControlChannelOptions
-	dataPlane     *DataPlane
-	authHandler   http.Handler
-	consoleAPI    http.Handler
-	consolePage   http.Handler
-	remoteHandler http.Handler
-	trustResolver *trust.Resolver
-	metrics       *metrics.Metrics
-	draining      atomic.Bool
-	ready         atomic.Bool
+	controlOpts    *ControlChannelOptions
+	controlHandler http.Handler
+	dataPlane      *DataPlane
+	authHandler    http.Handler
+	consoleAPI     http.Handler
+	consolePage    http.Handler
+	remoteHandler  http.Handler
+	trustResolver  *trust.Resolver
+	metrics        *metrics.Metrics
+	draining       atomic.Bool
+	ready          atomic.Bool
 }
 
 // New constructs a Server from cfg without binding listeners yet.
@@ -101,6 +102,7 @@ func (s *Server) SetControlChannel(opts ControlChannelOptions) {
 		opts.Logger = s.logger
 	}
 	s.controlOpts = &opts
+	s.controlHandler = newControlChannelHandler(opts)
 	s.public.Handler = s.publicMux()
 }
 
@@ -192,9 +194,6 @@ func writeNotFound(w http.ResponseWriter) {
 
 func (s *Server) publicMux() http.Handler {
 	mux := http.NewServeMux()
-	if s.controlOpts != nil {
-		mux.Handle("/connect", newControlChannelHandler(*s.controlOpts))
-	}
 	mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
 		ctx := logging.WithCorrelation(r.Context(), s.correlationID(r))
 		r = r.WithContext(ctx)
@@ -267,6 +266,10 @@ func (s *Server) handlePublicRequest(w http.ResponseWriter, r *http.Request, eff
 	switch m.Kind {
 	case exposurecontracts.MatchControl:
 		dest.route = "control"
+		if s.controlHandler != nil && r.URL.Path == "/connect" {
+			s.controlHandler.ServeHTTP(w, r)
+			return
+		}
 		if s.authHandler != nil && strings.HasPrefix(r.URL.Path, authPathPrefix) {
 			s.authHandler.ServeHTTP(w, r)
 			return
@@ -310,7 +313,8 @@ func (s *Server) adminMux() http.Handler {
 func debugMux() http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("/debug/pprof/", pprof.Index)
-	mux.HandleFunc("/debug/pprof/cmdline", pprof.Cmdline)
+	// OBS-008: never expose process argv (which may contain --seed.password, --database.url, etc.).
+	mux.HandleFunc("/debug/pprof/cmdline", http.NotFound)
 	mux.HandleFunc("/debug/pprof/profile", pprof.Profile)
 	mux.HandleFunc("/debug/pprof/symbol", pprof.Symbol)
 	mux.HandleFunc("/debug/pprof/trace", pprof.Trace)
@@ -370,13 +374,17 @@ func (s *Server) Run(ctx context.Context) error {
 		}
 	}
 
+	type serveResult struct {
+		name string
+		err  error
+	}
 	serving := 2
-	errCh := make(chan error, 3)
-	go func() { errCh <- s.public.Serve(pubLn) }()
-	go func() { errCh <- s.admin.Serve(admLn) }()
+	errCh := make(chan serveResult, 3)
+	go func() { errCh <- serveResult{name: "public", err: s.public.Serve(pubLn)} }()
+	go func() { errCh <- serveResult{name: "admin", err: s.admin.Serve(admLn)} }()
 	if dbgLn != nil {
 		serving++
-		go func() { errCh <- s.debug.Serve(dbgLn) }()
+		go func() { errCh <- serveResult{name: "debug", err: s.debug.Serve(dbgLn)} }()
 	}
 
 	s.ready.Store(true)
@@ -386,18 +394,33 @@ func (s *Server) Run(ctx context.Context) error {
 	}
 	s.logger.Info("server listening", listening...)
 
-	<-ctx.Done()
-	s.ready.Store(false)
-	s.draining.Store(true)
 	drain := s.cfg.Server.DrainTimeout
 	if drain <= 0 {
 		drain = config.DefaultDrainTimeout
 	}
-	s.logger.Info("shutting down", "ctx_err", ctx.Err(), "drain_timeout", drain)
+
+	var shutErr error
+	remaining := serving
+	select {
+	case <-ctx.Done():
+		s.logger.Info("shutting down", "ctx_err", ctx.Err(), "drain_timeout", drain)
+	case res := <-errCh:
+		remaining--
+		if res.err != nil && !errors.Is(res.err, http.ErrServerClosed) {
+			shutErr = errors.Join(shutErr, fmt.Errorf("%s serve: %w", res.name, res.err))
+			s.logger.Error("listener failed fatally; shutting down",
+				"listener", res.name, "error", res.err, "drain_timeout", drain)
+		} else {
+			s.logger.Info("listener closed; shutting down",
+				"listener", res.name, "drain_timeout", drain)
+		}
+	}
+
+	s.ready.Store(false)
+	s.draining.Store(true)
 
 	shutCtx, cancel := context.WithTimeout(context.Background(), drain)
 	defer cancel()
-	var shutErr error
 	if err := s.public.Shutdown(shutCtx); err != nil {
 		shutErr = errors.Join(shutErr, fmt.Errorf("public shutdown: %w", err))
 	}
@@ -407,9 +430,10 @@ func (s *Server) Run(ctx context.Context) error {
 	if dbgLn != nil {
 		_ = s.debug.Close()
 	}
-	for i := 0; i < serving; i++ {
-		if err := <-errCh; err != nil && !errors.Is(err, http.ErrServerClosed) {
-			shutErr = errors.Join(shutErr, err)
+	for i := 0; i < remaining; i++ {
+		res := <-errCh
+		if res.err != nil && !errors.Is(res.err, http.ErrServerClosed) {
+			shutErr = errors.Join(shutErr, fmt.Errorf("%s serve: %w", res.name, res.err))
 		}
 	}
 	return shutErr

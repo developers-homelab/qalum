@@ -75,9 +75,22 @@ func (h *Handler) handleOIDCStart(w http.ResponseWriter, r *http.Request) {
 		h.methodNotAllowed(w, r, http.MethodGet)
 		return
 	}
+	retPath := consoleReturnPath(r.URL.Query().Get("return"))
+	browserNav := strings.Contains(r.Header.Get("Accept"), "text/html")
+
+	if h.Access == nil {
+		if browserNav {
+			h.loginFailedAt(w, r, retPath, "no identity provider is configured on this deployment")
+			return
+		}
+		srverrors.WriteJSON(w, r, http.StatusNotFound, srverrors.CodeNotFound,
+			"no identity provider is configured on this deployment")
+		return
+	}
 	all, err := h.Access.ListOIDCProviders(r.Context())
 	if err != nil {
-		h.internal(w, r, "list oidc providers", err)
+		h.logger().ErrorContext(r.Context(), "console oidc start: list providers failed", "error", err)
+		h.loginFailedAt(w, r, retPath, "the identity provider could not be reached")
 		return
 	}
 	var active []accesscontracts.OIDCProviderView
@@ -87,6 +100,10 @@ func (h *Handler) handleOIDCStart(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	if len(active) == 0 {
+		if browserNav {
+			h.loginFailedAt(w, r, retPath, "no identity provider is configured on this deployment")
+			return
+		}
 		srverrors.WriteJSON(w, r, http.StatusNotFound, srverrors.CodeNotFound,
 			"no identity provider is configured on this deployment")
 		return
@@ -96,6 +113,10 @@ func (h *Handler) handleOIDCStart(w http.ResponseWriter, r *http.Request) {
 		provider = active[0].ID
 	}
 	if provider == "" {
+		if browserNav {
+			h.loginFailedAt(w, r, retPath, "choose an identity provider to sign in")
+			return
+		}
 		badParam(w, r, "provider", "required when more than one provider is configured")
 		return
 	}
@@ -107,11 +128,14 @@ func (h *Handler) handleOIDCStart(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	if !found {
+		if browserNav {
+			h.loginFailedAt(w, r, retPath, "that identity provider is not available")
+			return
+		}
 		badParam(w, r, "provider", "unknown provider")
 		return
 	}
 
-	retPath := consoleReturnPath(r.URL.Query().Get("return"))
 	startRes, err := h.Access.BeginOIDCAuth(r.Context(), provider, h.oidcRedirectURL(r))
 	if err != nil {
 		h.logger().ErrorContext(r.Context(), "console oidc start failed", "provider", provider, "error", err)
@@ -129,7 +153,8 @@ func (h *Handler) handleOIDCStart(w http.ResponseWriter, r *http.Request) {
 		Expires:  h.now().Add(oidcCookieTTL).Unix(),
 	})
 	if err != nil {
-		h.internal(w, r, "seal oidc txn", err)
+		h.logger().ErrorContext(r.Context(), "console oidc start: seal txn failed", "provider", provider, "error", err)
+		h.loginFailedAt(w, r, retPath, "the identity provider could not be reached")
 		return
 	}
 	http.SetCookie(w, &http.Cookie{
@@ -151,45 +176,65 @@ func (h *Handler) handleOIDCCallback(w http.ResponseWriter, r *http.Request) {
 	}
 	cookie, err := r.Cookie(oidcTxnCookie)
 	h.clearOIDCCookie(w, oidcTxnCookie)
+	if h.Access == nil {
+		h.loginFailedAt(w, r, "", "this sign-in was not accepted")
+		return
+	}
+	addr, _ := h.clientInfo(r)
 	if err != nil || cookie.Value == "" {
+		h.recordOIDCLoginFailure(r.Context(), "", "missing_txn_cookie", addr)
 		h.loginFailedAt(w, r, "", "no login in progress")
 		return
 	}
 	var txn oidcCookieTxn
 	if err := h.openCookiePayload(cookie.Value, &txn); err != nil || txn.Provider == "" || txn.State == "" {
+		h.recordOIDCLoginFailure(r.Context(), "", "invalid_txn_cookie", addr)
 		h.loginFailedAt(w, r, "", "this login could not be verified")
 		return
 	}
 	if h.now().Unix() > txn.Expires {
+		h.recordOIDCLoginFailure(r.Context(), txn.Provider, "txn_expired", addr)
 		h.loginFailedAt(w, r, txn.Return, "this login took too long; start again")
 		return
 	}
 	q := r.URL.Query()
-	if q.Get("error") != "" {
+	if idpErr := q.Get("error"); idpErr != "" {
+		if len(idpErr) > 64 {
+			idpErr = idpErr[:64]
+		}
+		h.recordOIDCLoginFailure(r.Context(), txn.Provider, "idp_error:"+idpErr, addr)
 		h.loginFailedAt(w, r, txn.Return, "the identity provider refused this sign-in")
 		return
 	}
 	if !hmac.Equal([]byte(q.Get("state")), []byte(txn.State)) {
+		h.recordOIDCLoginFailure(r.Context(), txn.Provider, "state_mismatch", addr)
 		h.loginFailedAt(w, r, txn.Return, "this login could not be verified")
 		return
 	}
 	code := q.Get("code")
 	if code == "" {
+		h.recordOIDCLoginFailure(r.Context(), txn.Provider, "missing_code", addr)
 		h.loginFailedAt(w, r, txn.Return, "the identity provider returned no code")
 		return
 	}
 
-	addr, _ := h.clientInfo(r)
 	cbRes, err := h.Access.HandleOIDCCallback(r.Context(), txn.Provider, txn.State, code, h.oidcRedirectURL(r), addr, r.UserAgent())
 	if err != nil {
 		switch {
 		case errors.Is(err, accesscontracts.ErrAccountPending):
+			h.recordOIDCLoginFailure(r.Context(), txn.Provider, "account_pending", addr)
 			h.loginFailedAt(w, r, txn.Return, "this account is waiting for an administrator to approve it")
 		case errors.Is(err, accesscontracts.ErrAccountSuspended):
+			h.recordOIDCLoginFailure(r.Context(), txn.Provider, "account_suspended", addr)
 			h.loginFailedAt(w, r, txn.Return, "this account is suspended")
 		case errors.Is(err, accesscontracts.ErrOIDCGroupDenied):
+			h.recordOIDCLoginFailure(r.Context(), txn.Provider, "group_denied", addr)
 			h.loginFailedAt(w, r, txn.Return, "this account does not belong to an allowed group")
+		case errors.Is(err, accesscontracts.ErrUnavailable):
+			h.recordOIDCLoginFailure(r.Context(), txn.Provider, "unavailable", addr)
+			h.loginFailedAt(w, r, txn.Return, "the sign-in service is temporarily unavailable; try again shortly")
 		default:
+			h.recordOIDCLoginFailure(r.Context(), txn.Provider, "callback_rejected", addr)
 			h.logger().WarnContext(r.Context(), "console oidc login refused", "provider", txn.Provider, "error", err)
 			h.loginFailedAt(w, r, txn.Return, "this sign-in was not accepted")
 		}
@@ -204,7 +249,8 @@ func (h *Handler) handleOIDCCallback(w http.ResponseWriter, r *http.Request) {
 			Expires:  h.now().Add(oidcCookieTTL).Unix(),
 		})
 		if serr != nil {
-			h.internal(w, r, "seal pending sign-in", serr)
+			h.logger().ErrorContext(r.Context(), "console oidc callback: seal link cookie failed", "provider", txn.Provider, "error", serr)
+			h.loginFailedAt(w, r, txn.Return, "this sign-in was not accepted")
 			return
 		}
 		http.SetCookie(w, &http.Cookie{
@@ -221,6 +267,7 @@ func (h *Handler) handleOIDCCallback(w http.ResponseWriter, r *http.Request) {
 	}
 
 	if cbRes.Tokens == nil {
+		h.recordOIDCLoginFailure(r.Context(), txn.Provider, "no_tokens", addr)
 		h.loginFailedAt(w, r, txn.Return, "this sign-in was not accepted")
 		return
 	}
@@ -228,9 +275,28 @@ func (h *Handler) handleOIDCCallback(w http.ResponseWriter, r *http.Request) {
 	http.Redirect(w, r, consolePage(txn.Return), http.StatusFound)
 }
 
+func (h *Handler) recordOIDCLoginFailure(ctx context.Context, provider, reason, clientIP string) {
+	if h.Access == nil {
+		return
+	}
+	detail := map[string]any{
+		"method":    "oidc",
+		"reason":    reason,
+		"client_ip": clientIP,
+	}
+	if provider != "" {
+		detail["provider_id"] = provider
+	}
+	_ = h.Access.RecordAudit(ctx, "", "", "console_login_failure", detail)
+}
+
 func (h *Handler) handleOIDCPending(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodGet {
-		srverrors.WriteJSON(w, r, http.StatusMethodNotAllowed, srverrors.CodeBadRequest, "")
+		h.methodNotAllowed(w, r, http.MethodGet)
+		return
+	}
+	if h.Access == nil {
+		srverrors.WriteJSON(w, r, http.StatusNotFound, srverrors.CodeNotFound, "no sign-in is waiting to be linked")
 		return
 	}
 	cookie, err := r.Cookie(oidcLinkCookie)
@@ -240,20 +306,27 @@ func (h *Handler) handleOIDCPending(w http.ResponseWriter, r *http.Request) {
 	}
 	var link oidcCookieLink
 	if err := h.openCookiePayload(cookie.Value, &link); err != nil || link.Ticket == "" || h.now().Unix() > link.Expires {
+		h.clearOIDCCookie(w, oidcLinkCookie)
 		srverrors.WriteJSON(w, r, http.StatusNotFound, srverrors.CodeNotFound, "no sign-in is waiting to be linked")
 		return
 	}
 	preview, err := h.Access.PeekOIDCLinkTicket(r.Context(), link.Ticket)
 	if err != nil {
+		if errors.Is(err, accesscontracts.ErrUnavailable) {
+			srverrors.WriteJSON(w, r, http.StatusServiceUnavailable, srverrors.CodeUnavailable, "")
+			return
+		}
+		h.clearOIDCCookie(w, oidcLinkCookie)
 		srverrors.WriteJSON(w, r, http.StatusNotFound, srverrors.CodeNotFound, "no sign-in is waiting to be linked")
 		return
 	}
 	body := map[string]any{
-		"issuer":       preview.Issuer,
-		"subject":      preview.Subject,
-		"email":        preview.Email,
-		"display_name": preview.DisplayName,
-		"can_create":   preview.Registration != "disabled",
+		"issuer":         preview.Issuer,
+		"subject":        preview.Subject,
+		"email":          preview.Email,
+		"display_name":   preview.DisplayName,
+		"can_create":     preview.Registration != "disabled",
+		"local_accounts": h.Access.LocalAccountsEnabled(),
 	}
 	provMap := h.providerMetaMap(r.Context())
 	if pm, ok := provMap[preview.ProviderID]; ok && pm.DisplayName != "" {
@@ -267,7 +340,11 @@ func (h *Handler) handleOIDCCreate(w http.ResponseWriter, r *http.Request) {
 		h.methodNotAllowed(w, r, http.MethodPost)
 		return
 	}
-	link, ok := h.consumeOIDCLinkCookie(w, r)
+	if h.Access == nil {
+		srverrors.WriteJSON(w, r, http.StatusNotFound, srverrors.CodeNotFound, "")
+		return
+	}
+	link, ok := h.peekOIDCLinkCookie(w, r)
 	if !ok {
 		return
 	}
@@ -275,6 +352,7 @@ func (h *Handler) handleOIDCCreate(w http.ResponseWriter, r *http.Request) {
 	tokens, acc, err := h.Access.CompleteOIDCUnboundCreate(r.Context(), link.Ticket, "", addr, r.UserAgent())
 	switch {
 	case errors.Is(err, accesscontracts.ErrAccountPending):
+		h.clearOIDCCookie(w, oidcLinkCookie)
 		writeJSON(w, http.StatusAccepted, map[string]any{
 			"status":  "pending_approval",
 			"message": "your account was created and is waiting for an administrator to approve it",
@@ -286,10 +364,22 @@ func (h *Handler) handleOIDCCreate(w http.ResponseWriter, r *http.Request) {
 	case errors.Is(err, accesscontracts.ErrConflict):
 		srverrors.WriteJSON(w, r, http.StatusConflict, srverrors.CodeConflict, err.Error())
 		return
+	case errors.Is(err, accesscontracts.ErrInvalid):
+		srverrors.WriteJSON(w, r, http.StatusBadRequest, srverrors.CodeBadRequest, err.Error())
+		return
+	case errors.Is(err, accesscontracts.ErrUnauthorized):
+		h.clearOIDCCookie(w, oidcLinkCookie)
+		srverrors.WriteJSON(w, r, http.StatusBadRequest, srverrors.CodeBadRequest,
+			"that sign-in is no longer valid; start again")
+		return
+	case errors.Is(err, accesscontracts.ErrUnavailable):
+		srverrors.WriteJSON(w, r, http.StatusServiceUnavailable, srverrors.CodeUnavailable, "")
+		return
 	case err != nil:
 		h.internal(w, r, "create account from sign-in", err)
 		return
 	}
+	h.clearOIDCCookie(w, oidcLinkCookie)
 	h.setRefreshCookie(w, r.Context(), tokens.RefreshToken)
 	body := map[string]any{
 		"status":    "created",
@@ -311,7 +401,11 @@ func (h *Handler) handleOIDCBind(w http.ResponseWriter, r *http.Request) {
 		h.methodNotAllowed(w, r, http.MethodPost)
 		return
 	}
-	link, ok := h.consumeOIDCLinkCookie(w, r)
+	if h.Access == nil {
+		srverrors.WriteJSON(w, r, http.StatusNotFound, srverrors.CodeNotFound, "")
+		return
+	}
+	link, ok := h.peekOIDCLinkCookie(w, r)
 	if !ok {
 		return
 	}
@@ -319,7 +413,7 @@ func (h *Handler) handleOIDCBind(w http.ResponseWriter, r *http.Request) {
 	if !decodeBody(w, r, &req) {
 		return
 	}
-	if req.Username == "" || req.Password == "" {
+	if strings.TrimSpace(req.Username) == "" || req.Password == "" {
 		srverrors.WriteJSON(w, r, http.StatusBadRequest, srverrors.CodeBadRequest,
 			"username and password are required to claim an existing account")
 		return
@@ -334,19 +428,34 @@ func (h *Handler) handleOIDCBind(w http.ResponseWriter, r *http.Request) {
 			if secs < 1 {
 				secs = 1
 			}
-			srverrors.WriteWithRetry(w, r, http.StatusTooManyRequests, srverrors.CodeRateLimited, "", strconv.Itoa(secs))
+			srverrors.WriteJSONWithRetry(w, r, http.StatusTooManyRequests, srverrors.CodeRateLimited, "", strconv.Itoa(secs))
 		case errors.Is(err, accesscontracts.ErrConflict):
 			srverrors.WriteJSON(w, r, http.StatusConflict, srverrors.CodeConflict, err.Error())
-		case errors.Is(err, accesscontracts.ErrAccountSuspended), errors.Is(err, accesscontracts.ErrForbidden):
+		case errors.Is(err, accesscontracts.ErrLocalAccountsDisabled):
+			srverrors.WriteJSON(w, r, http.StatusConflict, srverrors.CodeConflict,
+				"local accounts are disabled on this deployment")
+		case errors.Is(err, accesscontracts.ErrAccountSuspended),
+			errors.Is(err, accesscontracts.ErrAccountPending),
+			errors.Is(err, accesscontracts.ErrForbidden):
 			srverrors.WriteJSON(w, r, http.StatusForbidden, srverrors.CodeForbidden, "that account is not active")
 		case errors.Is(err, accesscontracts.ErrUnauthorized):
+			// Preserve the link cookie when the password was wrong so the caller can retry;
+			// clear it only if the underlying link ticket itself expired or was consumed.
+			if _, perr := h.Access.PeekOIDCLinkTicket(r.Context(), link.Ticket); perr != nil && !errors.Is(perr, accesscontracts.ErrUnavailable) {
+				h.clearOIDCCookie(w, oidcLinkCookie)
+			}
 			srverrors.WriteJSON(w, r, http.StatusUnauthorized, srverrors.CodeUnauthorized,
 				"that username and password did not match an account")
+		case errors.Is(err, accesscontracts.ErrInvalid):
+			srverrors.WriteJSON(w, r, http.StatusBadRequest, srverrors.CodeBadRequest, err.Error())
+		case errors.Is(err, accesscontracts.ErrUnavailable):
+			srverrors.WriteJSON(w, r, http.StatusServiceUnavailable, srverrors.CodeUnavailable, "")
 		default:
 			h.internal(w, r, "bind sign-in to account", err)
 		}
 		return
 	}
+	h.clearOIDCCookie(w, oidcLinkCookie)
 	h.setRefreshCookie(w, r.Context(), tokens.RefreshToken)
 	body := map[string]any{
 		"status":    "bound",
@@ -358,9 +467,8 @@ func (h *Handler) handleOIDCBind(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, body)
 }
 
-func (h *Handler) consumeOIDCLinkCookie(w http.ResponseWriter, r *http.Request) (oidcCookieLink, bool) {
+func (h *Handler) peekOIDCLinkCookie(w http.ResponseWriter, r *http.Request) (oidcCookieLink, bool) {
 	cookie, err := r.Cookie(oidcLinkCookie)
-	h.clearOIDCCookie(w, oidcLinkCookie)
 	if err != nil || cookie.Value == "" {
 		srverrors.WriteJSON(w, r, http.StatusBadRequest, srverrors.CodeBadRequest,
 			"no sign-in is waiting to be linked; start again")
@@ -368,11 +476,13 @@ func (h *Handler) consumeOIDCLinkCookie(w http.ResponseWriter, r *http.Request) 
 	}
 	var link oidcCookieLink
 	if err := h.openCookiePayload(cookie.Value, &link); err != nil || link.Ticket == "" {
+		h.clearOIDCCookie(w, oidcLinkCookie)
 		srverrors.WriteJSON(w, r, http.StatusBadRequest, srverrors.CodeBadRequest,
 			"that sign-in could not be verified; start again")
 		return oidcCookieLink{}, false
 	}
 	if h.now().Unix() > link.Expires {
+		h.clearOIDCCookie(w, oidcLinkCookie)
 		srverrors.WriteJSON(w, r, http.StatusBadRequest, srverrors.CodeBadRequest,
 			"that sign-in took too long; start again")
 		return oidcCookieLink{}, false
@@ -423,7 +533,7 @@ type oidcProviderWriteRequest struct {
 	AllowedGroups      []string          `json:"allowed_groups"`
 	AdminGroups        []string          `json:"admin_groups"`
 	Registration       string            `json:"registration"`
-	CAPEM              string            `json:"ca_pem"`
+	CAPEM              *string           `json:"ca_pem"`
 	InsecureSkipVerify bool              `json:"insecure_skip_verify"`
 }
 
@@ -431,6 +541,12 @@ func (r oidcProviderWriteRequest) toContract(idOverride string) accesscontracts.
 	id := r.ID
 	if idOverride != "" {
 		id = idOverride
+	}
+	var caPEM string
+	var caPEMSet bool
+	if r.CAPEM != nil {
+		caPEM = *r.CAPEM
+		caPEMSet = true
 	}
 	return accesscontracts.OIDCProviderInput{
 		ID:                 id,
@@ -445,7 +561,8 @@ func (r oidcProviderWriteRequest) toContract(idOverride string) accesscontracts.
 		AllowedGroups:      r.AllowedGroups,
 		AdminGroups:        r.AdminGroups,
 		Registration:       r.Registration,
-		CAPEM:              r.CAPEM,
+		CAPEM:              caPEM,
+		CAPEMSet:           caPEMSet,
 		InsecureSkipVerify: r.InsecureSkipVerify,
 	}
 }
@@ -475,13 +592,14 @@ func (h *Handler) handleOIDCProviders(w http.ResponseWriter, r *http.Request, ac
 	}
 	pos := make(map[string]int, len(all))
 	for i, v := range all {
-		pos[v.ID] = i
+		pos[v.Source+":"+v.ID] = i
 	}
 	list, next, err := pageOf(all, func(v accesscontracts.OIDCProviderView) sortKey {
+		key := v.Source + ":" + v.ID
 		if v.Source == accesscontracts.OIDCSourceConfig || v.CreatedAt == nil {
-			return sortKey{at: fmt.Sprintf("0%06d", pos[v.ID]), id: v.ID}
+			return sortKey{at: fmt.Sprintf("0%06d", pos[key]), id: key}
 		}
-		return sortKey{at: "1" + stampKey(*v.CreatedAt), id: v.ID}
+		return sortKey{at: "1" + stampKey(*v.CreatedAt), id: key}
 	}, false, req)
 	if err != nil {
 		badCursor(w, r)
@@ -539,6 +657,8 @@ func (h *Handler) oidcAdminError(w http.ResponseWriter, r *http.Request, op stri
 			"this provider is defined by the server configuration; change it there")
 	case errors.Is(err, accesscontracts.ErrConflict), errors.Is(err, accesscontracts.ErrOIDCLockout):
 		srverrors.WriteJSON(w, r, http.StatusConflict, srverrors.CodeConflict, err.Error())
+	case errors.Is(err, accesscontracts.ErrUnavailable):
+		srverrors.WriteJSON(w, r, http.StatusServiceUnavailable, srverrors.CodeUnavailable, "")
 	default:
 		h.internal(w, r, op, err)
 	}
@@ -553,7 +673,10 @@ func (h *Handler) providerMetaMap(ctx context.Context) map[string]accesscontract
 	}
 	if list, err := h.Access.ListOIDCProviders(ctx); err == nil {
 		for _, p := range list {
-			out[p.ID] = p
+			// Config providers appear first; do not let shadowed UI providers overwrite them.
+			if _, exists := out[p.ID]; !exists {
+				out[p.ID] = p
+			}
 		}
 	}
 	return out

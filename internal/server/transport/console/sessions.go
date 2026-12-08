@@ -2,7 +2,6 @@ package console
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"net/http"
 	"sort"
@@ -16,7 +15,6 @@ import (
 )
 
 const (
-	maxLoginBody   = 4 << 10
 	maxDisplayName = 128
 )
 
@@ -27,7 +25,7 @@ type principalView struct {
 	DisplayName string         `json:"display_name"`
 	Email       string         `json:"email,omitempty"`
 	Status      string         `json:"status"`
-	Roles       []string       `json:"roles,omitempty"`
+	Roles       []string       `json:"roles"`
 	Identities  []identityView `json:"identities,omitempty"`
 }
 
@@ -38,14 +36,22 @@ func (h *Handler) viewOfAccount(ctx context.Context, acc accesscontracts.Account
 		issuer = "local"
 		subject = acc.Username
 	}
+	email := ""
+	if acc.Email != "" && (acc.EmailVerified || acc.HasPassword) {
+		email = acc.Email
+	}
+	roles := append([]string(nil), acc.Roles...)
+	if roles == nil {
+		roles = []string{}
+	}
 	v := principalView{
 		ID:          acc.ID,
 		Issuer:      issuer,
 		Subject:     subject,
 		DisplayName: accountDisplayName(acc),
-		Email:       acc.Email,
+		Email:       email,
 		Status:      string(acc.Status),
-		Roles:       append([]string(nil), acc.Roles...),
+		Roles:       roles,
 	}
 	if includeIdentities && h.Access != nil {
 		if links, err := h.Access.ListAccountOIDCLinks(ctx, acc.ID, acc.ID); err == nil && len(links) > 0 {
@@ -53,12 +59,20 @@ func (h *Handler) viewOfAccount(ctx context.Context, acc accesscontracts.Account
 			v.Identities = make([]identityView, 0, len(links))
 			for _, l := range links {
 				pm := provMap[l.ProviderID]
+				linkIssuer := l.Issuer
+				if linkIssuer == "" {
+					linkIssuer = pm.Issuer
+				}
+				linkEmail := ""
+				if l.EmailVerified {
+					linkEmail = l.Email
+				}
 				v.Identities = append(v.Identities, identityView{
 					ID:        l.ProviderID + ":" + l.ExternalSubject,
-					Issuer:    pm.Issuer,
+					Issuer:    linkIssuer,
 					Provider:  pm.DisplayName,
 					Subject:   l.ExternalSubject,
-					Email:     l.Email,
+					Email:     linkEmail,
 					CreatedAt: l.LinkedAt.UTC().Format(time.RFC3339),
 				})
 			}
@@ -91,8 +105,7 @@ func (h *Handler) handleLogin(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var req loginRequest
-	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, maxLoginBody)).Decode(&req); err != nil {
-		srverrors.WriteJSON(w, r, http.StatusBadRequest, srverrors.CodeBadRequest, "")
+	if !decodeBody(w, r, &req) {
 		return
 	}
 	if req.Username == "" || req.Password == "" {
@@ -109,7 +122,9 @@ func (h *Handler) handleLogin(w http.ResponseWriter, r *http.Request) {
 			if secs < 1 {
 				secs = 1
 			}
-			srverrors.WriteWithRetry(w, r, http.StatusTooManyRequests, srverrors.CodeRateLimited, "", strconv.Itoa(secs))
+			srverrors.WriteJSONWithRetry(w, r, http.StatusTooManyRequests, srverrors.CodeRateLimited, "", strconv.Itoa(secs))
+		case errors.Is(err, accesscontracts.ErrUnavailable):
+			srverrors.WriteJSON(w, r, http.StatusServiceUnavailable, srverrors.CodeUnavailable, "")
 		case errors.Is(err, accesscontracts.ErrLocalAccountsDisabled):
 			srverrors.WriteJSON(w, r, http.StatusNotFound, srverrors.CodeNotFound, "local accounts are disabled on this deployment")
 		default:
@@ -124,6 +139,10 @@ func (h *Handler) handleLogin(w http.ResponseWriter, r *http.Request) {
 func (h *Handler) handleRefresh(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodPost {
 		h.methodNotAllowed(w, r, http.MethodPost)
+		return
+	}
+	if h.Access == nil {
+		srverrors.WriteJSON(w, r, http.StatusNotFound, srverrors.CodeNotFound, "")
 		return
 	}
 	cookie, err := r.Cookie(refreshCookieName)
@@ -145,6 +164,11 @@ func (h *Handler) handleRefresh(w http.ResponseWriter, r *http.Request) {
 func (h *Handler) handleLogout(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodPost {
 		h.methodNotAllowed(w, r, http.MethodPost)
+		return
+	}
+	if h.Access == nil {
+		h.clearRefreshCookie(w)
+		w.WriteHeader(http.StatusNoContent)
 		return
 	}
 	revoked := false
@@ -271,9 +295,19 @@ func (h *Handler) handleChangeMyPassword(w http.ResponseWriter, r *http.Request,
 			"the new password is the same as the current one")
 		return
 	}
-	revoked, err := h.Access.ChangePassword(r.Context(), actor.Account.ID, req.CurrentPassword, req.NewPassword, actor.SessionID)
+	addr, _ := h.clientInfo(r)
+	revoked, err := h.Access.ChangePassword(r.Context(), actor.Account.ID, req.CurrentPassword, req.NewPassword, actor.SessionID, addr)
 	if err != nil {
+		var thr *accesscontracts.ThrottledError
 		switch {
+		case errors.As(err, &thr):
+			secs := int((thr.RetryAfter + time.Second - 1) / time.Second)
+			if secs < 1 {
+				secs = 1
+			}
+			srverrors.WriteJSONWithRetry(w, r, http.StatusTooManyRequests, srverrors.CodeRateLimited, "", strconv.Itoa(secs))
+		case errors.Is(err, accesscontracts.ErrUnavailable):
+			srverrors.WriteJSON(w, r, http.StatusServiceUnavailable, srverrors.CodeUnavailable, "")
 		case errors.Is(err, accesscontracts.ErrInvalid):
 			srverrors.WriteJSON(w, r, http.StatusBadRequest, srverrors.CodeBadRequest, err.Error())
 		case errors.Is(err, accesscontracts.ErrUnauthorized):

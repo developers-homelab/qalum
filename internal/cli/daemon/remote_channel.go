@@ -424,7 +424,12 @@ func (s *remoteSession) serve() error {
 		m, err := readRemote(sctx, s.conn)
 		if err != nil {
 			if websocket.CloseStatus(err) == protocol.RemoteCloseRevoked {
-				s.l.m.revoked(s.l, "closed as revoked")
+				reason := "closed as revoked"
+				var ce websocket.CloseError
+				if errors.As(err, &ce) && strings.TrimSpace(ce.Reason) != "" {
+					reason = strings.TrimSpace(ce.Reason)
+				}
+				s.l.m.revoked(s.l, reason)
 				return errRemoteRevoked
 			}
 			return err

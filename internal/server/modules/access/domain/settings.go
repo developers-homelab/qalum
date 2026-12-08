@@ -227,10 +227,10 @@ func ItemKey(list string, index int, field string) string {
 }
 
 var (
-	providersConfigOnly = []string{SettingProviderDefault, SettingProviderConfig}
-	providersGlobal     = []string{SettingProviderDefault, SettingProviderConfig, SettingProviderGlobal}
-	providersPersonal   = []string{SettingProviderDefault, SettingProviderGlobal, SettingProviderUser}
-	providersDBListOnly = []string{SettingProviderDefault, SettingProviderGlobal}
+	providersConfigOnly = []string{SettingProviderConfig, SettingProviderDefault}
+	providersGlobal     = []string{SettingProviderGlobal, SettingProviderConfig, SettingProviderDefault}
+	providersPersonal   = []string{SettingProviderUser, SettingProviderGlobal, SettingProviderDefault}
+	providersDBListOnly = []string{SettingProviderGlobal, SettingProviderDefault}
 )
 
 type settingSpec struct {
@@ -360,7 +360,9 @@ func NewSettingRegistry() *SettingRegistry {
 	defaults := config.DefaultFlat()
 	add := func(d SettingDefinition) {
 		if v, ok := defaults[d.Name]; ok && !d.HasDefault {
-			d.Default, d.HasDefault = v, true
+			if !(d.Secret && v == "") {
+				d.Default, d.HasDefault = v, true
+			}
 		}
 		r.byName[d.Name] = d
 	}

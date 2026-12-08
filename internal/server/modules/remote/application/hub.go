@@ -139,29 +139,6 @@ func (h *Hub) notifyFinished(ops []contracts.RemoteOp) {
 		if h.opts.Events != nil {
 			foundation.Publish(h.opts.Events, context.Background(), contracts.RemoteCommandFinishedEvent{Op: op})
 		}
-		if h.opts.Access != nil {
-			auditCtx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
-			detail := map[string]any{
-				"actor_id":      op.OperatorID,
-				"owner_id":      op.OwnerID,
-				"device_id":     op.DeviceID,
-				"op_id":         op.OpID,
-				"action":        op.Action,
-				"connection_id": op.ConnectionID,
-				"state":         string(op.State),
-			}
-			if op.ConnectionName != "" {
-				detail["connection_name"] = op.ConnectionName
-			}
-			if op.Code != "" {
-				detail["code"] = op.Code
-			}
-			if op.PublicURL != "" {
-				detail["public_url"] = op.PublicURL
-			}
-			_ = h.opts.Access.RecordAudit(auditCtx, op.OwnerID, op.DeviceID, "remote_command", detail)
-			cancel()
-		}
 	}
 }
 

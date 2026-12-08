@@ -34,14 +34,17 @@ func TestOIDCDualSourceMergeAndLockoutGuard(t *testing.T) {
 		[]contracts.OIDCProviderView{{ID: "corp", Enabled: true}},
 		[]contracts.OIDCProviderView{{ID: "corp", Enabled: false}, {ID: "ui1", Enabled: true}},
 	)
-	if len(merged) != 2 {
-		t.Fatalf("merged len = %d, want 2", len(merged))
+	if len(merged) != 3 {
+		t.Fatalf("merged len = %d, want 3", len(merged))
 	}
-	if merged[0].Source != contracts.OIDCSourceConfig || merged[0].Editable {
-		t.Fatalf("config provider must be read-only: %+v", merged[0])
+	if merged[0].Source != contracts.OIDCSourceConfig || merged[0].Editable || !merged[0].Active {
+		t.Fatalf("config provider must be read-only and active: %+v", merged[0])
 	}
-	if merged[1].Source != contracts.OIDCSourceUI || !merged[1].Editable {
-		t.Fatalf("ui provider must be editable: %+v", merged[1])
+	if merged[1].Source != contracts.OIDCSourceUI || !merged[1].Editable || merged[1].Active || merged[1].InactiveReason != "shadowed_by_config" {
+		t.Fatalf("shadowed ui provider must be editable, inactive, and marked shadowed_by_config: %+v", merged[1])
+	}
+	if merged[2].Source != contracts.OIDCSourceUI || !merged[2].Editable || !merged[2].Active {
+		t.Fatalf("ui provider must be editable and active: %+v", merged[2])
 	}
 
 	// Disabling the sole enabled provider when local accounts are off triggers ErrOIDCLockout.

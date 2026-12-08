@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { onMounted, ref } from 'vue'
+import { onMounted, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import { ApiError, methods, oidcStartURL } from '../api'
 import type { AuthMethods } from '../api'
@@ -28,14 +28,21 @@ async function discover() {
   try { offered.value = await methods() }
   catch { discoveryFailed.value = true }
 }
-onMounted(() => {
-  void discover()
-  const hash = new URLSearchParams(window.location.hash.replace(/^#/, ''))
+function readLoginError() {
+  const raw = window.location.hash || route.hash
+  const hash = new URLSearchParams(raw.replace(/^#/, ''))
   const reason = hash.get('login_error')
   if (reason) {
     error.value = reason
     history.replaceState(null, '', window.location.pathname + window.location.search)
   }
+}
+onMounted(() => {
+  void discover()
+  readLoginError()
+})
+watch(() => route.fullPath, () => {
+  if (window.location.hash) readLoginError()
 })
 async function submit() {
   if (busy.value) return
@@ -89,7 +96,7 @@ function pickLocale(event: Event) { setLocale((event.target as HTMLSelectElement
         </form>
         <div v-if="offered.providers.length" class="login-providers">
           <p v-if="offered.local_accounts" class="login-divider">{{ t('orContinueWith') }}</p>
-          <a v-for="provider in offered.providers" :key="provider.id" class="login-provider" :href="oidcStartURL(provider.id, route.fullPath)">
+          <a v-for="provider in offered.providers" :key="provider.id" class="login-provider" :href="oidcStartURL(provider.id, route.fullPath.split('#')[0])">
             {{ t('signInWith', { provider: provider.label }) }}
           </a>
         </div>

@@ -39,6 +39,8 @@ const fullIdentity = computed(() => signIn.value ? `${signIn.value.subject} · $
 // The server says whether the create branch is open, so the page does not
 // offer a button that always fails.
 const canCreate = computed(() => signIn.value?.can_create === true)
+// Hide the password bind form when the deployment has local accounts disabled.
+const canBind = computed(() => signIn.value?.local_accounts !== false)
 
 async function fetchSignIn() {
   loading.value = true
@@ -87,7 +89,7 @@ async function createAccount() {
 }
 
 async function bindExisting() {
-  if (busy.value || pending.value) return
+  if (busy.value || pending.value || !canBind.value) return
   busy.value = true
   error.value = ''
   try {
@@ -123,7 +125,7 @@ async function bindExisting() {
       <Notice :message="pending" kind="ok" @dismiss="pending = ''" />
 
       <template v-if="!pending">
-        <div class="choice">
+        <div v-if="canBind" class="choice">
           <h2>{{ t('linkBindTitle') }}</h2>
           <p class="muted">{{ t('linkBindIntro') }}</p>
           <form class="choice__form" @submit.prevent="bindExisting">

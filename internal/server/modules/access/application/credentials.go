@@ -5,7 +5,10 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io"
+	"net"
 	"net/http"
+	"net/url"
 	"strings"
 	"time"
 
@@ -13,6 +16,7 @@ import (
 	modid "github.com/pangolin-framework/pangolin/modules/identity"
 	"github.com/pangolin-framework/pangolin/modules/pubkeyauth"
 	"github.com/pangolin-framework/pangolin/persistence/uow"
+	"github.com/pangolin-framework/pangolin/platform/ratelimit"
 	"github.com/pangolin-framework/pangolin/security/scope"
 
 	"github.com/developers-homelab/qalum/internal/server/foundation"
@@ -95,6 +99,16 @@ func (s *Service) ApproveDeviceEnrollment(ctx context.Context, actorID, handle, 
 	}
 	var out contracts.DeviceApprovalResult
 	err = s.stack.UOW.Within(actorCtx, uow.Options{Mode: uow.ReadWrite}, func(work context.Context) error {
+		enr, err := s.stack.PubKeyStore.GetEnrollment(work, handle)
+		if err != nil {
+			return mapPubKeyErr(err)
+		}
+		if enr.TenantID != foundation.HostTenantID || !enr.ExpiresAt.After(s.now()) {
+			return contracts.ErrNotFound
+		}
+		if enr.Status != pubkeyauth.StatusPending {
+			return fmt.Errorf("%w: enrollment is already %s", contracts.ErrConflict, enr.Status)
+		}
 		res, err := s.stack.PubKey.ApproveEnrollment(work, nil, pubkeyauth.ApproveEnrollmentRequest{
 			Handle:             handle,
 			RequireConfirmCode: requireConfirm,
@@ -128,6 +142,11 @@ func (s *Service) ApproveDeviceEnrollment(ctx context.Context, actorID, handle, 
 
 // ConfirmDeviceEnrollment completes RFC 10027 confirmation-code verification and activates the key.
 func (s *Service) ConfirmDeviceEnrollment(ctx context.Context, handle, code string) (contracts.DeviceConfirmResult, error) {
+	handle = strings.TrimSpace(handle)
+	code = strings.TrimSpace(code)
+	if handle == "" || code == "" {
+		return contracts.DeviceConfirmResult{}, fmt.Errorf("%w: handle and code are required", contracts.ErrInvalid)
+	}
 	sysCtx, err := s.bindSystem(ctx)
 	if err != nil {
 		return contracts.DeviceConfirmResult{}, err
@@ -135,6 +154,19 @@ func (s *Service) ConfirmDeviceEnrollment(ctx context.Context, handle, code stri
 	var out contracts.DeviceConfirmResult
 	var confirmErr error
 	err = s.stack.UOW.Within(sysCtx, uow.Options{Mode: uow.ReadWrite}, func(work context.Context) error {
+		enr, err := s.stack.PubKeyStore.GetEnrollment(work, handle)
+		if err != nil {
+			confirmErr = err
+			return nil
+		}
+		if enr.TenantID != foundation.HostTenantID || !enr.ExpiresAt.After(s.now()) {
+			confirmErr = pubkeyauth.ErrNotFound
+			return nil
+		}
+		if enr.Status != pubkeyauth.StatusAwaitingConfirmation {
+			confirmErr = fmt.Errorf("%w: enrollment is %s", contracts.ErrConflict, enr.Status)
+			return nil
+		}
 		res, err := s.stack.PubKey.ConfirmEnrollment(work, handle, code)
 		if err != nil {
 			confirmErr = err
@@ -177,11 +209,27 @@ func (s *Service) ConfirmDeviceEnrollment(ctx context.Context, handle, code stri
 
 // RejectDeviceEnrollment rejects a pending or awaiting_confirmation enrollment.
 func (s *Service) RejectDeviceEnrollment(ctx context.Context, actorID, handle string) error {
-	actorCtx, err := s.requirePerm(ctx, actorID, foundation.PermDeviceKeysCreate)
+	actorCtx, err := s.bindActor(ctx, actorID)
 	if err != nil {
 		return err
 	}
 	return s.stack.UOW.Within(actorCtx, uow.Options{Mode: uow.ReadWrite}, func(work context.Context) error {
+		enr, err := s.stack.PubKeyStore.GetEnrollment(work, handle)
+		if err != nil {
+			return mapPubKeyErr(err)
+		}
+		if enr.TenantID != foundation.HostTenantID || !enr.ExpiresAt.After(s.now()) {
+			return contracts.ErrNotFound
+		}
+		switch enr.Status {
+		case pubkeyauth.StatusPending:
+		case pubkeyauth.StatusAwaitingConfirmation:
+			if enr.ApprovedOwner != nil && enr.ApprovedOwner.ID != actorID {
+				return contracts.ErrForbidden
+			}
+		default:
+			return fmt.Errorf("%w: enrollment is already %s", contracts.ErrConflict, enr.Status)
+		}
 		if err := s.stack.PubKey.RejectEnrollment(work, nil, handle); err != nil {
 			return mapPubKeyErr(err)
 		}
@@ -290,25 +338,45 @@ func (s *Service) ListDeviceKeys(ctx context.Context, actorID, ownerID string) (
 	return out, err
 }
 
-// RevokeDeviceKey revokes keyID with reason and publishes KeyRevokedEvent.
-func (s *Service) RevokeDeviceKey(ctx context.Context, actorID, keyID, reason string) error {
-	actorCtx, err := s.bindActor(ctx, actorID)
-	if err != nil {
-		return err
+// RevokeDeviceKey revokes keyID belonging to ownerID with reason and publishes
+// KeyRevokedEvent. Returns (true, nil) when the key was already revoked.
+func (s *Service) RevokeDeviceKey(ctx context.Context, actorID, ownerID, keyID, reason string) (bool, error) {
+	ownerID = strings.TrimSpace(ownerID)
+	keyID = strings.TrimSpace(keyID)
+	var actorCtx context.Context
+	var err error
+	if ownerID != "" {
+		actorCtx, err = s.requireAllows(ctx, actorID, foundation.PermDeviceKeysRevoke, ownerID)
+	} else {
+		actorCtx, err = s.bindActor(ctx, actorID)
 	}
-	var ownerID string
+	if err != nil {
+		return false, err
+	}
+	if keyID == "" {
+		return false, contracts.ErrNotFound
+	}
+	var already bool
 	err = s.stack.UOW.Within(actorCtx, uow.Options{Mode: uow.ReadWrite}, func(work context.Context) error {
 		key, err := s.stack.PubKeyStore.GetKey(work, keyID)
 		if err != nil {
 			return mapPubKeyErr(err)
 		}
-		ownerID = key.Owner.ID
-		eff, err := s.effectivePermMap(work, actorID)
-		if err != nil {
-			return err
+		if ownerID != "" && key.Owner.ID != ownerID {
+			return contracts.ErrNotFound
 		}
-		if !foundation.Allows(eff, foundation.PermDeviceKeysRevoke, actorID, ownerID) {
-			return contracts.ErrForbidden
+		if ownerID == "" {
+			eff, err := s.effectivePermMap(work, actorID)
+			if err != nil {
+				return err
+			}
+			if !foundation.Allows(eff, foundation.PermDeviceKeysRevoke, actorID, key.Owner.ID) {
+				return contracts.ErrForbidden
+			}
+		}
+		if key.Revoked {
+			already = true
+			return nil
 		}
 		if err := s.stack.PubKey.RevokeKeyWithReason(
 			work,
@@ -318,13 +386,13 @@ func (s *Service) RevokeDeviceKey(ctx context.Context, actorID, keyID, reason st
 		); err != nil {
 			return mapPubKeyErr(err)
 		}
-		return s.recordAuditInUOW(work, ownerID, keyID, "credential_revoked", map[string]any{
+		return s.recordAuditInUOW(work, key.Owner.ID, keyID, "credential_revoked", map[string]any{
 			"actor_id": actorID,
 			"kind":     "device_key",
 			"reason":   strings.TrimSpace(reason),
 		})
 	})
-	return err
+	return already, err
 }
 
 // CreateAPIKey issues a new pthk_ API key bounded to tunnels:read under actorID.
@@ -391,25 +459,45 @@ func (s *Service) ListAPIKeys(ctx context.Context, actorID, ownerID string) ([]c
 	return out, err
 }
 
-// RevokeAPIKey revokes keyID with reason and publishes KeyRevokedEvent.
-func (s *Service) RevokeAPIKey(ctx context.Context, actorID, keyID, reason string) error {
-	actorCtx, err := s.bindActor(ctx, actorID)
-	if err != nil {
-		return err
+// RevokeAPIKey revokes keyID belonging to ownerID with reason and publishes
+// KeyRevokedEvent. Returns (true, nil) when the key was already revoked.
+func (s *Service) RevokeAPIKey(ctx context.Context, actorID, ownerID, keyID, reason string) (bool, error) {
+	ownerID = strings.TrimSpace(ownerID)
+	keyID = strings.TrimSpace(keyID)
+	var actorCtx context.Context
+	var err error
+	if ownerID != "" {
+		actorCtx, err = s.requireAllows(ctx, actorID, foundation.PermAPIKeysRevoke, ownerID)
+	} else {
+		actorCtx, err = s.bindActor(ctx, actorID)
 	}
-	var ownerID string
+	if err != nil {
+		return false, err
+	}
+	if keyID == "" {
+		return false, contracts.ErrNotFound
+	}
+	var already bool
 	err = s.stack.UOW.Within(actorCtx, uow.Options{Mode: uow.ReadWrite}, func(work context.Context) error {
 		key, err := s.stack.APIKeyStore.Get(work, foundation.HostScopeRef, keyID)
 		if err != nil {
 			return mapAPIKeyErr(err)
 		}
-		ownerID = key.Creator.ID
-		eff, err := s.effectivePermMap(work, actorID)
-		if err != nil {
-			return err
+		if ownerID != "" && key.Creator.ID != ownerID {
+			return contracts.ErrNotFound
 		}
-		if !foundation.Allows(eff, foundation.PermAPIKeysRevoke, actorID, ownerID) {
-			return contracts.ErrForbidden
+		if ownerID == "" {
+			eff, err := s.effectivePermMap(work, actorID)
+			if err != nil {
+				return err
+			}
+			if !foundation.Allows(eff, foundation.PermAPIKeysRevoke, actorID, key.Creator.ID) {
+				return contracts.ErrForbidden
+			}
+		}
+		if key.RevokedAt != nil {
+			already = true
+			return nil
 		}
 		if err := s.stack.APIKey.RevokeWithReason(
 			work,
@@ -419,13 +507,13 @@ func (s *Service) RevokeAPIKey(ctx context.Context, actorID, keyID, reason strin
 		); err != nil {
 			return mapAPIKeyErr(err)
 		}
-		return s.recordAuditInUOW(work, ownerID, keyID, "credential_revoked", map[string]any{
+		return s.recordAuditInUOW(work, key.Creator.ID, keyID, "credential_revoked", map[string]any{
 			"actor_id": actorID,
 			"kind":     "api_key",
 			"reason":   strings.TrimSpace(reason),
 		})
 	})
-	return err
+	return already, err
 }
 
 // VerifyAPIKey implements contracts.TunnelCredentialVerifier.
@@ -549,14 +637,30 @@ func (s *Service) VerifyDeviceKeyHTTPRequest(ctx context.Context, req contracts.
 
 		// Build synthetic *http.Request for pubkeyauth.Service.VerifyHTTPRequest so
 		// canonical RequestPayload calculation stays 100% inside panGOlin.
-		httpReq, err := http.NewRequestWithContext(work, req.Method, "http://"+s.stack.PubKey.Protocol().Audience+req.RequestURI, bytes.NewReader(req.Body))
+		// Bracket bare IPv6 audience literals (e.g. "::1") so URL construction
+		// succeeds cleanly.
+		host := strings.TrimSpace(s.stack.PubKey.Protocol().Audience)
+		if ip := net.ParseIP(host); ip != nil && ip.To4() == nil {
+			host = "[" + host + "]"
+		}
+		u, err := url.ParseRequestURI(req.RequestURI)
 		if err != nil {
 			return contracts.ErrUnauthorized
 		}
-		httpReq.RequestURI = req.RequestURI
-		httpReq.Header.Set(protocol.HeaderDeviceKeyID, req.KeyID)
-		httpReq.Header.Set(protocol.HeaderChallenge, req.Challenge)
-		httpReq.Header.Set(protocol.HeaderSignature, req.Signature)
+		u.Scheme = "http"
+		u.Host = host
+		hdr := make(http.Header)
+		hdr.Set(protocol.HeaderDeviceKeyID, req.KeyID)
+		hdr.Set(protocol.HeaderChallenge, req.Challenge)
+		hdr.Set(protocol.HeaderSignature, req.Signature)
+		httpReq := (&http.Request{
+			Method:     req.Method,
+			URL:        u,
+			Host:       host,
+			Header:     hdr,
+			Body:       io.NopCloser(bytes.NewReader(req.Body)),
+			RequestURI: req.RequestURI,
+		}).WithContext(work)
 
 		key, _, err := s.stack.PubKey.VerifyHTTPRequest(work, httpReq)
 		if err != nil {
@@ -621,6 +725,8 @@ func mapPubKeyErr(err error) error {
 		return fmt.Errorf("%w: %v", contracts.ErrInvalid, err)
 	case errors.Is(err, scope.ErrDenied):
 		return contracts.ErrForbidden
+	case errors.Is(err, ratelimit.ErrBackendUnavailable):
+		return contracts.ErrUnavailable
 	default:
 		return err
 	}

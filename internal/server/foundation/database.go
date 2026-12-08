@@ -25,7 +25,7 @@ import (
 
 const (
 	defaultServerPoolSize = 20
-	defaultSQLitePoolSize = 4
+	defaultSQLitePoolSize = 1
 )
 
 // DBHandle owns an opened panGOlin database.Resource together with a standard

@@ -99,6 +99,8 @@ type LiveTunnel struct {
 	BytesIn              int64     `json:"bytes_in"`
 	BytesOut             int64     `json:"bytes_out"`
 	Requests             int64     `json:"requests"`
+	CloseReason          string    `json:"-"`
+	PrefixReleased       bool      `json:"-"`
 }
 
 // OpenTunnelRequest registers a new (or grace-reclaimed) live tunnel.

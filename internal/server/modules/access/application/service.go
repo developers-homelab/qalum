@@ -4,8 +4,10 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"log/slog"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	modid "github.com/pangolin-framework/pangolin/modules/identity"
 	"github.com/pangolin-framework/pangolin/persistence/uow"
@@ -28,6 +30,7 @@ type MetaStore interface {
 	UpsertOIDCProviderMeta(ctx context.Context, meta accessdb.OIDCProviderMeta, now time.Time) error
 	ListOIDCProviderMeta(ctx context.Context) (map[string]accessdb.OIDCProviderMeta, error)
 	DeleteOIDCProviderMeta(ctx context.Context, providerID string) error
+	DeleteAccountExternalIdentities(ctx context.Context, accountID string) error
 }
 
 // Service implements contracts.AccessService and contracts.TunnelCredentialVerifier.
@@ -300,17 +303,33 @@ func (s *Service) mapAccountWithRoles(ctx context.Context, acc modid.Account) (c
 	if err != nil {
 		return contracts.Account{}, err
 	}
+	emailVerified := false
+	if acc.Email != "" {
+		if acc.PasswordHash != "" {
+			emailVerified = true
+		} else if ext, ok := s.meta.(oidcMetaStore); ok {
+			if links, lerr := ext.ListAccountExternalIdentities(ctx, acc.ID); lerr == nil {
+				for _, l := range links {
+					if l.EmailVerified && strings.EqualFold(l.Email, acc.Email) {
+						emailVerified = true
+						break
+					}
+				}
+			}
+		}
+	}
 	return contracts.Account{
-		ID:          acc.ID,
-		Username:    acc.Username,
-		Email:       acc.Email,
-		DisplayName: domain.DisplayNameOrFallback(acc.DisplayName, acc.Username, acc.Email, acc.ID),
-		Status:      domain.MapStateToStatus(string(acc.State)),
-		HasPassword: acc.PasswordHash != "",
-		Roles:       roles,
-		Permissions: perms,
-		CreatedAt:   acc.CreatedAt,
-		UpdatedAt:   acc.UpdatedAt,
+		ID:            acc.ID,
+		Username:      acc.Username,
+		Email:         acc.Email,
+		EmailVerified: emailVerified,
+		DisplayName:   domain.DisplayNameOrFallback(acc.DisplayName, acc.Username, acc.Email, acc.ID),
+		Status:        domain.MapStateToStatus(string(acc.State)),
+		HasPassword:   acc.PasswordHash != "",
+		Roles:         roles,
+		Permissions:   perms,
+		CreatedAt:     acc.CreatedAt,
+		UpdatedAt:     acc.UpdatedAt,
 	}, nil
 }
 
@@ -349,6 +368,14 @@ func (s *Service) ApplySeed(ctx context.Context) (contracts.SeedResult, error) {
 	}
 	if !s.LocalAccountsEnabled() {
 		return contracts.SeedResult{Reason: "local accounts are disabled"}, nil
+	}
+	if utf8.RuneCountInString(seed.Password) < domain.MinPasswordLength {
+		slog.WarnContext(ctx, "seed.password is shorter than the minimum password length",
+			"username", username,
+			"min_length", domain.MinPasswordLength)
+	}
+	if err := domain.ValidatePassword(seed.Password); err != nil {
+		return contracts.SeedResult{}, err
 	}
 
 	sysCtx, err := s.bindSystem(ctx)
@@ -391,6 +418,9 @@ func (s *Service) SeedAdminOffline(ctx context.Context, username, password, disp
 	if username == "" || password == "" {
 		return contracts.Account{}, fmt.Errorf("%w: username and password are required", contracts.ErrInvalid)
 	}
+	if err := domain.ValidatePassword(password); err != nil {
+		return contracts.Account{}, err
+	}
 	sysCtx, err := s.bindSystem(ctx)
 	if err != nil {
 		return contracts.Account{}, err
@@ -424,7 +454,7 @@ func (s *Service) upsertSeedAdminInUOW(work context.Context, username, password,
 		}
 		acc, err = s.stack.Identity.ResetPasswordSystem(work, foundation.HostTenantID, acc.ID, password)
 		if err != nil {
-			return modid.Account{}, err
+			return modid.Account{}, mapIdentityErr(err)
 		}
 		if displayName != "" && displayName != acc.DisplayName {
 			acc, err = s.stack.IdentityStore.UpdateAccountProfile(work, foundation.HostTenantID, acc.ID, displayName, nil, foundation.HostTenantID, acc.Revision, s.now())
@@ -441,7 +471,7 @@ func (s *Service) upsertSeedAdminInUOW(work context.Context, username, password,
 			InitialState: modid.StateActive,
 		})
 		if err != nil {
-			return modid.Account{}, err
+			return modid.Account{}, mapIdentityErr(err)
 		}
 	default:
 		return modid.Account{}, err

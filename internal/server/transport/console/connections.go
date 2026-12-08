@@ -164,19 +164,26 @@ func (h *Handler) closeConnection(w http.ResponseWriter, r *http.Request, actor 
 		h.internal(w, r, "close connection", err)
 		return
 	}
+	reason := closed.CloseReason
+	if reason == "" {
+		reason = "closed_by_admin"
+		if closed.PrincipalID == actor.Account.ID {
+			reason = "closed_by_owner"
+		}
+	}
 	if h.Access != nil {
 		_ = h.Access.RecordAudit(r.Context(), closed.PrincipalID, closed.CredentialID, "connection_closed", map[string]any{
 			"actor_id":      actor.Account.ID,
 			"session_id":    sessionID,
 			"credential_id": closed.CredentialID,
 			"prefix":        closed.Prefix,
-			"by_owner":      requireOwner != "",
+			"by_owner":      reason == "closed_by_owner",
 		})
 	}
 	writeJSON(w, http.StatusOK, map[string]any{
 		"closed":          sessionID,
-		"reason":          "closed_by_owner",
-		"prefix_released": true,
+		"reason":          reason,
+		"prefix_released": closed.PrefixReleased,
 	})
 }
 
@@ -212,6 +219,10 @@ func (h *Handler) handleAdminSessions(w http.ResponseWriter, r *http.Request, ac
 			return
 		}
 		*spec.dst = t.UTC()
+	}
+	if !filter.Since.IsZero() && !filter.Until.IsZero() && filter.Until.Before(filter.Since) {
+		badParam(w, r, "until", "must not be before since")
+		return
 	}
 	if v := q.Get("open"); v != "" {
 		b, err := strconv.ParseBool(v)
@@ -262,7 +273,9 @@ func (h *Handler) handleAdminSessions(w http.ResponseWriter, r *http.Request, ac
 		if s.EndedAt != nil {
 			v.EndedAt = s.EndedAt.UTC().Format(time.RFC3339)
 		} else if c, ok := liveByID[s.ID]; ok {
-			v.BytesIn, v.BytesOut, v.Requests = c.BytesIn, c.BytesOut, c.Requests
+			v.BytesIn += c.BytesIn
+			v.BytesOut += c.BytesOut
+			v.Requests += c.Requests
 		}
 		out = append(out, v)
 	}

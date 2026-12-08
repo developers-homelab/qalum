@@ -32,7 +32,45 @@ var (
 	ErrSettingManagedByFeature  = errors.New("access: setting is managed by its own feature endpoint")
 	ErrInvalidConfirmCode       = errors.New("access: invalid confirmation code")
 	ErrThrottled                = errors.New("access: too many login attempts")
+	ErrUnavailable              = errors.New("access: backing service unavailable")
 )
+
+// SettingWriteError wraps an error with the specific setting key that failed.
+type SettingWriteError struct {
+	Setting string
+	Err     error
+}
+
+func (e *SettingWriteError) Error() string {
+	if e.Err == nil {
+		return fmt.Sprintf("setting %s failed", e.Setting)
+	}
+	return e.Err.Error()
+}
+
+func (e *SettingWriteError) Unwrap() error { return e.Err }
+
+// SettingBatchScalar represents one scalar setting write (Value == nil means reset).
+type SettingBatchScalar struct {
+	Name  string
+	Value *string
+}
+
+// SettingBatchDomain represents one domain mutation inside an atomic settings batch.
+type SettingBatchDomain struct {
+	Index          int
+	Delete         bool
+	ID             *string
+	Host           *string
+	Default        *bool
+	ReservedLabels *[]string
+}
+
+// SettingsBatchRequest groups scalar and domain changes applied in a single UOW.
+type SettingsBatchRequest struct {
+	Scalars []SettingBatchScalar
+	Domains []SettingBatchDomain
+}
 
 // InvalidConfirmCodeError wraps ErrInvalidConfirmCode with remaining attempts.
 type InvalidConfirmCodeError struct {
@@ -107,16 +145,17 @@ type (
 
 // Account is Qalum's canonical view of a user principal.
 type Account struct {
-	ID          string        `json:"id"`
-	Username    string        `json:"username"`
-	Email       string        `json:"email,omitempty"`
-	DisplayName string        `json:"display_name"`
-	Status      AccountStatus `json:"status"`
-	HasPassword bool          `json:"has_password"`
-	Roles       []string      `json:"roles,omitempty"`
-	Permissions []string      `json:"permissions,omitempty"`
-	CreatedAt   time.Time     `json:"created_at"`
-	UpdatedAt   time.Time     `json:"updated_at"`
+	ID            string        `json:"id"`
+	Username      string        `json:"username"`
+	Email         string        `json:"email,omitempty"`
+	EmailVerified bool          `json:"email_verified,omitempty"`
+	DisplayName   string        `json:"display_name"`
+	Status        AccountStatus `json:"status"`
+	HasPassword   bool          `json:"has_password"`
+	Roles         []string      `json:"roles,omitempty"`
+	Permissions   []string      `json:"permissions,omitempty"`
+	CreatedAt     time.Time     `json:"created_at"`
+	UpdatedAt     time.Time     `json:"updated_at"`
 }
 
 // AuthTokens bundles freshly issued console session and JWT tokens.
@@ -156,7 +195,7 @@ type Role struct {
 // GrantedBy records which provider/key granted a permission.
 type GrantedBy struct {
 	Provider    string `json:"provider"`
-	ProviderKey string `json:"provider_key"`
+	ProviderKey string `json:"key"`
 }
 
 // GrantInfo describes one permission's effective grant state for a role or user.
@@ -166,7 +205,8 @@ type GrantInfo struct {
 	Scope      string      `json:"scope"`
 	Parent     string      `json:"parent,omitempty"`
 	Granted    bool        `json:"granted"`
-	GrantedBy  []GrantedBy `json:"granted_by,omitempty"`
+	GrantedBy  []GrantedBy `json:"granted_by"`
+	Editable   bool        `json:"editable"`
 }
 
 // GrantChange requests granting or revoking a permission.
@@ -291,6 +331,7 @@ type OIDCProviderInput struct {
 	AdminGroups        []string          `json:"admin_groups"`
 	Registration       string            `json:"registration"`
 	CAPEM              string            `json:"ca_pem"`
+	CAPEMSet           bool              `json:"-"`
 	InsecureSkipVerify bool              `json:"insecure_skip_verify"`
 }
 
@@ -316,8 +357,10 @@ type OIDCCallbackResult struct {
 // OIDCLinkInfo describes one external IdP link bound to an account.
 type OIDCLinkInfo struct {
 	ProviderID      string    `json:"provider_id"`
+	Issuer          string    `json:"issuer,omitempty"`
 	ExternalSubject string    `json:"external_subject"`
 	Email           string    `json:"email,omitempty"`
+	EmailVerified   bool      `json:"email_verified,omitempty"`
 	LinkedAt        time.Time `json:"linked_at"`
 }
 
@@ -330,6 +373,7 @@ type OIDCLinkTicketPreview struct {
 	EmailVerified bool      `json:"email_verified"`
 	DisplayName   string    `json:"display_name,omitempty"`
 	Registration  string    `json:"registration,omitempty"`
+	LocalAccounts bool      `json:"local_accounts"`
 	ExpiresAt     time.Time `json:"expires_at"`
 }
 
@@ -507,6 +551,7 @@ type AccessService interface {
 
 	// Authentication & Sessions
 	LoginPassword(ctx context.Context, identifier, password, clientIP, userAgent string) (AuthTokens, error)
+	VerifyLocalPassword(ctx context.Context, identifier, password, clientIP string) (Account, error)
 	RefreshSession(ctx context.Context, refreshToken, clientIP, userAgent string) (AuthTokens, error)
 	LogoutSession(ctx context.Context, sessionID string) error
 	LogoutByRefreshToken(ctx context.Context, refreshToken string) error
@@ -521,18 +566,19 @@ type AccessService interface {
 	CreateAccount(ctx context.Context, actorID string, req CreateAccountRequest) (Account, error)
 	UpdateOwnProfile(ctx context.Context, actorID, displayName string, email *string) (Account, error)
 	UpdateAccount(ctx context.Context, actorID, targetID, displayName string, email *string) (Account, error)
-	ChangePassword(ctx context.Context, actorID, oldPassword, newPassword, keepSessionID string) (int, error)
+	ChangePassword(ctx context.Context, actorID, oldPassword, newPassword, keepSessionID, clientIP string) (int, error)
 	AdminResetPassword(ctx context.Context, actorID, targetID, newPassword string) error
 	ApproveAccount(ctx context.Context, actorID, targetID string) (Account, error)
 	RejectAccount(ctx context.Context, actorID, targetID string) (Account, error)
 	SuspendAccount(ctx context.Context, actorID, targetID, reason string) (Account, error)
 	ResumeAccount(ctx context.Context, actorID, targetID string) (Account, error)
 	DeleteAccount(ctx context.Context, actorID, targetID string) error
+	AccountCredentialCounts(ctx context.Context, actorID, targetID string) (devices, revokedDevices, apiKeys, revokedAPIKeys int, err error)
 
 	// Roles & Permissions (AUTH-070..AUTH-074)
 	ListRoles(ctx context.Context) ([]Role, error)
 	CreateRole(ctx context.Context, actorID, name, description string) (Role, error)
-	UpdateRole(ctx context.Context, actorID, currentName, newName, description string) (Role, error)
+	UpdateRole(ctx context.Context, actorID, currentName, newName string, description *string) (Role, error)
 	DeleteRole(ctx context.Context, actorID, name string) error
 	GrantRole(ctx context.Context, actorID, targetID, roleName string) error
 	RevokeRole(ctx context.Context, actorID, targetID, roleName string) error
@@ -552,12 +598,12 @@ type AccessService interface {
 	ImportDeviceKey(ctx context.Context, actorID string, req ImportDeviceKeyRequest) (DeviceKey, error)
 	IssueDeviceChallenge(ctx context.Context, keyID string) (DeviceChallenge, error)
 	ListDeviceKeys(ctx context.Context, actorID, ownerID string) ([]DeviceKey, error)
-	RevokeDeviceKey(ctx context.Context, actorID, keyID, reason string) error
+	RevokeDeviceKey(ctx context.Context, actorID, ownerID, keyID, reason string) (bool, error)
 
 	// API Keys
 	CreateAPIKey(ctx context.Context, actorID, name string, expiresAt *time.Time) (IssuedAPIKey, error)
 	ListAPIKeys(ctx context.Context, actorID, ownerID string) ([]APIKey, error)
-	RevokeAPIKey(ctx context.Context, actorID, keyID, reason string) error
+	RevokeAPIKey(ctx context.Context, actorID, ownerID, keyID, reason string) (bool, error)
 
 	// OIDC Dual-Source Governance & Sign-In / Bind (AUTH-051)
 	ListOIDCProviders(ctx context.Context) ([]OIDCProviderView, error)
@@ -576,6 +622,7 @@ type AccessService interface {
 	// Audit Governance
 	RecordAudit(ctx context.Context, subjectID, credentialID, eventType string, detail map[string]any) error
 	QueryAudit(ctx context.Context, actorID string, filter AuditQueryFilter) (AuditQueryPage, error)
+	ExportAudit(ctx context.Context, actorID string, filter AuditQueryFilter) (AuditQueryPage, error)
 	VerifyAuditChain(ctx context.Context, actorID string) (AuditVerifyReport, error)
 	ArchiveAuditBefore(ctx context.Context, actorID string, cutoff time.Time, dryRun bool) (AuditArchiveResult, error)
 	ApplyStartupAuditRetention(ctx context.Context) (AuditArchiveResult, error)
@@ -598,9 +645,10 @@ type SettingsService interface {
 	Get(ctx context.Context, name, targetPrincipalID string) (SettingValueView, error)
 	Set(ctx context.Context, actorID, scopeKind, targetPrincipalID, name, value string) (SettingValueView, error)
 	Reset(ctx context.Context, actorID, scopeKind, targetPrincipalID, name string) (SettingValueView, error)
+	ApplyBatch(ctx context.Context, actorID, scopeKind, targetPrincipalID string, req SettingsBatchRequest) error
 	ListDomains(ctx context.Context) ([]SettingDomain, error)
-	AddDomain(ctx context.Context, actorID string, host string, isDefault bool, reservedLabels []string) (SettingDomain, error)
-	UpdateDomain(ctx context.Context, actorID string, index int, host string, isDefault bool, reservedLabels []string) (SettingDomain, error)
+	AddDomain(ctx context.Context, actorID, id, host string, isDefault bool, reservedLabels []string) (SettingDomain, error)
+	UpdateDomain(ctx context.Context, actorID string, index int, id, host string, isDefault bool, reservedLabels []string) (SettingDomain, error)
 	DeleteDomain(ctx context.Context, actorID string, index int) error
 
 	// Typed runtime getters for exposure, telemetry, remote, edge, and console.

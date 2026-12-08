@@ -64,7 +64,7 @@ func tunnelTestbed(t testing.TB, upstreamHandler http.Handler) string {
 	upstreamPort, _ := atoi(upPort)
 
 	cfg := config.Default()
-	cfg.Control.Host = "control.example.com"
+	cfg.Control.Host = "127.0.0.1"
 	cfg.Domains = []config.DomainConfig{
 		{ID: "default", Host: "tunnel.example.com", Default: true},
 	}

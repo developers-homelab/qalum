@@ -231,7 +231,7 @@ func TestAccessDeviceKeysAPIKeysAndTunnelVerifier(t *testing.T) {
 	if err != nil || apiTP.PrincipalID != adminID {
 		t.Fatalf("VerifyAPIKey = (%+v, %v)", apiTP, err)
 	}
-	if err := svc.RevokeAPIKey(ctx, adminID, issued.Key.ID, "rotated"); err != nil {
+	if _, err := svc.RevokeAPIKey(ctx, adminID, adminID, issued.Key.ID, "rotated"); err != nil {
 		t.Fatalf("RevokeAPIKey: %v", err)
 	}
 	if _, err := verifier.VerifyAPIKey(ctx, issued.Secret); !errors.Is(err, contracts.ErrCredentialRevoked) {

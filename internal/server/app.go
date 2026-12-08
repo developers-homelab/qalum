@@ -138,7 +138,7 @@ func NewApp(ctx context.Context, resolved *config.Resolved, version string, logg
 			"reset", cfg.Seed.ResetAdmin,
 			"note", "change this password after the first login")
 	} else if seedRes.Reason == "no seed configured" {
-		if accounts, lerr := c.Access.ListAccounts(ctx, accesscontracts.StatusActive); lerr == nil && len(accounts) == 0 {
+		if accounts, lerr := c.Access.ListAccounts(ctx, accesscontracts.StatusActive); lerr == nil && !hasActiveAdmin(ctx, c.Access, accounts) {
 			logger.Warn("this deployment has no administrator and no seed configured",
 				"set", "seed.username and seed.password",
 				"or", "QALUM__SEED__USERNAME and QALUM__SEED__PASSWORD",
@@ -160,10 +160,12 @@ func NewApp(ctx context.Context, resolved *config.Resolved, version string, logg
 		return stopAll(fmt.Errorf("cookie signing key bytes: %w", err))
 	}
 
-	trustResolver := trust.NewResolver(trust.Config{
-		TrustedProxies:  cfg.Proxy.TrustedProxies,
-		TrustedHopCount: cfg.Proxy.TrustedHopCount,
-	})
+	trustCfg := trust.Config{Logger: logger}
+	if cfg.Proxy.ForwardedHeaders {
+		trustCfg.TrustedProxies = cfg.Proxy.TrustedProxies
+		trustCfg.TrustedHopCount = cfg.Proxy.TrustedHopCount
+	}
+	trustResolver := trust.NewResolver(trustCfg)
 	srvMetrics := metrics.New()
 	edgeSrv, err := edge.New(cfg, logger)
 	if err != nil {
@@ -327,6 +329,22 @@ func (a *App) Close() error {
 		}
 	}
 	return errors.Join(errs...)
+}
+
+func hasActiveAdmin(ctx context.Context, access accesscontracts.AccessService, accounts []accesscontracts.Account) bool {
+	for _, acc := range accounts {
+		for _, p := range acc.Permissions {
+			if p == foundation.PermRolesAssign {
+				return true
+			}
+		}
+		if len(acc.Permissions) == 0 && access != nil {
+			if perms, err := access.EffectivePermissions(ctx, acc.ID); err == nil && perms[foundation.PermRolesAssign] {
+				return true
+			}
+		}
+	}
+	return false
 }
 
 func resolveNodeID(cfg *config.Config) string {

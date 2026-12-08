@@ -11,7 +11,8 @@
 // is running, a view hears "refresh" and nothing else.
 import { onMounted, onUnmounted, ref } from 'vue'
 import * as api from './api'
-import { pollSeconds } from './session'
+import { ApiError } from './api'
+import { onSessionLost, pollSeconds } from './session'
 
 /** What a view can be told has changed. */
 export type LiveKind = 'connections' | 'pending_users'
@@ -58,6 +59,7 @@ async function run(): Promise<void> {
   const mine = new AbortController()
   controller = mine
   let watchdog: number | undefined
+  let streamInterval = pollSeconds.value
   // A stream that goes quiet is as good as gone: a heartbeat comes every
   // interval, so three missed ones end it and the views fall back to polling.
   const arm = (seconds: number) => {
@@ -66,7 +68,7 @@ async function run(): Promise<void> {
   }
   let resume = false
   try {
-    arm(Math.max(10, pollSeconds.value * 3))
+    arm(Math.max(10, streamInterval * 3))
     const res = await api.openEvents(mine.signal)
     const reader = res.body!.getReader()
     const decoder = new TextDecoder()
@@ -86,13 +88,19 @@ async function run(): Promise<void> {
             failures = 0
             streaming.value = true
             stopPolling()
-            arm(Math.max(3, (event.interval_seconds ?? pollSeconds.value) * 3))
+            if (typeof event.interval_seconds === 'number' && event.interval_seconds > 0) {
+              streamInterval = event.interval_seconds
+              pollSeconds.value = event.interval_seconds
+            } else {
+              streamInterval = pollSeconds.value
+            }
+            arm(Math.max(3, streamInterval * 3))
             confirmedAt.value = Date.now()
             // Whatever changed while there was no stream.
             notify()
             break
           case 'heartbeat':
-            arm(Math.max(3, pollSeconds.value * 3))
+            arm(Math.max(3, streamInterval * 3))
             confirmedAt.value = Date.now()
             break
           case 'end':
@@ -106,7 +114,18 @@ async function run(): Promise<void> {
         }
       }
     }
-  } catch {
+  } catch (e) {
+    if (e instanceof ApiError && e.status === 401) {
+      if (controller === mine) {
+        controller = null
+        streaming.value = false
+        confirmedAt.value = 0
+      }
+      stopPolling()
+      window.clearTimeout(graceTimer)
+      onSessionLost()
+      return
+    }
     // A stream that could not open or broke off: polling covers the views.
   } finally {
     window.clearTimeout(watchdog)

@@ -374,6 +374,11 @@ func adminSessionCmd() *cobra.Command {
 		RunE: func(cmd *cobra.Command, args []string) error {
 			active, _ := cmd.Flags().GetBool("active")
 			if active {
+				for _, name := range []string{"user", "since", "until"} {
+					if v, _ := cmd.Flags().GetString(name); v != "" || cmd.Flags().Changed(name) {
+						return usageError(fmt.Sprintf("--active cannot be combined with --%s", name))
+					}
+				}
 				// ID-060: "who is using it right now", which is a different
 				// question from the history and is answered by the live view.
 				return adminList(cmd, "admin/connections", nil, "connections")
@@ -429,6 +434,8 @@ func adminAuditCmd() *cobra.Command {
 			var out struct {
 				Intact             bool   `json:"intact"`
 				FirstBrokenID      string `json:"first_broken_id"`
+				BrokenAtSeq        int64  `json:"broken_at_seq"`
+				Reason             string `json:"reason"`
 				StartsAtSeq        int64  `json:"starts_at_seq"`
 				ArchivedThroughSeq int64  `json:"archived_through_seq"`
 				Archives           *struct {
@@ -445,13 +452,29 @@ func adminAuditCmd() *cobra.Command {
 			if jsonOut, _ := cmd.Flags().GetBool("json"); jsonOut {
 				fmt.Fprintln(w, string(body))
 			} else {
-				switch {
-				case out.FirstBrokenID != "":
-					fmt.Fprintf(w, "the audit chain breaks at %s\n", out.FirstBrokenID)
-				case out.ArchivedThroughSeq > 0:
+				if !out.Intact {
+					switch {
+					case out.FirstBrokenID != "" && out.BrokenAtSeq > 0 && out.Reason != "":
+						fmt.Fprintf(w, "the audit chain breaks at %s (seq %d): %s\n", out.FirstBrokenID, out.BrokenAtSeq, out.Reason)
+					case out.FirstBrokenID != "" && out.BrokenAtSeq > 0:
+						fmt.Fprintf(w, "the audit chain breaks at %s (seq %d)\n", out.FirstBrokenID, out.BrokenAtSeq)
+					case out.FirstBrokenID != "" && out.Reason != "":
+						fmt.Fprintf(w, "the audit chain breaks at %s: %s\n", out.FirstBrokenID, out.Reason)
+					case out.FirstBrokenID != "":
+						fmt.Fprintf(w, "the audit chain breaks at %s\n", out.FirstBrokenID)
+					case out.BrokenAtSeq > 0 && out.Reason != "":
+						fmt.Fprintf(w, "the audit chain breaks at seq %d: %s\n", out.BrokenAtSeq, out.Reason)
+					case out.BrokenAtSeq > 0:
+						fmt.Fprintf(w, "the audit chain breaks at seq %d\n", out.BrokenAtSeq)
+					case out.Reason != "":
+						fmt.Fprintf(w, "the audit chain does not verify: %s\n", out.Reason)
+					default:
+						fmt.Fprintln(w, "the audit chain does not verify")
+					}
+				} else if out.ArchivedThroughSeq > 0 {
 					fmt.Fprintf(w, "the audit chain is intact (it starts at seq %d, after records archived through seq %d)\n",
 						out.StartsAtSeq, out.ArchivedThroughSeq)
-				default:
+				} else {
 					fmt.Fprintln(w, "the audit chain is intact")
 				}
 				// ID-066: the archives are part of the trail the check covers.
@@ -459,7 +482,15 @@ func adminAuditCmd() *cobra.Command {
 					if a.Intact {
 						fmt.Fprintf(w, "the archives check out (%d files)\n", a.Files)
 					} else {
-						fmt.Fprintf(w, "the archive %s does not check out: %s\n", a.FirstBrokenFile, a.Reason)
+						reason := a.Reason
+						if reason == "" {
+							reason = "verification failed"
+						}
+						if a.FirstBrokenFile != "" {
+							fmt.Fprintf(w, "the archive %s does not check out: %s\n", a.FirstBrokenFile, reason)
+						} else {
+							fmt.Fprintf(w, "the archives do not check out: %s\n", reason)
+						}
 					}
 				}
 			}

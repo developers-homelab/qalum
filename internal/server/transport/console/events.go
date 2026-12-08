@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"hash/fnv"
 	"net/http"
+	"sort"
 	"strconv"
 	"time"
 
@@ -50,49 +51,78 @@ func (h *Handler) streamStop() chan struct{} {
 	return h.streamsDone
 }
 
+const (
+	kickKeyPrincipalPrefix = "principal:"
+	kickKeySessionPrefix   = "session:"
+)
+
 func (h *Handler) ensureEventSubs() {
 	if h.Events == nil {
 		return
 	}
 	h.eventSubOnce.Do(func() {
 		foundation.Subscribe(h.Events, func(_ context.Context, ev accesscontracts.SessionRevokedEvent) {
-			h.notifySessionKick(ev.PrincipalID)
+			if ev.SessionID != "" {
+				h.notifyKickKey(kickKeySessionPrefix + ev.SessionID)
+				return
+			}
+			if ev.PrincipalID != "" {
+				h.notifyKickKey(kickKeyPrincipalPrefix + ev.PrincipalID)
+			}
 		})
 		foundation.Subscribe(h.Events, func(_ context.Context, ev accesscontracts.PrincipalSuspendedEvent) {
-			h.notifySessionKick(ev.PrincipalID)
+			if ev.PrincipalID != "" {
+				h.notifyKickKey(kickKeyPrincipalPrefix + ev.PrincipalID)
+			}
+		})
+		foundation.Subscribe(h.Events, func(_ context.Context, ev accesscontracts.PrincipalDeletedEvent) {
+			if ev.PrincipalID != "" {
+				h.notifyKickKey(kickKeyPrincipalPrefix + ev.PrincipalID)
+			}
 		})
 	})
 }
 
-func (h *Handler) registerSessionKick(principalID string) (<-chan struct{}, func()) {
+func (h *Handler) registerSessionKick(principalID, sessionID string) (<-chan struct{}, func()) {
 	h.ensureEventSubs()
 	ch := make(chan struct{}, 1)
+	var keys []string
+	if principalID != "" {
+		keys = append(keys, kickKeyPrincipalPrefix+principalID)
+	}
+	if sessionID != "" {
+		keys = append(keys, kickKeySessionPrefix+sessionID)
+	}
 	h.streamsMu.Lock()
 	if h.streamKicks == nil {
 		h.streamKicks = map[string]map[chan struct{}]struct{}{}
 	}
-	if h.streamKicks[principalID] == nil {
-		h.streamKicks[principalID] = map[chan struct{}]struct{}{}
+	for _, k := range keys {
+		if h.streamKicks[k] == nil {
+			h.streamKicks[k] = map[chan struct{}]struct{}{}
+		}
+		h.streamKicks[k][ch] = struct{}{}
 	}
-	h.streamKicks[principalID][ch] = struct{}{}
 	h.streamsMu.Unlock()
 
 	return ch, func() {
 		h.streamsMu.Lock()
-		if m := h.streamKicks[principalID]; m != nil {
-			delete(m, ch)
-			if len(m) == 0 {
-				delete(h.streamKicks, principalID)
+		for _, k := range keys {
+			if m := h.streamKicks[k]; m != nil {
+				delete(m, ch)
+				if len(m) == 0 {
+					delete(h.streamKicks, k)
+				}
 			}
 		}
 		h.streamsMu.Unlock()
 	}
 }
 
-func (h *Handler) notifySessionKick(principalID string) {
+func (h *Handler) notifyKickKey(key string) {
 	h.streamsMu.Lock()
 	defer h.streamsMu.Unlock()
-	for ch := range h.streamKicks[principalID] {
+	for ch := range h.streamKicks[key] {
 		select {
 		case ch <- struct{}{}:
 		default:
@@ -130,7 +160,7 @@ func (h *Handler) handleEvents(w http.ResponseWriter, r *http.Request, actor *Ac
 
 	// Immediate session/suspension kick notifications via a single process-wide
 	// EventBus subscription routed to active stream waiters (zero per-request leak).
-	sessionEnded, unregisterKick := h.registerSessionKick(actor.Account.ID)
+	sessionEnded, unregisterKick := h.registerSessionKick(actor.Account.ID, actor.SessionID)
 	defer unregisterKick()
 
 	token := bearerToken(r)
@@ -139,7 +169,7 @@ func (h *Handler) handleEvents(w http.ResponseWriter, r *http.Request, actor *Ac
 		interval = 5 * time.Second
 	}
 	shown := h.shownConnections(actor)
-	pending, pendingKnown := h.pendingCount(r.Context(), actor)
+	pending, pendingKnown := h.pendingDigest(r.Context(), actor)
 
 	seconds := int((interval + time.Second - 1) / time.Second)
 	if !send(streamEvent{Type: eventHello, Node: h.NodeID, IntervalSeconds: seconds}) {
@@ -180,9 +210,9 @@ func (h *Handler) handleEvents(w http.ResponseWriter, r *http.Request, actor *Ac
 					return
 				}
 			}
-			if count, known := h.pendingCount(r.Context(), actor); known && (!pendingKnown || count != pending) {
+			if digest, known := h.pendingDigest(r.Context(), actor); known && (!pendingKnown || digest != pending) {
 				changed := pendingKnown
-				pending, pendingKnown = count, true
+				pending, pendingKnown = digest, true
 				if changed && !send(streamEvent{Type: eventPending}) {
 					return
 				}
@@ -234,13 +264,23 @@ func (h *Handler) shownConnections(actor *Actor) uint64 {
 	return sum.Sum64()
 }
 
-func (h *Handler) pendingCount(ctx context.Context, actor *Actor) (int, bool) {
-	if h.Access == nil || !actor.Can(foundation.PermUsersApprove) {
+func (h *Handler) pendingDigest(ctx context.Context, actor *Actor) (uint64, bool) {
+	if h.Access == nil || actor == nil || !actor.Can(foundation.PermUsersApprove) {
 		return 0, false
 	}
 	list, err := h.Access.ListAccounts(ctx, accesscontracts.StatusPendingApproval)
 	if err != nil {
 		return 0, false
 	}
-	return len(list), true
+	ids := make([]string, len(list))
+	for i, acc := range list {
+		ids[i] = acc.ID
+	}
+	sort.Strings(ids)
+	sum := fnv.New64a()
+	for _, id := range ids {
+		sum.Write([]byte(id))
+		sum.Write([]byte{0})
+	}
+	return sum.Sum64(), true
 }

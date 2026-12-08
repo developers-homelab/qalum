@@ -5,11 +5,14 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"sort"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/pangolin-framework/pangolin/persistence/uow"
+	"github.com/pangolin-framework/pangolin/platform/audit"
 	"github.com/pangolin-framework/pangolin/platform/settings"
 	"github.com/pangolin-framework/pangolin/security/scope"
 
@@ -19,7 +22,15 @@ import (
 	"github.com/developers-homelab/qalum/internal/server/modules/access/domain"
 )
 
-const dynamicDomainsSettingKey = "qalum.domains"
+const (
+	dynamicDomainsSettingKey = "qalum.domains"
+	defaultSettingsCacheTTL  = 5 * time.Second
+)
+
+type cachedSettingValue struct {
+	view      contracts.SettingValueView
+	expiresAt time.Time
+}
 
 type storedDomainItem struct {
 	Index          int      `json:"index"`
@@ -38,15 +49,21 @@ type SettingsService struct {
 	defs   *domain.SettingRegistry
 	cfgVal map[string]string
 	cfgSrc map[string]string
+
+	cacheMu  sync.RWMutex
+	cacheTTL time.Duration
+	valCache map[string]cachedSettingValue
 }
 
 // NewSettingsService initializes Qalum's layered flat-key settings service.
 func NewSettingsService(stack *foundation.Stack) *SettingsService {
 	s := &SettingsService{
-		stack:  stack,
-		defs:   domain.NewSettingRegistry(),
-		cfgVal: map[string]string{},
-		cfgSrc: map[string]string{},
+		stack:    stack,
+		defs:     domain.NewSettingRegistry(),
+		cfgVal:   map[string]string{},
+		cfgSrc:   map[string]string{},
+		cacheTTL: defaultSettingsCacheTTL,
+		valCache: map[string]cachedSettingValue{},
 	}
 	if stack.Resolved != nil && stack.Resolved.Config != nil {
 		flat := config.Flatten(stack.Resolved.Config)
@@ -63,6 +80,75 @@ func NewSettingsService(stack *foundation.Stack) *SettingsService {
 		}
 	}
 	return s
+}
+
+func (s *SettingsService) clockNow() time.Time {
+	if s.stack != nil && s.stack.Clock != nil {
+		return s.stack.Clock().UTC()
+	}
+	return time.Now().UTC()
+}
+
+func (s *SettingsService) invalidateCache() {
+	s.cacheMu.Lock()
+	clear(s.valCache)
+	s.cacheMu.Unlock()
+}
+
+func (s *SettingsService) getCached(key string) (contracts.SettingValueView, bool) {
+	if s.cacheTTL <= 0 {
+		return contracts.SettingValueView{}, false
+	}
+	now := s.clockNow()
+	s.cacheMu.RLock()
+	entry, ok := s.valCache[key]
+	s.cacheMu.RUnlock()
+	if !ok || !now.Before(entry.expiresAt) {
+		return contracts.SettingValueView{}, false
+	}
+	return entry.view, true
+}
+
+func (s *SettingsService) putCached(key string, v contracts.SettingValueView) {
+	if s.cacheTTL <= 0 {
+		return
+	}
+	s.cacheMu.Lock()
+	s.valCache[key] = cachedSettingValue{
+		view:      v,
+		expiresAt: s.clockNow().Add(s.cacheTTL),
+	}
+	s.cacheMu.Unlock()
+}
+
+func (s *SettingsService) recordSettingAuditInUOW(work context.Context, actorID, targetID string, detail map[string]any) error {
+	if s.stack == nil || s.stack.Audit == nil {
+		return nil
+	}
+	resource := "qalum"
+	if targetID != "" {
+		resource = "principal:" + targetID
+	}
+	rec := audit.Record{
+		Action:   "setting_changed",
+		Resource: resource,
+		Result:   "ok",
+		Trace:    "qalum",
+	}
+	if targetID != "" {
+		rec.Extra.Set("subject_id", targetID)
+	}
+	if actorID != "" {
+		rec.Extra.Set("actor_id", actorID)
+	}
+	for k, v := range detail {
+		if k == "" || v == nil {
+			continue
+		}
+		rec.Extra.Set(k, v)
+	}
+	_, err := s.stack.Audit.Record(work, rec)
+	return err
 }
 
 func globalLayer() settings.Layer {
@@ -132,6 +218,9 @@ func (s *SettingsService) writeDynamicDomains(ctx context.Context, items []store
 }
 
 func (s *SettingsService) configHasItem(list string, index int) bool {
+	if list == domain.SettingListDomains && s.stack != nil && s.stack.Config != nil && index >= 0 && index < len(s.stack.Config.Domains) {
+		return true
+	}
 	prefix := list + "." + strconv.Itoa(index) + "."
 	for k := range s.cfgVal {
 		if strings.HasPrefix(k, prefix) {
@@ -169,19 +258,19 @@ func (s *SettingsService) resolveValue(ctx context.Context, name string, def dom
 
 	lookupGlobal := func() (string, bool, error) {
 		if def.List == domain.SettingListDomains && index >= 0 {
-			for _, it := range dynDomains {
-				if it.Index == index {
-					field := strings.TrimPrefix(name, domain.SettingListDomains+"."+strconv.Itoa(index)+".")
-					switch field {
-					case "id":
-						return it.ID, it.ID != "", nil
-					case "host":
-						return it.Host, it.Host != "", nil
-					case "default":
-						return strconv.FormatBool(it.Default), true, nil
-					case "reservedLabels":
-						return strings.Join(it.ReservedLabels, ","), len(it.ReservedLabels) > 0, nil
-					}
+			dynPos := index - len(s.stack.Config.Domains)
+			if dynPos >= 0 && dynPos < len(dynDomains) {
+				it := dynDomains[dynPos]
+				field := strings.TrimPrefix(name, domain.SettingListDomains+"."+strconv.Itoa(index)+".")
+				switch field {
+				case "id":
+					return it.ID, it.ID != "", nil
+				case "host":
+					return it.Host, it.Host != "", nil
+				case "default":
+					return strconv.FormatBool(it.Default), true, nil
+				case "reservedLabels":
+					return strings.Join(it.ReservedLabels, ","), len(it.ReservedLabels) > 0, nil
 				}
 			}
 			return "", false, nil
@@ -208,7 +297,9 @@ func (s *SettingsService) resolveValue(ctx context.Context, name string, def dom
 				if err != nil {
 					return contracts.SettingValueView{}, err
 				}
-				layer.Value, layer.Has = val, ok
+				if ok && !(def.Secret && val == "") {
+					layer.Value, layer.Has = val, true
+				}
 			}
 		case domain.SettingProviderGlobal:
 			if !locked {
@@ -216,14 +307,16 @@ func (s *SettingsService) resolveValue(ctx context.Context, name string, def dom
 				if err != nil {
 					return contracts.SettingValueView{}, err
 				}
-				layer.Value, layer.Has = val, ok
+				if ok && !(def.Secret && val == "") {
+					layer.Value, layer.Has = val, true
+				}
 			}
 		case domain.SettingProviderConfig:
-			if v, ok := s.cfgVal[name]; ok {
+			if v, ok := s.cfgVal[name]; ok && !(def.Secret && v == "") {
 				layer.Value, layer.Has, layer.Source = v, true, s.cfgSrc[name]
 			}
 		case domain.SettingProviderDefault:
-			if def.HasDefault {
+			if def.HasDefault && !(def.Secret && def.Default == "") {
 				layer.Value, layer.Has = def.Default, true
 			}
 		}
@@ -295,6 +388,10 @@ func (s *SettingsService) Get(ctx context.Context, name, targetPrincipalID strin
 	if _, inUOW := s.stack.UOW.Current(ctx); inUOW {
 		return s.resolveValue(ctx, trimmed, def, idx, targetPrincipalID)
 	}
+	cacheKey := trimmed + "\x00" + targetPrincipalID
+	if cached, ok := s.getCached(cacheKey); ok {
+		return cached, nil
+	}
 	sysCtx, err := s.stack.BindSystem(ctx)
 	if err != nil {
 		return contracts.SettingValueView{}, err
@@ -305,7 +402,33 @@ func (s *SettingsService) Get(ctx context.Context, name, targetPrincipalID strin
 		out, e = s.resolveValue(work, trimmed, def, idx, targetPrincipalID)
 		return e
 	})
+	if err == nil {
+		s.putCached(cacheKey, out)
+	}
 	return out, err
+}
+
+func (s *SettingsService) checkSessionTokenOrderInUOW(work context.Context) error {
+	accDef, _, ok1 := s.defs.Lookup("console.accessTokenTTL")
+	sesDef, _, ok2 := s.defs.Lookup("console.sessionTTL")
+	if !ok1 || !ok2 {
+		return nil
+	}
+	accView, err := s.resolveValue(work, "console.accessTokenTTL", accDef, -1, "")
+	if err != nil {
+		return err
+	}
+	sesView, err := s.resolveValue(work, "console.sessionTTL", sesDef, -1, "")
+	if err != nil {
+		return err
+	}
+	accTTL, err1 := time.ParseDuration(accView.Value)
+	sesTTL, err2 := time.ParseDuration(sesView.Value)
+	if err1 == nil && err2 == nil && sesTTL > 0 && accTTL > sesTTL {
+		return fmt.Errorf("%w: console.accessTokenTTL (%s) exceeds console.sessionTTL (%s)",
+			contracts.ErrInvalid, config.FormatDuration(accTTL), config.FormatDuration(sesTTL))
+	}
+	return nil
 }
 
 func (s *SettingsService) authorizeSettingWrite(ctx context.Context, actorID, scopeKind, targetPrincipalID string, def domain.SettingDefinition, index int) (context.Context, error) {
@@ -380,12 +503,24 @@ func (s *SettingsService) Set(ctx context.Context, actorID, scopeKind, targetPri
 				return err
 			}
 		}
+		if name == "console.accessTokenTTL" || name == "console.sessionTTL" {
+			if err := s.checkSessionTokenOrderInUOW(work); err != nil {
+				return err
+			}
+		}
+		if err := s.recordSettingAuditInUOW(work, actorID, targetPrincipalID, map[string]any{
+			"scope": scopeKind,
+			"name":  name,
+		}); err != nil {
+			return err
+		}
 		out, err = s.resolveValue(work, name, def, idx, targetPrincipalID)
 		return err
 	})
 	if err != nil {
 		return contracts.SettingValueView{}, err
 	}
+	s.invalidateCache()
 	foundation.Publish(s.stack.Events, ctx, contracts.SettingsChangedEvent{
 		Key:      name,
 		Scope:    scopeKind,
@@ -418,18 +553,341 @@ func (s *SettingsService) Reset(ctx context.Context, actorID, scopeKind, targetP
 		if err := s.deleteStoredKey(work, layer, name); err != nil {
 			return err
 		}
+		if name == "console.accessTokenTTL" || name == "console.sessionTTL" {
+			if err := s.checkSessionTokenOrderInUOW(work); err != nil {
+				return err
+			}
+		}
+		if err := s.recordSettingAuditInUOW(work, actorID, targetPrincipalID, map[string]any{
+			"scope":   scopeKind,
+			"name":    name,
+			"cleared": true,
+		}); err != nil {
+			return err
+		}
 		out, err = s.resolveValue(work, name, def, idx, targetPrincipalID)
 		return err
 	})
 	if err != nil {
 		return contracts.SettingValueView{}, err
 	}
+	s.invalidateCache()
 	foundation.Publish(s.stack.Events, ctx, contracts.SettingsChangedEvent{
 		Key:      name,
 		Scope:    scopeKind,
 		TargetID: targetPrincipalID,
 	})
 	return out, nil
+}
+
+// ApplyBatch atomically validates and applies scalar setting writes/resets and
+// dynamic domain mutations inside a single ReadWrite UOW transaction.
+func (s *SettingsService) ApplyBatch(ctx context.Context, actorID, scopeKind, targetPrincipalID string, req contracts.SettingsBatchRequest) error {
+	scopeKind = strings.ToLower(strings.TrimSpace(scopeKind))
+	if scopeKind == "" {
+		scopeKind = domain.SettingProviderGlobal
+	}
+	actorCtx, err := s.stack.BindUser(ctx, actorID)
+	if err != nil {
+		return contracts.ErrUnauthorized
+	}
+	if scopeKind == domain.SettingProviderUser && strings.TrimSpace(targetPrincipalID) == "" {
+		return &contracts.SettingWriteError{
+			Setting: "scope",
+			Err:     fmt.Errorf("%w: target principal id is required for user scope", contracts.ErrInvalid),
+		}
+	}
+
+	type validatedScalar struct {
+		name  string
+		value *string
+	}
+	scalars := make([]validatedScalar, 0, len(req.Scalars))
+	for _, sc := range req.Scalars {
+		name := strings.TrimSpace(sc.Name)
+		def, idx, ok := s.defs.Lookup(name)
+		if !ok {
+			return &contracts.SettingWriteError{Setting: name, Err: contracts.ErrSettingUnknown}
+		}
+		if _, err := s.authorizeSettingWrite(ctx, actorID, scopeKind, targetPrincipalID, def, idx); err != nil {
+			return &contracts.SettingWriteError{Setting: name, Err: err}
+		}
+		if sc.Value != nil {
+			norm, err := def.Normalize(*sc.Value)
+			if err != nil {
+				return &contracts.SettingWriteError{Setting: name, Err: err}
+			}
+			scalars = append(scalars, validatedScalar{name: name, value: &norm})
+		} else {
+			scalars = append(scalars, validatedScalar{name: name, value: nil})
+		}
+	}
+
+	if len(req.Domains) > 0 {
+		if scopeKind != domain.SettingProviderGlobal {
+			return &contracts.SettingWriteError{Setting: "domains", Err: contracts.ErrForbidden}
+		}
+		if err := s.stack.Authorizer.Authorize(actorCtx, foundation.PermSettingsWrite); err != nil {
+			if errors.Is(err, scope.ErrDenied) {
+				return &contracts.SettingWriteError{Setting: "domains", Err: contracts.ErrForbidden}
+			}
+			return err
+		}
+	}
+
+	domainOps := append([]contracts.SettingBatchDomain(nil), req.Domains...)
+	sort.Slice(domainOps, func(i, j int) bool { return domainOps[i].Index < domainOps[j].Index })
+
+	err = s.stack.UOW.Within(actorCtx, uow.Options{Mode: uow.ReadWrite}, func(work context.Context) error {
+		if len(domainOps) > 0 {
+			dyn, err := s.readDynamicDomains(work)
+			if err != nil {
+				return err
+			}
+			base := len(s.stack.Config.Domains)
+			working := make([]storedDomainItem, len(dyn))
+			copy(working, dyn)
+			for i := range working {
+				working[i].Index = base + i
+			}
+			deleted := make([]bool, len(working))
+			var added []storedDomainItem
+			var explicitTrueDefaults []int
+			type domAudit struct {
+				name    string
+				action  string
+				cleared bool
+			}
+			var domAudits []domAudit
+
+			for _, op := range domainOps {
+				opKey := fmt.Sprintf("domains.%d", op.Index)
+				if op.Index < base {
+					return &contracts.SettingWriteError{Setting: opKey, Err: contracts.ErrSettingLocked}
+				}
+				pos := op.Index - base
+				if op.Delete {
+					if pos >= 0 && pos < len(working) && !deleted[pos] {
+						deleted[pos] = true
+						domAudits = append(domAudits, domAudit{name: opKey, action: "deleted", cleared: true})
+					}
+					continue
+				}
+				if pos >= 0 && pos < len(working) && !deleted[pos] {
+					if op.ID != nil {
+						working[pos].ID = strings.TrimSpace(*op.ID)
+					}
+					if op.Host != nil {
+						working[pos].Host = strings.ToLower(strings.TrimSpace(*op.Host))
+					}
+					if op.Default != nil {
+						working[pos].Default = *op.Default
+						if *op.Default {
+							explicitTrueDefaults = append(explicitTrueDefaults, op.Index)
+						}
+					}
+					if op.ReservedLabels != nil {
+						working[pos].ReservedLabels = domain.CleanStringList(*op.ReservedLabels)
+					}
+					if working[pos].ID == "" {
+						working[pos].ID = working[pos].Host
+					}
+					domAudits = append(domAudits, domAudit{name: opKey, action: "updated"})
+				} else {
+					var host, id string
+					var isDef bool
+					var reserved []string
+					if op.Host != nil {
+						host = strings.ToLower(strings.TrimSpace(*op.Host))
+					}
+					if op.ID != nil {
+						id = strings.TrimSpace(*op.ID)
+					}
+					if id == "" {
+						id = host
+					}
+					if op.Default != nil {
+						isDef = *op.Default
+						if isDef {
+							explicitTrueDefaults = append(explicitTrueDefaults, op.Index)
+						}
+					}
+					if op.ReservedLabels != nil {
+						reserved = domain.CleanStringList(*op.ReservedLabels)
+					}
+					added = append(added, storedDomainItem{
+						Index:          op.Index,
+						ID:             id,
+						Host:           host,
+						Default:        isDef,
+						ReservedLabels: reserved,
+					})
+					domAudits = append(domAudits, domAudit{name: opKey, action: "added"})
+				}
+			}
+
+			nextDyn := make([]storedDomainItem, 0, len(working)+len(added))
+			for i, it := range working {
+				if deleted[i] {
+					continue
+				}
+				nextDyn = append(nextDyn, it)
+			}
+			nextDyn = append(nextDyn, added...)
+
+			if len(explicitTrueDefaults) > 1 {
+				return &contracts.SettingWriteError{
+					Setting: "domains",
+					Err:     fmt.Errorf("%w: at most one domain can be the default", contracts.ErrInvalid),
+				}
+			}
+			if len(explicitTrueDefaults) == 1 {
+				winner := explicitTrueDefaults[0]
+				for i := range nextDyn {
+					if nextDyn[i].Index != winner {
+						nextDyn[i].Default = false
+					}
+				}
+			}
+			for i := range nextDyn {
+				nextDyn[i].Index = base + i
+			}
+			if badKey, verr := s.validateDomains(nextDyn); verr != nil {
+				return &contracts.SettingWriteError{Setting: badKey, Err: verr}
+			}
+			if err := s.writeDynamicDomains(work, nextDyn); err != nil {
+				return err
+			}
+			for _, da := range domAudits {
+				detail := map[string]any{
+					"scope":  domain.SettingProviderGlobal,
+					"name":   da.name,
+					"action": da.action,
+				}
+				if da.cleared {
+					detail["cleared"] = true
+				}
+				if err := s.recordSettingAuditInUOW(work, actorID, "", detail); err != nil {
+					return err
+				}
+			}
+		}
+
+		layer := globalLayer()
+		if scopeKind == domain.SettingProviderUser {
+			layer = userLayer(targetPrincipalID)
+		}
+		var touchedAccessTTL, touchedSessionTTL bool
+		for _, sc := range scalars {
+			if sc.value == nil {
+				if err := s.deleteStoredKey(work, layer, sc.name); err != nil {
+					return &contracts.SettingWriteError{Setting: sc.name, Err: err}
+				}
+			} else {
+				if err := s.writeStoredString(work, layer, sc.name, *sc.value); err != nil {
+					return &contracts.SettingWriteError{Setting: sc.name, Err: err}
+				}
+			}
+			if sc.name == "console.accessTokenTTL" {
+				touchedAccessTTL = true
+			}
+			if sc.name == "console.sessionTTL" {
+				touchedSessionTTL = true
+			}
+			detail := map[string]any{"scope": scopeKind, "name": sc.name}
+			if sc.value == nil {
+				detail["cleared"] = true
+			}
+			if err := s.recordSettingAuditInUOW(work, actorID, targetPrincipalID, detail); err != nil {
+				return err
+			}
+		}
+		if touchedAccessTTL || touchedSessionTTL {
+			if err := s.checkSessionTokenOrderInUOW(work); err != nil {
+				bad := "console.accessTokenTTL"
+				if !touchedAccessTTL {
+					bad = "console.sessionTTL"
+				}
+				return &contracts.SettingWriteError{Setting: bad, Err: err}
+			}
+		}
+		return nil
+	})
+	if err != nil {
+		return err
+	}
+	s.invalidateCache()
+	if len(domainOps) > 0 {
+		foundation.Publish(s.stack.Events, ctx, contracts.SettingsChangedEvent{Key: "domains", Scope: "global"})
+	}
+	for _, sc := range scalars {
+		foundation.Publish(s.stack.Events, ctx, contracts.SettingsChangedEvent{
+			Key:      sc.name,
+			Scope:    scopeKind,
+			TargetID: targetPrincipalID,
+		})
+	}
+	return nil
+}
+
+func (s *SettingsService) validateDomains(dyn []storedDomainItem) (string, error) {
+	all := make([]config.DomainConfig, 0, len(s.stack.Config.Domains)+len(dyn))
+	seenID := make(map[string]bool, len(s.stack.Config.Domains)+len(dyn))
+	configHasDefault := false
+	defaultCount := 0
+
+	for _, d := range s.stack.Config.Domains {
+		all = append(all, d)
+		if id := strings.TrimSpace(d.ID); id != "" {
+			seenID[strings.ToLower(id)] = true
+		}
+		if d.Default {
+			configHasDefault = true
+			defaultCount++
+		}
+	}
+	base := len(s.stack.Config.Domains)
+	for i, it := range dyn {
+		idx := base + i
+		host := strings.ToLower(strings.TrimSpace(it.Host))
+		if host == "" {
+			return domain.ItemKey(domain.SettingListDomains, idx, "host"), fmt.Errorf("%w: domain host is required", contracts.ErrInvalid)
+		}
+		if strings.ContainsAny(host, " \t\r\n/\\?#") || strings.Contains(host, "://") {
+			return domain.ItemKey(domain.SettingListDomains, idx, "host"), fmt.Errorf("%w: invalid domain host %q", contracts.ErrInvalid, host)
+		}
+		id := strings.TrimSpace(it.ID)
+		if id == "" {
+			id = host
+		}
+		if seenID[strings.ToLower(id)] {
+			return domain.ItemKey(domain.SettingListDomains, idx, "id"), fmt.Errorf("%w: duplicate domain id %q", contracts.ErrConflict, id)
+		}
+		seenID[strings.ToLower(id)] = true
+		if it.Default {
+			if configHasDefault {
+				return domain.ItemKey(domain.SettingListDomains, idx, "default"), fmt.Errorf("%w: a configuration domain is already marked as default", contracts.ErrInvalid)
+			}
+			defaultCount++
+			if defaultCount > 1 {
+				return domain.ItemKey(domain.SettingListDomains, idx, "default"), fmt.Errorf("%w: at most one domain can be the default", contracts.ErrInvalid)
+			}
+		}
+		all = append(all, config.DomainConfig{
+			ID:             id,
+			Host:           host,
+			Default:        it.Default,
+			ReservedLabels: it.ReservedLabels,
+		})
+	}
+	if errs := config.CheckDomains(all, s.stack.Config.Control.Host); len(errs) > 0 {
+		msg := strings.Join(errs, "; ")
+		if strings.Contains(msg, "overlap") {
+			return "domains", fmt.Errorf("%w: %s", contracts.ErrConflict, msg)
+		}
+		return "domains", fmt.Errorf("%w: %s", contracts.ErrInvalid, msg)
+	}
+	return "", nil
 }
 
 func (s *SettingsService) listDomainsInUOW(work context.Context) ([]contracts.SettingDomain, error) {
@@ -449,9 +907,10 @@ func (s *SettingsService) listDomainsInUOW(work context.Context) ([]contracts.Se
 	if err != nil {
 		return nil, err
 	}
-	for _, it := range dyn {
+	base := len(s.stack.Config.Domains)
+	for i, it := range dyn {
 		out = append(out, contracts.SettingDomain{
-			Index:          it.Index,
+			Index:          base + i,
 			ID:             it.ID,
 			Host:           it.Host,
 			Default:        it.Default,
@@ -479,7 +938,7 @@ func (s *SettingsService) ListDomains(ctx context.Context) ([]contracts.SettingD
 }
 
 // AddDomain appends a dynamic tunnel domain (requires settings:write).
-func (s *SettingsService) AddDomain(ctx context.Context, actorID, host string, isDefault bool, reservedLabels []string) (contracts.SettingDomain, error) {
+func (s *SettingsService) AddDomain(ctx context.Context, actorID, id, host string, isDefault bool, reservedLabels []string) (contracts.SettingDomain, error) {
 	actorCtx, err := s.stack.BindUser(ctx, actorID)
 	if err != nil {
 		return contracts.SettingDomain{}, contracts.ErrUnauthorized
@@ -491,34 +950,44 @@ func (s *SettingsService) AddDomain(ctx context.Context, actorID, host string, i
 	if host == "" {
 		return contracts.SettingDomain{}, fmt.Errorf("%w: domain host is required", contracts.ErrInvalid)
 	}
+	id = strings.TrimSpace(id)
+	if id == "" {
+		id = host
+	}
 	var created contracts.SettingDomain
 	err = s.stack.UOW.Within(actorCtx, uow.Options{Mode: uow.ReadWrite}, func(work context.Context) error {
-		all, err := s.listDomainsInUOW(work)
-		if err != nil {
-			return err
-		}
-		nextIdx := len(s.stack.Config.Domains)
-		for _, d := range all {
-			if strings.EqualFold(d.Host, host) {
-				return contracts.ErrConflict
-			}
-			if d.Index >= nextIdx {
-				nextIdx = d.Index + 1
-			}
-		}
 		dyn, err := s.readDynamicDomains(work)
 		if err != nil {
 			return err
 		}
+		if isDefault {
+			for i := range dyn {
+				dyn[i].Default = false
+			}
+		}
+		base := len(s.stack.Config.Domains)
 		item := storedDomainItem{
-			Index:          nextIdx,
-			ID:             host,
+			Index:          base + len(dyn),
+			ID:             id,
 			Host:           host,
 			Default:        isDefault,
 			ReservedLabels: domain.CleanStringList(reservedLabels),
 		}
 		dyn = append(dyn, item)
+		for i := range dyn {
+			dyn[i].Index = base + i
+		}
+		if _, verr := s.validateDomains(dyn); verr != nil {
+			return verr
+		}
 		if err := s.writeDynamicDomains(work, dyn); err != nil {
+			return err
+		}
+		if err := s.recordSettingAuditInUOW(work, actorID, "", map[string]any{
+			"scope":  domain.SettingProviderGlobal,
+			"name":   fmt.Sprintf("domains.%d", item.Index),
+			"action": "added",
+		}); err != nil {
 			return err
 		}
 		created = contracts.SettingDomain{
@@ -533,13 +1002,14 @@ func (s *SettingsService) AddDomain(ctx context.Context, actorID, host string, i
 		return nil
 	})
 	if err == nil {
+		s.invalidateCache()
 		foundation.Publish(s.stack.Events, ctx, contracts.SettingsChangedEvent{Key: "domains", Scope: "global"})
 	}
 	return created, err
 }
 
 // UpdateDomain modifies a dynamic tunnel domain; config domains return ErrSettingLocked.
-func (s *SettingsService) UpdateDomain(ctx context.Context, actorID string, index int, host string, isDefault bool, reservedLabels []string) (contracts.SettingDomain, error) {
+func (s *SettingsService) UpdateDomain(ctx context.Context, actorID string, index int, id, host string, isDefault bool, reservedLabels []string) (contracts.SettingDomain, error) {
 	actorCtx, err := s.stack.BindUser(ctx, actorID)
 	if err != nil {
 		return contracts.SettingDomain{}, contracts.ErrUnauthorized
@@ -547,12 +1017,17 @@ func (s *SettingsService) UpdateDomain(ctx context.Context, actorID string, inde
 	if err := s.stack.Authorizer.Authorize(actorCtx, foundation.PermSettingsWrite); err != nil {
 		return contracts.SettingDomain{}, contracts.ErrForbidden
 	}
-	if index < len(s.stack.Config.Domains) {
+	base := len(s.stack.Config.Domains)
+	if index < base {
 		return contracts.SettingDomain{}, contracts.ErrSettingLocked
 	}
 	host = strings.ToLower(strings.TrimSpace(host))
 	if host == "" {
 		return contracts.SettingDomain{}, fmt.Errorf("%w: domain host is required", contracts.ErrInvalid)
+	}
+	id = strings.TrimSpace(id)
+	if id == "" {
+		id = host
 	}
 	var updated contracts.SettingDomain
 	err = s.stack.UOW.Within(actorCtx, uow.Options{Mode: uow.ReadWrite}, func(work context.Context) error {
@@ -560,32 +1035,51 @@ func (s *SettingsService) UpdateDomain(ctx context.Context, actorID string, inde
 		if err != nil {
 			return err
 		}
-		found := false
-		for i := range dyn {
-			if dyn[i].Index == index {
-				dyn[i].Host = host
-				dyn[i].ID = host
-				dyn[i].Default = isDefault
-				dyn[i].ReservedLabels = domain.CleanStringList(reservedLabels)
-				updated = contracts.SettingDomain{
-					Index:          dyn[i].Index,
-					ID:             dyn[i].ID,
-					Host:           dyn[i].Host,
-					Default:        dyn[i].Default,
-					ReservedLabels: dyn[i].ReservedLabels,
-					Source:         domain.SettingProviderGlobal,
-					Locked:         false,
-				}
-				found = true
-				break
-			}
-		}
-		if !found {
+		pos := index - base
+		if pos < 0 || pos >= len(dyn) {
 			return contracts.ErrNotFound
 		}
-		return s.writeDynamicDomains(work, dyn)
+		if isDefault {
+			for i := range dyn {
+				if i != pos {
+					dyn[i].Default = false
+				}
+			}
+		}
+		dyn[pos].Index = index
+		dyn[pos].ID = id
+		dyn[pos].Host = host
+		dyn[pos].Default = isDefault
+		dyn[pos].ReservedLabels = domain.CleanStringList(reservedLabels)
+		for i := range dyn {
+			dyn[i].Index = base + i
+		}
+		if _, verr := s.validateDomains(dyn); verr != nil {
+			return verr
+		}
+		if err := s.writeDynamicDomains(work, dyn); err != nil {
+			return err
+		}
+		if err := s.recordSettingAuditInUOW(work, actorID, "", map[string]any{
+			"scope":  domain.SettingProviderGlobal,
+			"name":   fmt.Sprintf("domains.%d", index),
+			"action": "updated",
+		}); err != nil {
+			return err
+		}
+		updated = contracts.SettingDomain{
+			Index:          dyn[pos].Index,
+			ID:             dyn[pos].ID,
+			Host:           dyn[pos].Host,
+			Default:        dyn[pos].Default,
+			ReservedLabels: dyn[pos].ReservedLabels,
+			Source:         domain.SettingProviderGlobal,
+			Locked:         false,
+		}
+		return nil
 	})
 	if err == nil {
+		s.invalidateCache()
 		foundation.Publish(s.stack.Events, ctx, contracts.SettingsChangedEvent{Key: "domains", Scope: "global"})
 	}
 	return updated, err
@@ -600,7 +1094,8 @@ func (s *SettingsService) DeleteDomain(ctx context.Context, actorID string, inde
 	if err := s.stack.Authorizer.Authorize(actorCtx, foundation.PermSettingsWrite); err != nil {
 		return contracts.ErrForbidden
 	}
-	if index < len(s.stack.Config.Domains) {
+	base := len(s.stack.Config.Domains)
+	if index < base {
 		return contracts.ErrSettingLocked
 	}
 	err = s.stack.UOW.Within(actorCtx, uow.Options{Mode: uow.ReadWrite}, func(work context.Context) error {
@@ -608,21 +1103,30 @@ func (s *SettingsService) DeleteDomain(ctx context.Context, actorID string, inde
 		if err != nil {
 			return err
 		}
-		next := make([]storedDomainItem, 0, len(dyn))
-		found := false
-		for _, it := range dyn {
-			if it.Index == index {
-				found = true
-				continue
-			}
-			next = append(next, it)
-		}
-		if !found {
+		pos := index - base
+		if pos < 0 || pos >= len(dyn) {
 			return contracts.ErrNotFound
 		}
-		return s.writeDynamicDomains(work, next)
+		next := make([]storedDomainItem, 0, len(dyn)-1)
+		for i, it := range dyn {
+			if i == pos {
+				continue
+			}
+			it.Index = base + len(next)
+			next = append(next, it)
+		}
+		if err := s.writeDynamicDomains(work, next); err != nil {
+			return err
+		}
+		return s.recordSettingAuditInUOW(work, actorID, "", map[string]any{
+			"scope":   domain.SettingProviderGlobal,
+			"name":    fmt.Sprintf("domains.%d", index),
+			"action":  "deleted",
+			"cleared": true,
+		})
 	})
 	if err == nil {
+		s.invalidateCache()
 		foundation.Publish(s.stack.Events, ctx, contracts.SettingsChangedEvent{Key: "domains", Scope: "global"})
 	}
 	return err
@@ -695,6 +1199,7 @@ func (s *SettingsService) SetRemoteAccess(ctx context.Context, actorID, targetPr
 		return s.writeStoredString(work, layer, domain.SettingRemoteAccess, mode)
 	})
 	if err == nil {
+		s.invalidateCache()
 		foundation.Publish(s.stack.Events, ctx, contracts.SettingsChangedEvent{
 			Key:      domain.SettingRemoteAccess,
 			Scope:    scopeKind,
@@ -723,6 +1228,7 @@ func (s *SettingsService) ResetRemoteAccess(ctx context.Context, actorID, target
 		return s.deleteStoredKey(work, layer, domain.SettingRemoteAccess)
 	})
 	if err == nil {
+		s.invalidateCache()
 		foundation.Publish(s.stack.Events, ctx, contracts.SettingsChangedEvent{
 			Key:      domain.SettingRemoteAccess,
 			Scope:    scopeKind,

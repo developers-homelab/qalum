@@ -65,7 +65,8 @@ const noticeKind = ref<'ok' | 'error'>('ok')
 const errorFor = ref('')
 
 const body = computed(() => bodies.value[apiScope.value])
-const fields = computed<SettingView[]>(() => (body.value?.settings ?? []).filter((s) => s.group === page.value))
+const fields = computed<SettingView[]>(() => (body.value?.settings ?? []).filter((s) =>
+  s.group === page.value || (scope.value === 'system' && page.value === 'identity' && s.group === 'security')))
 const domains = computed<SettingList | undefined>(() => body.value?.lists.find((l) => l.name === 'domains'))
 const dirtyCount = computed(() => Object.keys(edits.value).length)
 const readOnlyPage = computed(() => page.value === 'deployment' ||

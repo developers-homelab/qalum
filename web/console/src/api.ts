@@ -171,6 +171,7 @@ export interface SessionRecord {
   ended_at?: string
   end_reason?: string
   client_address?: string
+  client_address_trusted?: boolean
   bytes_in: number
   bytes_out: number
   requests: number
@@ -700,6 +701,7 @@ export interface PendingSignIn {
   email?: string
   display_name?: string
   can_create: boolean
+  local_accounts?: boolean
 }
 
 // pendingSignIn describes the sign-in waiting to be linked. It reads the
@@ -722,7 +724,7 @@ export async function createAccountFromSignIn(): Promise<{ status: string; messa
   // 202 means the account was made and is waiting for an administrator
   // (AUTH-054). That is not a failure and there is no session to set.
   if (res.status === 200 && body.principal) {
-    await refresh()
+    if (!(await refresh())) throw new ApiError(401, 'unauthorized', 'session refresh failed')
   }
   return body
 }
@@ -741,7 +743,7 @@ export async function bindSignInToAccount(username: string, password: string): P
   if (!res.ok) {
     throw new ApiError(res.status, String(body.error ?? 'error'), String(body.message ?? res.statusText), body)
   }
-  await refresh()
+  if (!(await refresh())) throw new ApiError(401, 'unauthorized', 'session refresh failed')
   return { return_to: typeof body.return_to === 'string' ? body.return_to : undefined }
 }
 
@@ -982,7 +984,12 @@ export const confirmRemotePairing = (id: string, body: { code: string; password?
     body: JSON.stringify(body),
   })
 
-export const myRemoteDevices = () => request<{ devices: RemoteDevice[] }>('/me/remote/devices')
+export interface RemoteDevicesResponse {
+  devices: RemoteDevice[]
+  allowed?: boolean
+}
+
+export const myRemoteDevices = () => request<RemoteDevicesResponse>('/me/remote/devices')
 
 export const revokeRemoteDevice = (id: string) =>
   request<{ revoked: string }>(remoteDevicePath(id), { method: 'DELETE' })

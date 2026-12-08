@@ -128,7 +128,7 @@ function rawLink(e: AuditEvent) {
       <select id="changes-user" v-model="who">
         <option value="">{{ t('changesPickUser') }}</option>
         <option v-if="who && !people.some((p) => p.id === who)" :value="who">{{ nameOf(who) || who }}</option>
-        <option v-for="p in people" :key="p.id" :value="p.id">{{ p.display_name || p.subject }} ({{ p.subject }})</option>
+        <option v-for="p in people" :key="p.id" :value="p.id">{{ p.subject ? `${p.display_name || p.subject} (${p.subject})` : p.display_name || p.id }}</option>
       </select>
     </template>
     <button type="submit" class="primary">{{ t('changesQuery') }}</button>

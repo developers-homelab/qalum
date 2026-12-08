@@ -10,6 +10,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/developers-homelab/qalum/internal/logging"
 	srverrors "github.com/developers-homelab/qalum/internal/server/errors"
 	"github.com/developers-homelab/qalum/internal/server/foundation"
 	accesscontracts "github.com/developers-homelab/qalum/internal/server/modules/access/contracts"
@@ -108,6 +109,9 @@ func (h *Handler) remoteError(w http.ResponseWriter, r *http.Request, op string,
 		srverrors.WriteJSON(w, r, http.StatusConflict, srverrors.CodeConflict, "this pairing is already confirmed")
 	case errors.Is(err, remotecontracts.ErrRemoteBadKey), errors.Is(err, remotecontracts.ErrRemoteBadHostname), errors.Is(err, remotecontracts.ErrInvalid):
 		srverrors.WriteJSON(w, r, http.StatusBadRequest, srverrors.CodeBadRequest, err.Error())
+	case errors.Is(err, accesscontracts.ErrUnavailable):
+		h.logger().ErrorContext(r.Context(), "remote operation: backing service unavailable", "op", op, "error", err)
+		srverrors.WriteJSON(w, r, http.StatusServiceUnavailable, srverrors.CodeUnavailable, "")
 	default:
 		h.internal(w, r, op, err)
 	}
@@ -405,23 +409,25 @@ func (h *Handler) handleConfirmRemotePairing(w http.ResponseWriter, r *http.Requ
 			return
 		}
 		addr, _ := h.clientInfo(r)
-		verifyTokens, verr := h.Access.LoginPassword(r.Context(), actor.Account.Username, req.Password, addr, r.UserAgent())
-		if verr != nil {
+		if _, verr := h.Access.VerifyLocalPassword(r.Context(), actor.Account.Username, req.Password, addr); verr != nil {
 			var thr *accesscontracts.ThrottledError
-			if errors.As(verr, &thr) {
+			switch {
+			case errors.As(verr, &thr):
 				recordFail("rate_limited", nil)
 				secs := int((thr.RetryAfter + time.Second - 1) / time.Second)
 				if secs < 1 {
 					secs = 1
 				}
-				srverrors.WriteWithRetry(w, r, http.StatusTooManyRequests, srverrors.CodeRateLimited, "", strconv.Itoa(secs))
-				return
+				srverrors.WriteJSONWithRetry(w, r, http.StatusTooManyRequests, srverrors.CodeRateLimited, "", strconv.Itoa(secs))
+			case errors.Is(verr, accesscontracts.ErrUnavailable):
+				h.logger().ErrorContext(r.Context(), "confirm remote pairing: backing service unavailable", "error", verr)
+				srverrors.WriteJSON(w, r, http.StatusServiceUnavailable, srverrors.CodeUnavailable, "")
+			default:
+				recordFail("wrong_password", nil)
+				srverrors.WriteJSON(w, r, http.StatusForbidden, codeWrongPassword, "the password is not correct")
 			}
-			recordFail("wrong_password", nil)
-			srverrors.WriteJSON(w, r, http.StatusForbidden, codeWrongPassword, "the password is not correct")
 			return
 		}
-		_ = h.Access.LogoutSession(r.Context(), verifyTokens.SessionID)
 	} else if !h.sessionFresh(r.Context(), actor) {
 		recordFail("reauth_required", nil)
 		srverrors.WriteJSON(w, r, http.StatusForbidden, codeReauthRequired,
@@ -434,9 +440,12 @@ func (h *Handler) handleConfirmRemotePairing(w http.ResponseWriter, r *http.Requ
 	switch {
 	case errors.As(err, &mismatch):
 		recordFail("bad_code", map[string]any{"attempts_left": mismatch.Remaining})
+		rid := logging.CorrelationFrom(r.Context())
+		w.Header().Set("X-Qalum-Request-Id", rid)
 		writeJSON(w, http.StatusBadRequest, map[string]any{
 			"error":         codeBadCode,
 			"code":          http.StatusBadRequest,
+			"request_id":    rid,
 			"message":       "that code does not match the one qalum remote on printed",
 			"attempts_left": mismatch.Remaining,
 		})

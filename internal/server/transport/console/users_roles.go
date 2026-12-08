@@ -37,10 +37,14 @@ func (h *Handler) handleListUsers(w http.ResponseWriter, r *http.Request, _ *Act
 		badParam(w, r, "status", "expected active, suspended or pending_approval")
 		return
 	}
-	roleFilter := r.URL.Query().Get("role")
-	if roleFilter != "" && !h.roleDefined(r.Context(), roleFilter) {
-		badParam(w, r, "role", "no role named "+roleFilter)
-		return
+	roleFilter := strings.TrimSpace(r.URL.Query().Get("role"))
+	if roleFilter != "" {
+		canonical, ok := h.resolveRoleName(r.Context(), roleFilter)
+		if !ok {
+			badParam(w, r, "role", "no role named "+roleFilter)
+			return
+		}
+		roleFilter = canonical
 	}
 	query := strings.TrimSpace(r.URL.Query().Get("q"))
 	if len(query) > maxUserQuery {
@@ -66,7 +70,7 @@ func (h *Handler) handleListUsers(w http.ResponseWriter, r *http.Request, _ *Act
 	filtered := make([]accesscontracts.Account, 0, len(all))
 	qLower := strings.ToLower(query)
 	for _, acc := range all {
-		if roleFilter != "" && !containsString(acc.Roles, roleFilter) {
+		if roleFilter != "" && !containsStringFold(acc.Roles, roleFilter) {
 			continue
 		}
 		if qLower != "" {
@@ -118,21 +122,11 @@ func (h *Handler) handleShowUser(w http.ResponseWriter, r *http.Request, actor *
 	if h.Live != nil {
 		detail.LiveConnections = h.Live.CountByPrincipal(acc.ID)
 	}
-	if dks, err := h.Access.ListDeviceKeys(r.Context(), actor.Account.ID, acc.ID); err == nil {
-		detail.Devices = len(dks)
-		for _, k := range dks {
-			if k.Revoked {
-				detail.RevokedDevices++
-			}
-		}
-	}
-	if aks, err := h.Access.ListAPIKeys(r.Context(), actor.Account.ID, acc.ID); err == nil {
-		detail.APIKeys = len(aks)
-		for _, k := range aks {
-			if k.Revoked {
-				detail.RevokedAPIKeys++
-			}
-		}
+	if d, rd, a, ra, err := h.Access.AccountCredentialCounts(r.Context(), actor.Account.ID, acc.ID); err == nil {
+		detail.Devices = d
+		detail.RevokedDevices = rd
+		detail.APIKeys = a
+		detail.RevokedAPIKeys = ra
 	}
 	if h.Telemetry != nil {
 		if n, err := h.Telemetry.CountSessionsByPrincipal(r.Context(), acc.ID); err == nil {
@@ -185,6 +179,8 @@ func (h *Handler) handleCreateUser(w http.ResponseWriter, r *http.Request, actor
 	})
 	if err != nil {
 		switch {
+		case errors.Is(err, accesscontracts.ErrForbidden):
+			srverrors.WriteJSON(w, r, http.StatusForbidden, srverrors.CodeForbidden, "assigning roles requires the roles:assign permission")
 		case errors.Is(err, accesscontracts.ErrConflict):
 			srverrors.WriteJSON(w, r, http.StatusConflict, srverrors.CodeConflict, "that username already exists")
 		case errors.Is(err, accesscontracts.ErrInvalid):
@@ -233,26 +229,55 @@ func (h *Handler) handlePatchUser(w http.ResponseWriter, r *http.Request, actor 
 		if name != acc.DisplayName {
 			updated, err := h.Access.UpdateAccount(r.Context(), actor.Account.ID, acc.ID, name, nil)
 			if err != nil {
-				h.internal(w, r, "modify user", err)
+				switch {
+				case errors.Is(err, accesscontracts.ErrForbidden):
+					srverrors.WriteJSON(w, r, http.StatusForbidden, srverrors.CodeForbidden, "this action requires the users:write permission")
+				case errors.Is(err, accesscontracts.ErrInvalid):
+					srverrors.WriteJSON(w, r, http.StatusBadRequest, srverrors.CodeBadRequest, err.Error())
+				case errors.Is(err, accesscontracts.ErrConflict):
+					srverrors.WriteJSON(w, r, http.StatusConflict, srverrors.CodeConflict, err.Error())
+				case errors.Is(err, accesscontracts.ErrNotFound):
+					srverrors.WriteJSON(w, r, http.StatusNotFound, srverrors.CodeNotFound, "no such user")
+				default:
+					h.internal(w, r, "modify user", err)
+				}
 				return
 			}
 			acc = updated
 		}
 	}
 	if req.IsAdmin != nil {
-		hasRole := containsString(acc.Roles, foundation.RoleAdmin)
+		hasRole := containsStringFold(acc.Roles, foundation.RoleAdmin)
 		if *req.IsAdmin && !hasRole {
 			if err := h.Access.GrantRole(r.Context(), actor.Account.ID, acc.ID, foundation.RoleAdmin); err != nil {
-				h.internal(w, r, "grant admin role", err)
+				switch {
+				case errors.Is(err, accesscontracts.ErrForbidden):
+					srverrors.WriteJSON(w, r, http.StatusForbidden, srverrors.CodeForbidden, "changing administrator role requires the roles:assign permission")
+				case errors.Is(err, accesscontracts.ErrInvalid):
+					srverrors.WriteJSON(w, r, http.StatusBadRequest, srverrors.CodeBadRequest, err.Error())
+				case errors.Is(err, accesscontracts.ErrConflict):
+					srverrors.WriteJSON(w, r, http.StatusConflict, srverrors.CodeConflict, err.Error())
+				case errors.Is(err, accesscontracts.ErrNotFound):
+					srverrors.WriteJSON(w, r, http.StatusNotFound, srverrors.CodeNotFound, "no such user")
+				default:
+					h.internal(w, r, "grant admin role", err)
+				}
 				return
 			}
 		} else if !*req.IsAdmin && hasRole {
 			if err := h.Access.RevokeRole(r.Context(), actor.Account.ID, acc.ID, foundation.RoleAdmin); err != nil {
-				if errors.Is(err, accesscontracts.ErrLastAdmin) {
+				switch {
+				case errors.Is(err, accesscontracts.ErrForbidden):
+					srverrors.WriteJSON(w, r, http.StatusForbidden, srverrors.CodeForbidden, "changing administrator role requires the roles:assign permission")
+				case errors.Is(err, accesscontracts.ErrLastAdmin), errors.Is(err, accesscontracts.ErrConflict):
 					srverrors.WriteJSON(w, r, http.StatusConflict, srverrors.CodeConflict, err.Error())
-					return
+				case errors.Is(err, accesscontracts.ErrInvalid):
+					srverrors.WriteJSON(w, r, http.StatusBadRequest, srverrors.CodeBadRequest, err.Error())
+				case errors.Is(err, accesscontracts.ErrNotFound):
+					srverrors.WriteJSON(w, r, http.StatusNotFound, srverrors.CodeNotFound, "no such user")
+				default:
+					h.internal(w, r, "revoke admin role", err)
 				}
-				h.internal(w, r, "revoke admin role", err)
 				return
 			}
 		}
@@ -316,7 +341,7 @@ func (h *Handler) handleSuspend(w http.ResponseWriter, r *http.Request, actor *A
 		return
 	}
 	if acc.Status == accesscontracts.StatusSuspended {
-		writeJSON(w, http.StatusOK, map[string]any{"principal": h.viewOfAccount(r.Context(), acc, false), "closed_tunnels": 0})
+		writeJSON(w, http.StatusOK, map[string]any{"principal": h.viewOfAccount(r.Context(), acc, true), "closed_tunnels": 0})
 		return
 	}
 	if acc.Status == accesscontracts.StatusPendingApproval {
@@ -330,15 +355,22 @@ func (h *Handler) handleSuspend(w http.ResponseWriter, r *http.Request, actor *A
 	}
 	updated, err := h.Access.SuspendAccount(r.Context(), actor.Account.ID, acc.ID, "suspended from console")
 	if err != nil {
-		if errors.Is(err, accesscontracts.ErrLastAdmin) {
+		switch {
+		case errors.Is(err, accesscontracts.ErrLastAdmin):
 			srverrors.WriteJSON(w, r, http.StatusConflict, srverrors.CodeConflict, err.Error())
-			return
+		case errors.Is(err, accesscontracts.ErrInvalid):
+			srverrors.WriteJSON(w, r, http.StatusConflict, srverrors.CodeConflict, "this account cannot be suspended in its current state")
+		case errors.Is(err, accesscontracts.ErrForbidden):
+			srverrors.WriteJSON(w, r, http.StatusForbidden, srverrors.CodeForbidden, "this action requires the users:suspend permission")
+		case errors.Is(err, accesscontracts.ErrNotFound):
+			srverrors.WriteJSON(w, r, http.StatusNotFound, srverrors.CodeNotFound, "no such user")
+		default:
+			h.internal(w, r, "suspend user", err)
 		}
-		h.internal(w, r, "suspend user", err)
 		return
 	}
 	writeJSON(w, http.StatusOK, map[string]any{
-		"principal":      h.viewOfAccount(r.Context(), updated, false),
+		"principal":      h.viewOfAccount(r.Context(), updated, true),
 		"closed_tunnels": liveBefore,
 	})
 }
@@ -359,7 +391,16 @@ func (h *Handler) handleResume(w http.ResponseWriter, r *http.Request, actor *Ac
 	}
 	updated, err := h.Access.ResumeAccount(r.Context(), actor.Account.ID, acc.ID)
 	if err != nil {
-		h.internal(w, r, "resume user", err)
+		switch {
+		case errors.Is(err, accesscontracts.ErrInvalid):
+			srverrors.WriteJSON(w, r, http.StatusConflict, srverrors.CodeConflict, "this account cannot be resumed in its current state")
+		case errors.Is(err, accesscontracts.ErrForbidden):
+			srverrors.WriteJSON(w, r, http.StatusForbidden, srverrors.CodeForbidden, "this action requires the users:suspend permission")
+		case errors.Is(err, accesscontracts.ErrNotFound):
+			srverrors.WriteJSON(w, r, http.StatusNotFound, srverrors.CodeNotFound, "no such user")
+		default:
+			h.internal(w, r, "resume user", err)
+		}
 		return
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"principal": h.viewOfAccount(r.Context(), updated, true)})
@@ -421,22 +462,34 @@ func (h *Handler) handlePendingUsers(w http.ResponseWriter, r *http.Request, _ *
 	provMap := h.providerMetaMap(r.Context())
 	out := make([]pendingUserView, 0, len(page))
 	for _, acc := range page {
+		email := ""
+		if acc.Email != "" && (acc.EmailVerified || acc.HasPassword) {
+			email = acc.Email
+		}
 		v := pendingUserView{
 			ID:          acc.ID,
 			DisplayName: accountDisplayName(acc),
-			Email:       acc.Email,
+			Email:       email,
 			CreatedAt:   acc.CreatedAt.UTC().Format(time.RFC3339),
 			Identities:  []identityView{},
 		}
 		if links, err := h.Access.ListAccountOIDCLinks(r.Context(), acc.ID, acc.ID); err == nil {
 			for _, l := range links {
 				pm := provMap[l.ProviderID]
+				issuer := l.Issuer
+				if issuer == "" {
+					issuer = pm.Issuer
+				}
+				linkEmail := ""
+				if l.EmailVerified {
+					linkEmail = l.Email
+				}
 				v.Identities = append(v.Identities, identityView{
 					ID:        l.ProviderID + ":" + l.ExternalSubject,
-					Issuer:    pm.Issuer,
+					Issuer:    issuer,
 					Provider:  pm.DisplayName,
 					Subject:   l.ExternalSubject,
-					Email:     l.Email,
+					Email:     linkEmail,
 					CreatedAt: l.LinkedAt.UTC().Format(time.RFC3339),
 				})
 			}
@@ -469,11 +522,16 @@ func (h *Handler) handleRejectUser(w http.ResponseWriter, r *http.Request, actor
 }
 
 func (h *Handler) approvalError(w http.ResponseWriter, r *http.Request, err error) {
-	if errors.Is(err, accesscontracts.ErrNotFound) {
+	switch {
+	case errors.Is(err, accesscontracts.ErrNotFound):
 		srverrors.WriteJSON(w, r, http.StatusNotFound, srverrors.CodeNotFound, "no such user")
-		return
+	case errors.Is(err, accesscontracts.ErrForbidden):
+		srverrors.WriteJSON(w, r, http.StatusForbidden, srverrors.CodeForbidden, "this action requires the users:approve permission")
+	case errors.Is(err, accesscontracts.ErrInvalid), errors.Is(err, accesscontracts.ErrConflict):
+		srverrors.WriteJSON(w, r, http.StatusConflict, srverrors.CodeConflict, "this account is not waiting for approval")
+	default:
+		h.internal(w, r, "update pending user", err)
 	}
-	srverrors.WriteJSON(w, r, http.StatusConflict, srverrors.CodeConflict, err.Error())
 }
 
 // --- Roles & Permission Catalog ---
@@ -526,13 +584,15 @@ type roleView struct {
 	UserCount   int      `json:"user_count"`
 }
 
-func (h *Handler) buildRoleView(ctx context.Context, r accesscontracts.Role) roleView {
+func (h *Handler) buildRoleView(ctx context.Context, r accesscontracts.Role) (roleView, error) {
+	grants, err := h.Access.ListRoleGrants(ctx, r.Name)
+	if err != nil {
+		return roleView{}, err
+	}
 	perms := []string{}
-	if grants, err := h.Access.ListRoleGrants(ctx, r.Name); err == nil {
-		for _, g := range grants {
-			if g.Granted {
-				perms = append(perms, g.Permission)
-			}
+	for _, g := range grants {
+		if g.Granted {
+			perms = append(perms, g.Permission)
 		}
 	}
 	return roleView{
@@ -541,7 +601,7 @@ func (h *Handler) buildRoleView(ctx context.Context, r accesscontracts.Role) rol
 		Builtin:     r.Builtin,
 		Permissions: perms,
 		UserCount:   r.HolderCount,
-	}
+	}, nil
 }
 
 func (h *Handler) handleListRoles(w http.ResponseWriter, r *http.Request, _ *Actor) {
@@ -563,7 +623,12 @@ func (h *Handler) handleListRoles(w http.ResponseWriter, r *http.Request, _ *Act
 	}
 	out := make([]roleView, 0, len(page))
 	for _, role := range page {
-		out = append(out, h.buildRoleView(r.Context(), role))
+		rv, err := h.buildRoleView(r.Context(), role)
+		if err != nil {
+			h.internal(w, r, "read role grants", err)
+			return
+		}
+		out = append(out, rv)
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"roles": out, "next_cursor": next})
 }
@@ -618,7 +683,12 @@ func (h *Handler) handleCreateRole(w http.ResponseWriter, r *http.Request, actor
 		h.roleWriteError(w, r, "create role", name, err)
 		return
 	}
-	writeJSON(w, http.StatusCreated, map[string]any{"role": h.buildRoleView(r.Context(), created)})
+	rv, err := h.buildRoleView(r.Context(), created)
+	if err != nil {
+		h.internal(w, r, "read role grants", err)
+		return
+	}
+	writeJSON(w, http.StatusCreated, map[string]any{"role": rv})
 }
 
 func (h *Handler) handleUpdateRole(w http.ResponseWriter, r *http.Request, actor *Actor) {
@@ -640,30 +710,30 @@ func (h *Handler) handleUpdateRole(w http.ResponseWriter, r *http.Request, actor
 		}
 		newName = n
 	}
-	desc := ""
+	var descPtr *string
 	if req.Description != nil {
 		d, problem := normaliseRoleDescription(*req.Description)
 		if problem != "" {
 			srverrors.WriteJSON(w, r, http.StatusBadRequest, srverrors.CodeBadRequest, problem)
 			return
 		}
-		desc = d
-	} else {
-		if roles, err := h.Access.ListRoles(r.Context()); err == nil {
-			for _, rl := range roles {
-				if rl.Name == current {
-					desc = rl.Description
-					break
-				}
-			}
-		}
+		descPtr = &d
 	}
-	updated, err := h.Access.UpdateRole(r.Context(), actor.Account.ID, current, newName, desc)
+	updated, err := h.Access.UpdateRole(r.Context(), actor.Account.ID, current, newName, descPtr)
 	if err != nil {
-		h.roleWriteError(w, r, "update role", current, err)
+		errName := current
+		if errors.Is(err, accesscontracts.ErrConflict) {
+			errName = newName
+		}
+		h.roleWriteError(w, r, "update role", errName, err)
 		return
 	}
-	writeJSON(w, http.StatusOK, map[string]any{"role": h.buildRoleView(r.Context(), updated)})
+	rv, err := h.buildRoleView(r.Context(), updated)
+	if err != nil {
+		h.internal(w, r, "read role grants", err)
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"role": rv})
 }
 
 func (h *Handler) handleDeleteRole(w http.ResponseWriter, r *http.Request, actor *Actor) {
@@ -677,6 +747,10 @@ func (h *Handler) handleDeleteRole(w http.ResponseWriter, r *http.Request, actor
 
 func (h *Handler) roleWriteError(w http.ResponseWriter, r *http.Request, what, name string, err error) {
 	switch {
+	case errors.Is(err, accesscontracts.ErrInvalid):
+		srverrors.WriteJSON(w, r, http.StatusBadRequest, srverrors.CodeBadRequest, err.Error())
+	case errors.Is(err, accesscontracts.ErrForbidden):
+		srverrors.WriteJSON(w, r, http.StatusForbidden, srverrors.CodeForbidden, "this action requires the roles:write permission")
 	case errors.Is(err, accesscontracts.ErrNotFound):
 		srverrors.WriteJSON(w, r, http.StatusNotFound, srverrors.CodeNotFound, "no role named "+name)
 	case errors.Is(err, accesscontracts.ErrBuiltinRole):
@@ -703,20 +777,37 @@ func (h *Handler) handleGrantRole(w http.ResponseWriter, r *http.Request, actor 
 	if !decodeBody(w, r, &req) {
 		return
 	}
-	if req.Role == "" {
+	role := strings.TrimSpace(req.Role)
+	if role == "" {
 		badParam(w, r, "role", "missing")
 		return
 	}
-	if err := h.Access.GrantRole(r.Context(), actor.Account.ID, acc.ID, req.Role); err != nil {
-		if errors.Is(err, accesscontracts.ErrNotFound) {
-			srverrors.WriteJSON(w, r, http.StatusBadRequest, srverrors.CodeBadRequest, "no role named "+req.Role)
-			return
+	if err := h.Access.GrantRole(r.Context(), actor.Account.ID, acc.ID, role); err != nil {
+		switch {
+		case errors.Is(err, accesscontracts.ErrNotFound):
+			srverrors.WriteJSON(w, r, http.StatusBadRequest, srverrors.CodeBadRequest, "no role named "+role)
+		case errors.Is(err, accesscontracts.ErrInvalid):
+			srverrors.WriteJSON(w, r, http.StatusBadRequest, srverrors.CodeBadRequest, err.Error())
+		case errors.Is(err, accesscontracts.ErrForbidden):
+			srverrors.WriteJSON(w, r, http.StatusForbidden, srverrors.CodeForbidden, "this action requires the roles:assign permission")
+		default:
+			h.internal(w, r, "grant role", err)
 		}
-		h.internal(w, r, "grant role", err)
 		return
 	}
-	updated, _ := h.Access.GetAccount(r.Context(), acc.ID)
-	writeJSON(w, http.StatusOK, map[string]any{"roles": updated.Roles})
+	updated, err := h.Access.GetAccount(r.Context(), acc.ID)
+	if err != nil {
+		h.internal(w, r, "reload user after role grant", err)
+		return
+	}
+	roles := append([]string(nil), updated.Roles...)
+	if roles == nil {
+		roles = []string{}
+	}
+	writeJSON(w, http.StatusOK, map[string]any{
+		"principal": h.viewOfAccount(r.Context(), updated, true),
+		"roles":     roles,
+	})
 }
 
 func (h *Handler) handleRevokeRole(w http.ResponseWriter, r *http.Request, actor *Actor) {
@@ -724,21 +815,39 @@ func (h *Handler) handleRevokeRole(w http.ResponseWriter, r *http.Request, actor
 	if !ok {
 		return
 	}
-	role := r.PathValue("role")
-	if err := h.Access.RevokeRole(r.Context(), actor.Account.ID, acc.ID, role); err != nil {
-		if errors.Is(err, accesscontracts.ErrLastAdmin) {
-			srverrors.WriteJSON(w, r, http.StatusConflict, srverrors.CodeConflict, err.Error())
-			return
-		}
-		if errors.Is(err, accesscontracts.ErrNotFound) {
-			srverrors.WriteJSON(w, r, http.StatusNotFound, srverrors.CodeNotFound, "no role named "+role)
-			return
-		}
-		h.internal(w, r, "revoke role", err)
+	role := strings.TrimSpace(r.PathValue("role"))
+	if role == "" {
+		badParam(w, r, "role", "missing")
 		return
 	}
-	updated, _ := h.Access.GetAccount(r.Context(), acc.ID)
-	writeJSON(w, http.StatusOK, map[string]any{"roles": updated.Roles})
+	if err := h.Access.RevokeRole(r.Context(), actor.Account.ID, acc.ID, role); err != nil {
+		switch {
+		case errors.Is(err, accesscontracts.ErrLastAdmin):
+			srverrors.WriteJSON(w, r, http.StatusConflict, srverrors.CodeConflict, err.Error())
+		case errors.Is(err, accesscontracts.ErrNotFound):
+			srverrors.WriteJSON(w, r, http.StatusNotFound, srverrors.CodeNotFound, "no role named "+role)
+		case errors.Is(err, accesscontracts.ErrInvalid):
+			srverrors.WriteJSON(w, r, http.StatusBadRequest, srverrors.CodeBadRequest, err.Error())
+		case errors.Is(err, accesscontracts.ErrForbidden):
+			srverrors.WriteJSON(w, r, http.StatusForbidden, srverrors.CodeForbidden, "this action requires the roles:assign permission")
+		default:
+			h.internal(w, r, "revoke role", err)
+		}
+		return
+	}
+	updated, err := h.Access.GetAccount(r.Context(), acc.ID)
+	if err != nil {
+		h.internal(w, r, "reload user after role revoke", err)
+		return
+	}
+	roles := append([]string(nil), updated.Roles...)
+	if roles == nil {
+		roles = []string{}
+	}
+	writeJSON(w, http.StatusOK, map[string]any{
+		"principal": h.viewOfAccount(r.Context(), updated, true),
+		"roles":     roles,
+	})
 }
 
 // --- Permission Grants ---
@@ -754,7 +863,7 @@ func (h *Handler) handleGrants(w http.ResponseWriter, r *http.Request, actor *Ac
 		if !ok {
 			return
 		}
-		h.writeGrants(w, r, provider, key)
+		h.writeGrants(w, r, actor, provider, key)
 	case http.MethodPut:
 		provider, key, ok := h.grantTarget(w, r, actor)
 		if !ok {
@@ -764,21 +873,31 @@ func (h *Handler) handleGrants(w http.ResponseWriter, r *http.Request, actor *Ac
 		if !decodeBody(w, r, &req) {
 			return
 		}
-		var changes []accesscontracts.GrantChange
+		for _, c := range req.Permissions {
+			if _, ok := foundation.PermissionDefinitionOf(c.Permission); !ok {
+				srverrors.WriteJSON(w, r, http.StatusBadRequest, srverrors.CodeBadRequest, "unknown permission: "+c.Permission)
+				return
+			}
+		}
 		for _, c := range req.Permissions {
 			if !actor.Can(c.Permission) {
-				continue
+				srverrors.WriteJSON(w, r, http.StatusForbidden, srverrors.CodeForbidden,
+					"you cannot change a permission you do not hold: "+c.Permission)
+				return
 			}
-			changes = append(changes, c)
 		}
 		var err error
 		if provider == "role" {
-			_, err = h.Access.SetRoleGrants(r.Context(), actor.Account.ID, key, changes)
+			_, err = h.Access.SetRoleGrants(r.Context(), actor.Account.ID, key, req.Permissions)
 		} else {
-			_, err = h.Access.SetUserGrants(r.Context(), actor.Account.ID, key, changes)
+			_, err = h.Access.SetUserGrants(r.Context(), actor.Account.ID, key, req.Permissions)
 		}
 		if err != nil {
 			switch {
+			case errors.Is(err, accesscontracts.ErrInvalid):
+				srverrors.WriteJSON(w, r, http.StatusBadRequest, srverrors.CodeBadRequest, err.Error())
+			case errors.Is(err, accesscontracts.ErrForbidden):
+				srverrors.WriteJSON(w, r, http.StatusForbidden, srverrors.CodeForbidden, err.Error())
 			case errors.Is(err, accesscontracts.ErrLastAdmin):
 				srverrors.WriteJSON(w, r, http.StatusConflict, srverrors.CodeConflict, err.Error())
 			case errors.Is(err, accesscontracts.ErrNotFound):
@@ -788,7 +907,7 @@ func (h *Handler) handleGrants(w http.ResponseWriter, r *http.Request, actor *Ac
 			}
 			return
 		}
-		h.writeGrants(w, r, provider, key)
+		h.writeGrants(w, r, actor, provider, key)
 	default:
 		h.methodNotAllowed(w, r, http.MethodGet, http.MethodHead, http.MethodPut)
 	}
@@ -799,7 +918,7 @@ func (h *Handler) grantTarget(w http.ResponseWriter, r *http.Request, actor *Act
 		return "", "", false
 	}
 	provider := r.URL.Query().Get("provider")
-	key := r.URL.Query().Get("key")
+	key := strings.TrimSpace(r.URL.Query().Get("key"))
 	if key == "" {
 		badParam(w, r, "key", "missing")
 		return "", "", false
@@ -811,11 +930,12 @@ func (h *Handler) grantTarget(w http.ResponseWriter, r *http.Request, actor *Act
 				"this endpoint requires the "+foundation.PermRolesPermissionsWrite+" permission")
 			return "", "", false
 		}
-		if !h.roleDefined(r.Context(), key) {
+		canonical, ok := h.resolveRoleName(r.Context(), key)
+		if !ok {
 			srverrors.WriteJSON(w, r, http.StatusNotFound, srverrors.CodeNotFound, "no role named "+key)
 			return "", "", false
 		}
-		return "role", key, true
+		return "role", canonical, true
 	case "user":
 		if !actor.Can(foundation.PermUsersPermissionsWrite) {
 			srverrors.WriteJSON(w, r, http.StatusForbidden, srverrors.CodeForbidden,
@@ -837,7 +957,7 @@ func (h *Handler) grantTarget(w http.ResponseWriter, r *http.Request, actor *Act
 	}
 }
 
-func (h *Handler) writeGrants(w http.ResponseWriter, r *http.Request, provider, key string) {
+func (h *Handler) writeGrants(w http.ResponseWriter, r *http.Request, actor *Actor, provider, key string) {
 	var (
 		grants []accesscontracts.GrantInfo
 		err    error
@@ -851,24 +971,39 @@ func (h *Handler) writeGrants(w http.ResponseWriter, r *http.Request, provider, 
 		h.internal(w, r, "list grants", err)
 		return
 	}
+	for i := range grants {
+		grants[i].Editable = actor.Can(grants[i].Permission)
+		if grants[i].GrantedBy == nil {
+			grants[i].GrantedBy = []accesscontracts.GrantedBy{}
+		}
+	}
 	writeJSON(w, http.StatusOK, map[string]any{
-		"provider":     provider,
-		"provider_key": key,
-		"permissions":  grants,
+		"provider":    provider,
+		"key":         key,
+		"permissions": grants,
 	})
 }
 
-func (h *Handler) roleDefined(ctx context.Context, name string) bool {
+func (h *Handler) resolveRoleName(ctx context.Context, name string) (string, bool) {
+	name = strings.TrimSpace(name)
+	if name == "" {
+		return "", false
+	}
 	roles, err := h.Access.ListRoles(ctx)
 	if err != nil {
-		return false
+		return "", false
 	}
 	for _, r := range roles {
-		if r.Name == name {
-			return true
+		if strings.EqualFold(r.Name, name) {
+			return r.Name, true
 		}
 	}
-	return false
+	return "", false
+}
+
+func (h *Handler) roleDefined(ctx context.Context, name string) bool {
+	_, ok := h.resolveRoleName(ctx, name)
+	return ok
 }
 
 func (h *Handler) requireAccount(w http.ResponseWriter, r *http.Request, id string) (accesscontracts.Account, bool) {
@@ -891,6 +1026,15 @@ func (h *Handler) requireAccount(w http.ResponseWriter, r *http.Request, id stri
 func containsString(list []string, target string) bool {
 	for _, s := range list {
 		if s == target {
+			return true
+		}
+	}
+	return false
+}
+
+func containsStringFold(list []string, target string) bool {
+	for _, s := range list {
+		if strings.EqualFold(s, target) {
 			return true
 		}
 	}

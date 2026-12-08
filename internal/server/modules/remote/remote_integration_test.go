@@ -201,7 +201,7 @@ func TestRemotePairingCommandAndEventRevocation(t *testing.T) {
 	}
 
 	// 5. Revoking the underlying device key in access auto-revokes the Remote pairing and kicks the channel (RM-013)!
-	if err := accSvc.RevokeDeviceKey(ctx, alice.ID, dk.ID, "lost laptop"); err != nil {
+	if _, err := accSvc.RevokeDeviceKey(ctx, alice.ID, alice.ID, dk.ID, "lost laptop"); err != nil {
 		t.Fatalf("RevokeDeviceKey: %v", err)
 	}
 	reloaded, err := pairingSvc.Device(ctx, active.ID)

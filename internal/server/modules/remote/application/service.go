@@ -25,6 +25,11 @@ import (
 
 const settingRemoteAccess = "remote.access"
 
+// skipRemoteSweepKey suppresses the synchronous SettingsChangedEvent revocation
+// sweep when SetDefaultAccess / SetAccountAccess perform the sweep themselves
+// so callers receive the exact revoked pairing slice without double-revoking.
+type skipRemoteSweepKey struct{}
+
 // Service implements contracts.RemotePairingService and contracts.RemoteAuthenticator,
 // coordinating with the in-memory Hub, access contracts, and EventBus subscriptions.
 type Service struct {
@@ -117,6 +122,9 @@ func (s *Service) subscribeEvents() {
 	})
 	foundation.Subscribe(s.stack.Events, func(ctx context.Context, ev accesscontracts.SettingsChangedEvent) {
 		if ev.Key != settingRemoteAccess {
+			return
+		}
+		if ctx != nil && ctx.Value(skipRemoteSweepKey{}) != nil {
 			return
 		}
 		if ev.Scope == secid.PrincipalUser && ev.TargetID != "" {
@@ -235,7 +243,8 @@ func (s *Service) SetDefaultAccess(ctx context.Context, actorID string, v contra
 	if err != nil {
 		return "", nil, err
 	}
-	if err := s.settings.SetRemoteAccess(ctx, actorID, "", string(v)); err != nil {
+	noSweepCtx := context.WithValue(ctx, skipRemoteSweepKey{}, true)
+	if err := s.settings.SetRemoteAccess(noSweepCtx, actorID, "", string(v)); err != nil {
 		return "", nil, mapAccessErr(err)
 	}
 	var revoked []*contracts.RemoteDevice
@@ -258,10 +267,11 @@ func (s *Service) SetAccountAccess(ctx context.Context, actorID, principalID str
 	if err != nil {
 		return "", contracts.RemoteEligibility{}, nil, err
 	}
+	noSweepCtx := context.WithValue(ctx, skipRemoteSweepKey{}, true)
 	if v == contracts.RemoteFollow {
-		err = s.settings.ResetRemoteAccess(ctx, actorID, principalID)
+		err = s.settings.ResetRemoteAccess(noSweepCtx, actorID, principalID)
 	} else {
-		err = s.settings.SetRemoteAccess(ctx, actorID, principalID, string(v))
+		err = s.settings.SetRemoteAccess(noSweepCtx, actorID, principalID, string(v))
 	}
 	if err != nil {
 		return "", contracts.RemoteEligibility{}, nil, mapAccessErr(err)
@@ -618,7 +628,7 @@ func (s *Service) IssueRemoteChallenge(ctx context.Context, deviceID string) ([]
 	}
 	ok, err := s.stack.Cache.Ephemeral.SetNX(ctx, remoteChallengeKey(deviceID, nonce), []byte("1"), contracts.RemoteChallengeTTL)
 	if err != nil {
-		return nil, 0, fmt.Errorf("remote: store challenge: %w", err)
+		return nil, 0, fmt.Errorf("%w: remote: store challenge: %w", accesscontracts.ErrUnavailable, err)
 	}
 	if !ok {
 		return nil, 0, errors.New("remote: duplicate challenge nonce")
@@ -640,7 +650,7 @@ func (s *Service) AuthenticateRemote(ctx context.Context, deviceID string, nonce
 	}
 	_, found, err := s.stack.Cache.Ephemeral.GetAndDelete(ctx, remoteChallengeKey(deviceID, nonce))
 	if err != nil {
-		return nil, fmt.Errorf("remote: consume challenge: %w", err)
+		return nil, fmt.Errorf("%w: remote: consume challenge: %w", accesscontracts.ErrUnavailable, err)
 	}
 	if !found {
 		return nil, contracts.ErrUnknownChallenge

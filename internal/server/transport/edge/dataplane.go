@@ -96,7 +96,7 @@ func (d *DataPlane) forward(w http.ResponseWriter, r *http.Request, prefix strin
 	}
 	if !live {
 		w.Header().Set("Retry-After", d.retryAfter())
-		srverrors.Write(w, r, http.StatusServiceUnavailable, srverrors.CodeUnavailable,
+		srverrors.Write(w, r, http.StatusServiceUnavailable, srverrors.CodeTunnelDown,
 			"tunnel is reconnecting")
 		return
 	}
@@ -108,7 +108,7 @@ func (d *DataPlane) forward(w http.ResponseWriter, r *http.Request, prefix strin
 
 	mux, ok := d.Channels.MuxFor(prefix)
 	if !ok {
-		srverrors.Write(w, r, http.StatusServiceUnavailable, srverrors.CodeUnavailable,
+		srverrors.Write(w, r, http.StatusBadGateway, srverrors.CodeBadGateway,
 			"tunnel channel not attached")
 		return
 	}
@@ -316,7 +316,7 @@ func awaitResponse(stream *wire.Stream, bodySent <-chan error, to time.Duration)
 	}
 }
 
-const maxDrainOnReject = 256 << 10
+const maxDrainOnReject = 1 << 20
 
 func drainBeforeRefusing(r *http.Request) {
 	if r.Body == nil {

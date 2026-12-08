@@ -32,7 +32,7 @@ const (
 	PathPrefix = "/v1/console/"
 
 	refreshCookieName = "qalum_console_refresh"
-	refreshCookiePath = PathPrefix + "auth/refresh"
+	refreshCookiePath = PathPrefix + "auth/"
 	maxWriteBody      = 8 << 10
 	maxSignedBody     = 64 << 10
 )
@@ -123,9 +123,9 @@ func (h *Handler) Routes() http.Handler {
 
 	// Live connections & event stream
 	mux.HandleFunc(PathPrefix+"me/connections",
-		h.readOnly(h.requirePermission(foundation.PermTunnelsRead, h.handleMyConnections)))
+		h.readOnly(h.requireAnyPermission([]string{foundation.PermTunnelsRead, foundation.PermTunnelsReadAny}, h.handleMyConnections)))
 	mux.HandleFunc(PathPrefix+"me/connections/{session_id}/close",
-		h.methodIs(http.MethodPost, h.requirePermission(foundation.PermTunnelsClose, h.handleCloseMyConnection)))
+		h.methodIs(http.MethodPost, h.requireAnyPermission([]string{foundation.PermTunnelsClose, foundation.PermTunnelsCloseAny}, h.handleCloseMyConnection)))
 	mux.HandleFunc(PathPrefix+"events",
 		h.readOnly(h.authenticated(h.handleEvents)))
 
@@ -193,11 +193,17 @@ func (h *Handler) Routes() http.Handler {
 	mux.HandleFunc(PathPrefix+"admin/users/{id}/apikeys/{key_id}",
 		h.methodIs(http.MethodDelete, h.requirePermission(foundation.PermAPIKeysRevokeAny, h.handleRevokeUserAPIKey)))
 
+	roleReadPerms := []string{
+		foundation.PermRolesAssign,
+		foundation.PermRolesWrite,
+		foundation.PermRolesPermissionsWrite,
+		foundation.PermUsersPermissionsWrite,
+	}
 	mux.HandleFunc(PathPrefix+"admin/permissions",
-		h.readOnly(h.requirePermission(foundation.PermRolesAssign, h.handleListPermissions)))
+		h.readOnly(h.requireAnyPermission(roleReadPerms, h.handleListPermissions)))
 	mux.HandleFunc(PathPrefix+"admin/roles", h.byMethod(map[string]http.HandlerFunc{
-		http.MethodGet:  h.requirePermission(foundation.PermRolesAssign, h.handleListRoles),
-		http.MethodHead: h.requirePermission(foundation.PermRolesAssign, h.handleListRoles),
+		http.MethodGet:  h.requireAnyPermission(roleReadPerms, h.handleListRoles),
+		http.MethodHead: h.requireAnyPermission(roleReadPerms, h.handleListRoles),
 		http.MethodPost: h.requirePermission(foundation.PermRolesWrite, h.handleCreateRole),
 	}))
 	mux.HandleFunc(PathPrefix+"admin/roles/{role}", h.byMethod(map[string]http.HandlerFunc{
@@ -244,7 +250,7 @@ func (h *Handler) Routes() http.Handler {
 	mux.HandleFunc(PathPrefix+"me/remote/pairings/{id}/confirm",
 		h.methodIs(http.MethodPost, h.requirePermission(foundation.PermRemoteEnable, h.handleConfirmRemotePairing)))
 	mux.HandleFunc(PathPrefix+"me/remote/devices",
-		h.readOnly(h.requireAnyPermission([]string{foundation.PermRemoteEnable, foundation.PermRemoteUse}, h.handleMyRemoteDevices)))
+		h.readOnly(h.requireAnyPermission([]string{foundation.PermRemoteEnable, foundation.PermRemoteUse, foundation.PermRemoteConfigure}, h.handleMyRemoteDevices)))
 	mux.HandleFunc(PathPrefix+"me/remote/devices/{id}",
 		h.methodIs(http.MethodDelete, h.authenticated(h.handleRevokeMyRemoteDevice)))
 	mux.HandleFunc(PathPrefix+"me/remote/devices/{id}/connections",
@@ -258,7 +264,7 @@ func (h *Handler) Routes() http.Handler {
 	mux.HandleFunc(PathPrefix+"me/remote/devices/{id}/connections/{cid}/close",
 		h.methodIs(http.MethodPost, h.requirePermission(foundation.PermRemoteUse, h.handleRemoteClose)))
 	mux.HandleFunc(PathPrefix+"me/remote/devices/{id}/ops/{op_id}",
-		h.readOnly(h.requirePermission(foundation.PermRemoteUse, h.handleRemoteOp)))
+		h.readOnly(h.requireAnyPermission([]string{foundation.PermRemoteUse, foundation.PermRemoteConfigure}, h.handleRemoteOp)))
 	mux.HandleFunc(PathPrefix+"admin/remote/policy", h.byMethod(map[string]http.HandlerFunc{
 		http.MethodGet: h.requirePermission(foundation.PermRemoteManage, h.handleRemotePolicy),
 		http.MethodPut: h.requirePermission(foundation.PermRemoteManage, h.handleSetRemotePolicy),

@@ -298,26 +298,28 @@ onMounted(() => { void load() })
       <p v-if="identitiesStale" class="muted text-sm" role="status">{{ t('uxStale') }}</p>
       <p v-if="identitiesLoading" class="empty">{{ t('loading') }}</p>
       <p v-else-if="identitiesLoaded && !identities.length" class="empty">{{ t('myIdentitiesNone') }}</p>
-      <p v-if="identitiesLoaded && onlySignIn" class="muted text-sm">{{ t('identityOnlySignIn') }}</p>
-      <div v-else-if="identitiesLoaded" class="table-scroll" tabindex="0" role="region" :aria-label="t('myIdentities')">
-        <table class="table table--compact">
-          <caption class="sr-only">{{ t('myIdentities') }}</caption>
-          <tbody>
-            <tr v-for="i in identities" :key="i.id">
-              <td>
-                <strong :title="i.subject">{{ shortSubject(i.subject) }}</strong>
-                <span class="cell-sub" :title="i.issuer">{{ api.signInSource(i) }}</span>
-              </td>
-              <td>{{ i.email }}</td>
-              <td>
-                <div class="actions">
-                  <button v-if="hasPermission('identities:bind') && !onlySignIn" class="danger" :disabled="identitiesRefreshing || busy.size > 0" :aria-busy="busy.has(i.id)" @click="unlink(i)">{{ t('unlink') }}</button>
-                </div>
-              </td>
-            </tr>
-          </tbody>
-        </table>
-      </div>
+      <template v-else-if="identitiesLoaded">
+        <p v-if="onlySignIn" class="muted text-sm">{{ t('identityOnlySignIn') }}</p>
+        <div class="table-scroll" tabindex="0" role="region" :aria-label="t('myIdentities')">
+          <table class="table table--compact">
+            <caption class="sr-only">{{ t('myIdentities') }}</caption>
+            <tbody>
+              <tr v-for="i in identities" :key="i.id">
+                <td>
+                  <strong :title="i.subject">{{ shortSubject(i.subject) }}</strong>
+                  <span class="cell-sub" :title="i.issuer">{{ api.signInSource(i) }}</span>
+                </td>
+                <td>{{ i.email }}</td>
+                <td>
+                  <div class="actions">
+                    <button v-if="hasPermission('identities:bind') && !onlySignIn" class="danger" :disabled="identitiesRefreshing || busy.size > 0" :aria-busy="busy.has(i.id)" @click="unlink(i)">{{ t('unlink') }}</button>
+                  </div>
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </template>
       <LoadMore v-if="identitiesLoaded" :cursor="identitiesPaged.cursor.value" :loading="identitiesPaged.loadingMore.value" :disabled="identitiesRefreshing || busy.size > 0" @more="identitiesPaged.loadMore" />
     </section>
   </div>

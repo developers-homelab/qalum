@@ -2,6 +2,8 @@ package application
 
 import (
 	"context"
+	"crypto/rand"
+	"encoding/hex"
 	"errors"
 	"fmt"
 	"strings"
@@ -14,6 +16,14 @@ import (
 	"github.com/developers-homelab/qalum/internal/server/modules/access/contracts"
 	"github.com/developers-homelab/qalum/internal/server/modules/access/domain"
 )
+
+func newRandomRoleID() (string, error) {
+	var b [8]byte
+	if _, err := rand.Read(b[:]); err != nil {
+		return "", err
+	}
+	return "role_" + hex.EncodeToString(b[:]), nil
+}
 
 // ListRoles returns all built-in and custom roles with their holder counts in a single aggregation query.
 func (s *Service) ListRoles(ctx context.Context) ([]contracts.Role, error) {
@@ -67,9 +77,13 @@ func (s *Service) CreateRole(ctx context.Context, actorID, name, description str
 		} else if !errors.Is(err, policy.ErrNotFound) {
 			return err
 		}
+		roleID, err := newRandomRoleID()
+		if err != nil {
+			return err
+		}
 		created, err := s.stack.PolicyStore.CreateRole(work, policy.Role{
 			Scope:       foundation.HostScopeRef,
-			ID:          strings.ToLower(name),
+			ID:          roleID,
 			Name:        name,
 			Description: description,
 			IsStatic:    false,
@@ -98,7 +112,8 @@ func (s *Service) CreateRole(ctx context.Context, actorID, name, description str
 }
 
 // UpdateRole renames or updates a custom role's description (refuses built-in roles).
-func (s *Service) UpdateRole(ctx context.Context, actorID, currentName, newName, description string) (contracts.Role, error) {
+// When description is nil, the role's existing description is preserved.
+func (s *Service) UpdateRole(ctx context.Context, actorID, currentName, newName string, description *string) (contracts.Role, error) {
 	actorCtx, err := s.requirePerm(ctx, actorID, foundation.PermRolesWrite)
 	if err != nil {
 		return contracts.Role{}, err
@@ -117,8 +132,17 @@ func (s *Service) UpdateRole(ctx context.Context, actorID, currentName, newName,
 		if existing.IsStatic {
 			return contracts.ErrBuiltinRole
 		}
+		if !strings.EqualFold(newName, existing.Name) {
+			if other, err := s.stack.PolicyStore.GetRoleByName(work, foundation.HostScopeRef, newName); err == nil && other.ID != existing.ID {
+				return contracts.ErrConflict
+			} else if err != nil && !errors.Is(err, policy.ErrNotFound) {
+				return err
+			}
+		}
 		existing.Name = newName
-		existing.Description = strings.TrimSpace(description)
+		if description != nil {
+			existing.Description = strings.TrimSpace(*description)
+		}
 		updated, err := s.stack.PolicyStore.UpdateRole(work, existing, existing.Version)
 		if err != nil {
 			return mapPolicyErr(err)
@@ -162,6 +186,14 @@ func (s *Service) DeleteRole(ctx context.Context, actorID, name string) error {
 		if existing.IsStatic {
 			return contracts.ErrBuiltinRole
 		}
+		beforeAssign, err := s.activeHoldersOfPerm(work, foundation.PermRolesAssign)
+		if err != nil {
+			return err
+		}
+		beforePermWrite, err := s.activeHoldersOfPerm(work, foundation.PermRolesPermissionsWrite)
+		if err != nil {
+			return err
+		}
 		// Delete atomically via panGOlin DeleteRoleCascade, then verify CN-024 last-admin guard before commit.
 		if err := s.stack.PolicyStore.DeleteRoleCascade(work, foundation.HostScopeRef, existing.ID); err != nil {
 			return mapPolicyErr(err)
@@ -169,12 +201,23 @@ func (s *Service) DeleteRole(ctx context.Context, actorID, name string) error {
 		if err := s.meta.DeleteRoleAllGrantSources(work, existing.ID); err != nil {
 			return err
 		}
-		holders, err := s.activeHoldersOfPerm(work, foundation.PermRolesAssign)
-		if err != nil {
-			return err
+		if len(beforeAssign) > 0 {
+			afterAssign, err := s.activeHoldersOfPerm(work, foundation.PermRolesAssign)
+			if err != nil {
+				return err
+			}
+			if len(afterAssign) == 0 {
+				return contracts.ErrLastAdmin
+			}
 		}
-		if len(holders) == 0 {
-			return contracts.ErrLastAdmin
+		if len(beforePermWrite) > 0 {
+			afterPermWrite, err := s.activeHoldersOfPerm(work, foundation.PermRolesPermissionsWrite)
+			if err != nil {
+				return err
+			}
+			if len(afterPermWrite) == 0 {
+				return contracts.ErrLastAdmin
+			}
 		}
 		return s.recordAuditInUOW(work, actorID, "", "role_deleted", map[string]any{
 			"actor_id": actorID,
@@ -291,9 +334,9 @@ func (s *Service) ListRoleGrants(ctx context.Context, roleName string) ([]contra
 		defs := foundation.PermissionDefinitions()
 		out = make([]contracts.GrantInfo, 0, len(defs))
 		for _, d := range defs {
-			var by []contracts.GrantedBy
+			by := []contracts.GrantedBy{}
 			if granted[d.Code] {
-				by = []contracts.GrantedBy{{Provider: "role", ProviderKey: roleObj.Name}}
+				by = append(by, contracts.GrantedBy{Provider: "role", ProviderKey: roleObj.Name})
 			}
 			out = append(out, contracts.GrantInfo{
 				Permission: d.Code,
@@ -341,8 +384,19 @@ func (s *Service) SetRoleGrants(ctx context.Context, actorID, roleName string, c
 		}
 		for _, ch := range changes {
 			if _, ok := foundation.PermissionDefinitionOf(ch.Permission); !ok {
-				continue
+				return fmt.Errorf("%w: unknown permission %q", contracts.ErrInvalid, ch.Permission)
 			}
+		}
+		actorPerms, err := s.effectivePermMap(work, actorID)
+		if err != nil {
+			return err
+		}
+		for _, ch := range changes {
+			if !actorPerms[ch.Permission] {
+				return contracts.ErrForbidden
+			}
+		}
+		for _, ch := range changes {
 			if has[ch.Permission] == ch.Granted {
 				continue
 			}
@@ -455,6 +509,9 @@ func (s *Service) ListUserGrants(ctx context.Context, targetID string) ([]contra
 		out = make([]contracts.GrantInfo, 0, len(defs))
 		for _, d := range defs {
 			by := byPerm[d.Code]
+			if by == nil {
+				by = []contracts.GrantedBy{}
+			}
 			out = append(out, contracts.GrantInfo{
 				Permission: d.Code,
 				Group:      d.Group,
@@ -501,8 +558,19 @@ func (s *Service) SetUserGrants(ctx context.Context, actorID, targetID string, c
 		}
 		for _, ch := range changes {
 			if _, ok := foundation.PermissionDefinitionOf(ch.Permission); !ok {
-				continue
+				return fmt.Errorf("%w: unknown permission %q", contracts.ErrInvalid, ch.Permission)
 			}
+		}
+		actorPerms, err := s.effectivePermMap(work, actorID)
+		if err != nil {
+			return err
+		}
+		for _, ch := range changes {
+			if !actorPerms[ch.Permission] {
+				return contracts.ErrForbidden
+			}
+		}
+		for _, ch := range changes {
 			if has[ch.Permission] == ch.Granted {
 				continue
 			}

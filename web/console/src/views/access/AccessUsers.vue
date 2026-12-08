@@ -94,7 +94,12 @@ async function create() {
   if (busy.value || !hasPermission('users:create')) return
   busy.value = true
   try {
-    const body = await api.createUser({ ...form.value, display_name: form.value.display_name || undefined })
+    const body = await api.createUser({
+      username: form.value.username,
+      password: form.value.password,
+      display_name: form.value.display_name || undefined,
+      ...(hasPermission('roles:assign') ? { is_admin: form.value.is_admin } : {}),
+    })
     notice.value = msg('userCreated', { name: nameOf(body.principal) })
     noticeKind.value = 'ok'
     emit('update:creating', false)
@@ -127,7 +132,7 @@ async function create() {
       <span>{{ t('displayName') }}</span>
       <input v-model="form.display_name" type="text" maxlength="128" />
     </label>
-    <label class="check create__check">
+    <label v-if="hasPermission('roles:assign')" class="check create__check">
       <input v-model="form.is_admin" type="checkbox" />
       <span>{{ t('makeAdmin') }}</span>
     </label>

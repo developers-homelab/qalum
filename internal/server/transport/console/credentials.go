@@ -164,32 +164,22 @@ func (h *Handler) revokeDeviceKey(w http.ResponseWriter, r *http.Request, actor 
 		return
 	}
 	keyID := r.PathValue("key_id")
-	list, err := h.Access.ListDeviceKeys(r.Context(), actor.Account.ID, ownerID)
+	already, err := h.Access.RevokeDeviceKey(r.Context(), actor.Account.ID, ownerID, keyID, reason)
 	if err != nil {
-		h.internal(w, r, "lookup device key", err)
-		return
-	}
-	var found *accesscontracts.DeviceKey
-	for i := range list {
-		if list[i].ID == keyID {
-			found = &list[i]
-			break
-		}
-	}
-	if found == nil {
-		srverrors.WriteJSON(w, r, http.StatusNotFound, srverrors.CodeNotFound, "no such device key")
-		return
-	}
-	if found.Revoked {
-		writeJSON(w, http.StatusOK, map[string]any{"revoked": keyID, "already": true})
-		return
-	}
-	if err := h.Access.RevokeDeviceKey(r.Context(), actor.Account.ID, keyID, reason); err != nil {
-		if errors.Is(err, accesscontracts.ErrNotFound) {
+		switch {
+		case errors.Is(err, accesscontracts.ErrNotFound):
 			srverrors.WriteJSON(w, r, http.StatusNotFound, srverrors.CodeNotFound, "no such device key")
-			return
+		case errors.Is(err, accesscontracts.ErrForbidden):
+			srverrors.WriteJSON(w, r, http.StatusForbidden, srverrors.CodeForbidden, "you do not have permission to revoke this device key")
+		case errors.Is(err, accesscontracts.ErrInvalid):
+			srverrors.WriteJSON(w, r, http.StatusBadRequest, srverrors.CodeBadRequest, err.Error())
+		default:
+			h.internal(w, r, "revoke device key", err)
 		}
-		h.internal(w, r, "revoke device key", err)
+		return
+	}
+	if already {
+		writeJSON(w, http.StatusOK, map[string]any{"revoked": keyID, "already": true})
 		return
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"revoked": keyID})
@@ -256,7 +246,14 @@ func (h *Handler) handleCreateAPIKey(w http.ResponseWriter, r *http.Request, act
 	}
 	issued, err := h.Access.CreateAPIKey(r.Context(), actor.Account.ID, label, nil)
 	if err != nil {
-		h.internal(w, r, "create api key", err)
+		switch {
+		case errors.Is(err, accesscontracts.ErrForbidden):
+			srverrors.WriteJSON(w, r, http.StatusForbidden, srverrors.CodeForbidden, "creating an API key requires the apikeys:create and tunnels:read permissions")
+		case errors.Is(err, accesscontracts.ErrInvalid):
+			srverrors.WriteJSON(w, r, http.StatusBadRequest, srverrors.CodeBadRequest, err.Error())
+		default:
+			h.internal(w, r, "create api key", err)
+		}
 		return
 	}
 	writeJSON(w, http.StatusCreated, map[string]any{
@@ -287,32 +284,22 @@ func (h *Handler) revokeAPIKey(w http.ResponseWriter, r *http.Request, actor *Ac
 		return
 	}
 	keyID := r.PathValue("key_id")
-	list, err := h.Access.ListAPIKeys(r.Context(), actor.Account.ID, ownerID)
+	already, err := h.Access.RevokeAPIKey(r.Context(), actor.Account.ID, ownerID, keyID, reason)
 	if err != nil {
-		h.internal(w, r, "lookup api key", err)
-		return
-	}
-	var found *accesscontracts.APIKey
-	for i := range list {
-		if list[i].ID == keyID {
-			found = &list[i]
-			break
-		}
-	}
-	if found == nil {
-		srverrors.WriteJSON(w, r, http.StatusNotFound, srverrors.CodeNotFound, "no such API key")
-		return
-	}
-	if found.Revoked {
-		writeJSON(w, http.StatusOK, map[string]any{"revoked": keyID, "already": true})
-		return
-	}
-	if err := h.Access.RevokeAPIKey(r.Context(), actor.Account.ID, keyID, reason); err != nil {
-		if errors.Is(err, accesscontracts.ErrNotFound) {
+		switch {
+		case errors.Is(err, accesscontracts.ErrNotFound):
 			srverrors.WriteJSON(w, r, http.StatusNotFound, srverrors.CodeNotFound, "no such API key")
-			return
+		case errors.Is(err, accesscontracts.ErrForbidden):
+			srverrors.WriteJSON(w, r, http.StatusForbidden, srverrors.CodeForbidden, "you do not have permission to revoke this API key")
+		case errors.Is(err, accesscontracts.ErrInvalid):
+			srverrors.WriteJSON(w, r, http.StatusBadRequest, srverrors.CodeBadRequest, err.Error())
+		default:
+			h.internal(w, r, "revoke api key", err)
 		}
-		h.internal(w, r, "revoke api key", err)
+		return
+	}
+	if already {
+		writeJSON(w, http.StatusOK, map[string]any{"revoked": keyID, "already": true})
 		return
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"revoked": keyID})
@@ -378,12 +365,20 @@ func (h *Handler) handleMyIdentities(w http.ResponseWriter, r *http.Request, act
 	out := make([]identityView, 0, len(page))
 	for _, l := range page {
 		pm := provMap[l.ProviderID]
+		issuer := l.Issuer
+		if issuer == "" {
+			issuer = pm.Issuer
+		}
+		email := ""
+		if l.EmailVerified {
+			email = l.Email
+		}
 		out = append(out, identityView{
 			ID:        l.ProviderID + ":" + l.ExternalSubject,
-			Issuer:    pm.Issuer,
+			Issuer:    issuer,
 			Provider:  pm.DisplayName,
 			Subject:   l.ExternalSubject,
-			Email:     l.Email,
+			Email:     email,
 			CreatedAt: l.LinkedAt.UTC().Format(time.RFC3339),
 		})
 	}
@@ -520,20 +515,29 @@ func (h *Handler) handleManualDevice(w http.ResponseWriter, r *http.Request, act
 		srverrors.WriteJSON(w, r, http.StatusBadRequest, srverrors.CodeBadRequest, err.Error())
 		return
 	}
-	addr, trusted := h.clientInfo(r)
+	if len(req.Hostname) > maxHostname || len(req.Label) > maxHostname {
+		srverrors.WriteJSON(w, r, http.StatusBadRequest, srverrors.CodeBadRequest,
+			"hostname and label must each be at most 253 characters")
+		return
+	}
 	dk, err := h.Access.ImportDeviceKey(r.Context(), actor.Account.ID, accesscontracts.ImportDeviceKeyRequest{
 		PublicKey:             pub,
 		Hostname:              req.Hostname,
 		Label:                 req.Label,
-		RegisteredFrom:        addr,
-		RegisteredFromTrusted: trusted,
+		RegisteredFrom:        "",
+		RegisteredFromTrusted: false,
 	})
 	if err != nil {
-		if errors.Is(err, accesscontracts.ErrConflict) {
+		switch {
+		case errors.Is(err, accesscontracts.ErrConflict):
 			srverrors.WriteJSON(w, r, http.StatusConflict, srverrors.CodeConflict, err.Error())
-			return
+		case errors.Is(err, accesscontracts.ErrInvalid):
+			srverrors.WriteJSON(w, r, http.StatusBadRequest, srverrors.CodeBadRequest, err.Error())
+		case errors.Is(err, accesscontracts.ErrForbidden):
+			srverrors.WriteJSON(w, r, http.StatusForbidden, srverrors.CodeForbidden, "this action requires the devicekeys:create permission")
+		default:
+			h.internal(w, r, "register device key", err)
 		}
-		h.internal(w, r, "register device key", err)
 		return
 	}
 	writeJSON(w, http.StatusCreated, map[string]any{"device_key": h.viewOfDeviceKey(dk)})
@@ -545,6 +549,12 @@ func (h *Handler) deviceDecisionError(w http.ResponseWriter, r *http.Request, wh
 		srverrors.WriteJSON(w, r, http.StatusNotFound, srverrors.CodeNotFound, "no such pending registration")
 	case errors.Is(err, accesscontracts.ErrConflict):
 		srverrors.WriteJSON(w, r, http.StatusConflict, srverrors.CodeConflict, err.Error())
+	case errors.Is(err, accesscontracts.ErrForbidden):
+		srverrors.WriteJSON(w, r, http.StatusForbidden, srverrors.CodeForbidden, err.Error())
+	case errors.Is(err, accesscontracts.ErrInvalid):
+		srverrors.WriteJSON(w, r, http.StatusBadRequest, srverrors.CodeBadRequest, err.Error())
+	case errors.Is(err, accesscontracts.ErrUnavailable):
+		srverrors.WriteJSON(w, r, http.StatusServiceUnavailable, srverrors.CodeUnavailable, "")
 	default:
 		h.internal(w, r, what, err)
 	}

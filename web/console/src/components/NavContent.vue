@@ -17,9 +17,9 @@ const yours = computed(() => [
   { name: 'mine', label: t('navMine'), icon: 'tunnels' },
   { name: 'credentials', label: t('navCredentials'), icon: 'key' },
   { name: 'devices', label: t('navDevices'), icon: 'device' },
-  // RM-003: an account with neither remote:enable nor remote:use has no
-  // devices to show.
-  ...(hasPermission('remote:enable') || hasPermission('remote:use') ? [{ name: 'remote', label: t('navRemote'), icon: 'remote' }] : []),
+  // RM-003: an account with none of remote:enable, remote:use, or
+  // remote:configure has no devices to show.
+  ...(hasPermission('remote:enable') || hasPermission('remote:use') || hasPermission('remote:configure') ? [{ name: 'remote', label: t('navRemote'), icon: 'remote' }] : []),
   { name: 'account', label: t('navAccount'), icon: 'account' },
 ])
 // The manage group: every account sees it for settings; each other entry

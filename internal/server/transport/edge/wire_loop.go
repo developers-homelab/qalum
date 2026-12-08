@@ -126,6 +126,17 @@ func (h *controlChannelHandler) runControlWireLoop(
 				credLabel = dk.Hostname
 			}
 		}
+	} else if tp.CredentialKind == "api_key" && h.opts.Access != nil {
+		if keys, err := h.opts.Access.ListAPIKeys(ctx, tp.PrincipalID, tp.PrincipalID); err == nil {
+			for _, k := range keys {
+				if k.ID == tp.CredentialID {
+					if name := strings.TrimSpace(k.Name); name != "" {
+						credLabel = name
+					}
+					break
+				}
+			}
+		}
 	}
 
 	openRes, aerr := h.opts.Exposure.OpenTunnel(ctx, exposurecontracts.OpenTunnelRequest{

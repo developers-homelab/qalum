@@ -111,6 +111,14 @@ func WriteWithRetry(w http.ResponseWriter, r *http.Request, status int, code Err
 	Write(w, r, status, code, msg)
 }
 
+// WriteJSONWithRetry adds a Retry-After header and always writes JSON (CN-073).
+func WriteJSONWithRetry(w http.ResponseWriter, r *http.Request, status int, code ErrorCode, msg string, retryAfter string) {
+	if retryAfter != "" {
+		w.Header().Set("Retry-After", retryAfter)
+	}
+	WriteJSON(w, r, status, code, msg)
+}
+
 // WriteDraining writes a 503 draining error with Connection: close (ERR-001
 // "Server shutting down, draining" row).
 func WriteDraining(w http.ResponseWriter, r *http.Request) {

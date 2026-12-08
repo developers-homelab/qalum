@@ -14,7 +14,7 @@ import (
 const (
 	headerNextCursor = "X-Qalum-Next-Cursor"
 	headerTruncated  = "X-Qalum-Truncated"
-	maxExportPage    = 1000
+	maxExportPage    = 500
 )
 
 type auditEventView struct {
@@ -77,6 +77,10 @@ func (h *Handler) handleAuditEvents(w http.ResponseWriter, r *http.Request, acto
 
 	page, err := h.Access.QueryAudit(r.Context(), actor.Account.ID, filter)
 	if err != nil {
+		if errors.Is(err, accesscontracts.ErrForbidden) {
+			srverrors.WriteJSON(w, r, http.StatusForbidden, srverrors.CodeForbidden, "this endpoint requires the audit:read permission")
+			return
+		}
 		if strings.Contains(strings.ToLower(err.Error()), "cursor") {
 			badCursor(w, r)
 			return
@@ -134,8 +138,12 @@ func (h *Handler) handleAuditExport(w http.ResponseWriter, r *http.Request, acto
 	filter.Limit = limit
 	filter.Ascending = true
 
-	page, err := h.Access.QueryAudit(r.Context(), actor.Account.ID, filter)
+	page, err := h.Access.ExportAudit(r.Context(), actor.Account.ID, filter)
 	if err != nil {
+		if errors.Is(err, accesscontracts.ErrForbidden) {
+			srverrors.WriteJSON(w, r, http.StatusForbidden, srverrors.CodeForbidden, "this endpoint requires the audit:export permission")
+			return
+		}
 		if strings.Contains(strings.ToLower(err.Error()), "cursor") {
 			badCursor(w, r)
 			return
@@ -177,13 +185,27 @@ func (h *Handler) handleAuditExport(w http.ResponseWriter, r *http.Request, acto
 func (h *Handler) handleAuditVerify(w http.ResponseWriter, r *http.Request, actor *Actor) {
 	rep, err := h.Access.VerifyAuditChain(r.Context(), actor.Account.ID)
 	if err != nil {
+		if errors.Is(err, accesscontracts.ErrForbidden) {
+			srverrors.WriteJSON(w, r, http.StatusForbidden, srverrors.CodeForbidden, "this endpoint requires the audit:read permission")
+			return
+		}
 		h.internal(w, r, "verify audit chain", err)
 		return
 	}
 	body := map[string]any{
 		"intact": rep.Valid,
 	}
-	if rep.FirstBrokenID != "" {
+	if !rep.Valid {
+		if rep.FirstBrokenID != "" {
+			body["first_broken_id"] = rep.FirstBrokenID
+		}
+		if rep.BrokenAtSeq > 0 {
+			body["broken_at_seq"] = rep.BrokenAtSeq
+		}
+		if rep.Reason != "" {
+			body["reason"] = rep.Reason
+		}
+	} else if rep.FirstBrokenID != "" {
 		body["first_broken_id"] = rep.FirstBrokenID
 	}
 	if rep.StartsAtSeq > 0 {
@@ -241,13 +263,17 @@ func (h *Handler) handleAuditArchive(w http.ResponseWriter, r *http.Request, act
 	}
 	res, err := h.Access.ArchiveAuditBefore(r.Context(), actor.Account.ID, cutoff, req.DryRun)
 	if err != nil {
+		if errors.Is(err, accesscontracts.ErrForbidden) {
+			srverrors.WriteJSON(w, r, http.StatusForbidden, srverrors.CodeForbidden, "this endpoint requires the audit:export permission")
+			return
+		}
 		if errors.Is(err, accesscontracts.ErrConflict) {
 			srverrors.WriteJSON(w, r, http.StatusConflict, srverrors.CodeConflict, err.Error())
 			return
 		}
 		h.logger().ErrorContext(r.Context(), "audit archive failed; nothing was deleted", "error", err)
 		srverrors.WriteJSON(w, r, http.StatusInternalServerError, srverrors.CodeInternal,
-			"the archive failed and nothing was deleted: "+err.Error())
+			"the archive failed and nothing was deleted")
 		return
 	}
 	if req.DryRun {
@@ -258,10 +284,14 @@ func (h *Handler) handleAuditArchive(w http.ResponseWriter, r *http.Request, act
 			"count":     res.ArchivedCount,
 		})
 	}
+	deleted := res.ArchivedCount
+	if res.DryRun {
+		deleted = 0
+	}
 	writeJSON(w, http.StatusOK, map[string]any{
 		"dry_run":        res.DryRun,
 		"count":          res.ArchivedCount,
-		"deleted":        res.ArchivedCount,
+		"deleted":        deleted,
 		"archive_id":     res.ArchiveID,
 		"first_seq":      res.FirstSeq,
 		"last_seq":       res.LastSeq,

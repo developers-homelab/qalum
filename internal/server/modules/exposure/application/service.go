@@ -293,6 +293,7 @@ func (s *Service) CloseTunnel(ctx context.Context, req contracts.CloseTunnelRequ
 	s.mu.Lock()
 	var principalID string = req.PrincipalID
 	if e, ok := s.entries[req.SessionID]; ok {
+		alreadyClosing := e.closing != ""
 		if e.closing != "" {
 			reason = e.closing
 		}
@@ -303,7 +304,9 @@ func (s *Service) CloseTunnel(ctx context.Context, req contracts.CloseTunnelRequ
 			principalID = e.meta.PrincipalID
 		}
 		delete(s.entries, req.SessionID)
-		s.notifyLocked(principalID)
+		if !alreadyClosing {
+			s.notifyLocked(principalID)
+		}
 	}
 	s.mu.Unlock()
 
@@ -338,7 +341,7 @@ func (s *Service) CloseTunnel(ctx context.Context, req contracts.CloseTunnelRequ
 func (s *Service) ForceDisconnect(ctx context.Context, actorID, sessionID string) (contracts.LiveTunnel, error) {
 	s.mu.RLock()
 	e, ok := s.entries[sessionID]
-	if !ok {
+	if !ok || e.closing != "" {
 		s.mu.RUnlock()
 		return contracts.LiveTunnel{}, contracts.ErrTunnelNotFound
 	}
@@ -363,16 +366,19 @@ func (s *Service) ForceDisconnect(ctx context.Context, actorID, sessionID string
 
 	s.mu.Lock()
 	live, stillThere := s.entries[sessionID]
-	if !stillThere {
+	if !stillThere || live.closing != "" {
 		s.mu.Unlock()
 		return contracts.LiveTunnel{}, contracts.ErrTunnelNotFound
 	}
 	live.closing = reason
 	ch := live.channel
 	snap = snapshotEntry(live)
+	s.notifyLocked(snap.PrincipalID)
 	s.mu.Unlock()
 
-	s.allocator.ReleaseImmediatelyOnClose(snap.Prefix, snap.CredentialID)
+	prefixReleased := s.allocator.ReleaseImmediatelyOnClose(snap.Prefix, snap.CredentialID)
+	snap.CloseReason = reason
+	snap.PrefixReleased = prefixReleased
 	if ch != nil {
 		ch.Close(protocol.CloseReasonClosedByOwner)
 	}
@@ -393,9 +399,14 @@ func (s *Service) ForceDisconnectByCredential(_ context.Context, credentialID, r
 	s.allocator.ReleaseAllOfCredentialOnClose(credentialID)
 
 	toClose := map[contracts.ChannelHandle]struct{}{}
+	notified := map[string]bool{}
 	s.mu.Lock()
 	for _, e := range s.entries {
 		if e.meta.CredentialID == credentialID {
+			if e.closing == "" && !notified[e.meta.PrincipalID] {
+				notified[e.meta.PrincipalID] = true
+				s.notifyLocked(e.meta.PrincipalID)
+			}
 			e.closing = reason
 			if e.channel != nil {
 				toClose[e.channel] = struct{}{}
@@ -429,9 +440,14 @@ func (s *Service) ForceDisconnectByPrincipal(_ context.Context, principalID, rea
 	s.allocator.ReleaseAllOfPrincipalOnClose(principalID)
 
 	toClose := map[contracts.ChannelHandle]struct{}{}
+	notified := false
 	s.mu.Lock()
 	for _, e := range s.entries {
 		if e.meta.PrincipalID == principalID {
+			if e.closing == "" && !notified {
+				notified = true
+				s.notifyLocked(principalID)
+			}
 			e.closing = reason
 			if e.channel != nil {
 				toClose[e.channel] = struct{}{}
@@ -544,21 +560,21 @@ func (s *Service) ClosingReason(sessionID string) string {
 }
 
 func (s *Service) List() []contracts.LiveTunnel {
-	return s.filter(func(*liveEntry) bool { return true })
+	return s.filter(func(e *liveEntry) bool { return e.closing == "" })
 }
 
 func (s *Service) ByPrincipal(principalID string) []contracts.LiveTunnel {
 	if principalID == "" {
 		return nil
 	}
-	return s.filter(func(e *liveEntry) bool { return e.meta.PrincipalID == principalID })
+	return s.filter(func(e *liveEntry) bool { return e.closing == "" && e.meta.PrincipalID == principalID })
 }
 
 func (s *Service) Get(sessionID string) (contracts.LiveTunnel, bool) {
 	s.mu.RLock()
 	defer s.mu.RUnlock()
 	e, ok := s.entries[sessionID]
-	if !ok {
+	if !ok || e.closing != "" {
 		return contracts.LiveTunnel{}, false
 	}
 	return snapshotEntry(e), true
@@ -567,7 +583,13 @@ func (s *Service) Get(sessionID string) (contracts.LiveTunnel, bool) {
 func (s *Service) Count() int {
 	s.mu.RLock()
 	defer s.mu.RUnlock()
-	return len(s.entries)
+	n := 0
+	for _, e := range s.entries {
+		if e.closing == "" {
+			n++
+		}
+	}
+	return n
 }
 
 func (s *Service) CountByPrincipal(principalID string) int {
@@ -578,7 +600,7 @@ func (s *Service) CountByPrincipal(principalID string) int {
 	defer s.mu.RUnlock()
 	n := 0
 	for _, e := range s.entries {
-		if e.meta.PrincipalID == principalID {
+		if e.closing == "" && e.meta.PrincipalID == principalID {
 			n++
 		}
 	}
@@ -592,7 +614,7 @@ func (s *Service) HasChannelFor(credentialID string) bool {
 	s.mu.RLock()
 	defer s.mu.RUnlock()
 	for _, e := range s.entries {
-		if e.meta.CredentialID == credentialID {
+		if e.closing == "" && e.meta.CredentialID == credentialID {
 			return true
 		}
 	}

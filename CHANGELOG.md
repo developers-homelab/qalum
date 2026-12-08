@@ -11,7 +11,7 @@ All notable changes to **Qalum** will be documented in this file.
 - Automatic light/dark GitHub README logo banner (`design/logos/qalum-logo-day.webp` & `design/logos/qalum-logo-night.webp`) and `Built with panGOlin` badge.
 
 ### Changed
-- Refactored `qalum-server` and `cmd/seedadmin` onto the modular **panGOlin Framework** (`github.com/pangolin-framework/pangolin v0.7.0`, `modules/identity/oidc`, `platform/cache/redis`) across bounded server modules (`foundation`, `access`, `identity`, `tunnels`, `remote`, `audit`, `transport`), preserving all external HTTP, WebSocket, and IPC contracts (`12/12` black-box server contract tests passing) as well as the `pthk_` API key prefix.
+- Refactored `qalum-server` and `cmd/seedadmin` onto the modular **panGOlin Framework** (`github.com/pangolin-framework/pangolin v0.7.0`, `modules/identity/oidc`, `platform/cache/redis`) across bounded server modules (`foundation`, `access`, `identity`, `tunnels`, `remote`, `audit`, `transport`), preserving all external HTTP, WebSocket, and IPC contracts (`14/14` black-box server contract tests passing) as well as the `pthk_` API key prefix.
 - Updated `docs/server/README.md` and the trilingual Docusaurus user manual (`zh-Hant`, `en`, `ja`) for `v0.9.0`, including `v0.8.0` → `v0.9.0` upgrade guidance.
 
 ### Removed

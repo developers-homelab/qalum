@@ -2,9 +2,12 @@ package application
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"os"
 	"path/filepath"
+	"sort"
+	"strconv"
 	"strings"
 	"time"
 
@@ -63,40 +66,197 @@ func (s *Service) QueryAudit(ctx context.Context, actorID string, filter contrac
 	if err != nil {
 		return contracts.AuditQueryPage{}, err
 	}
+	return s.queryAuditWithCtx(actorCtx, filter)
+}
+
+// ExportAudit executes a cursor-paginated audit export query (requires audit:export).
+func (s *Service) ExportAudit(ctx context.Context, actorID string, filter contracts.AuditQueryFilter) (contracts.AuditQueryPage, error) {
+	actorCtx, err := s.requirePerm(ctx, actorID, foundation.PermAuditExport)
+	if err != nil {
+		return contracts.AuditQueryPage{}, err
+	}
+	return s.queryAuditWithCtx(actorCtx, filter)
+}
+
+func expandAuditEventTypes(types []string) []string {
+	if len(types) == 0 {
+		return nil
+	}
+	seen := make(map[string]bool, len(types)+1)
+	out := make([]string, 0, len(types)+1)
+	add := func(s string) {
+		if s != "" && !seen[s] {
+			seen[s] = true
+			out = append(out, s)
+		}
+	}
+	for _, t := range types {
+		t = strings.TrimSpace(t)
+		add(t)
+		if t == "audit_read" {
+			add("audit.records.read")
+		}
+	}
+	return out
+}
+
+func (s *Service) queryAuditWithCtx(actorCtx context.Context, filter contracts.AuditQueryFilter) (contracts.AuditQueryPage, error) {
 	order := audit.OrderDesc
 	if filter.Ascending {
 		order = audit.OrderAsc
 	}
-	attrs := map[string]string{}
-	if strings.TrimSpace(filter.PrincipalID) != "" {
-		attrs["subject_id"] = strings.TrimSpace(filter.PrincipalID)
+	limit := filter.Limit
+	if limit <= 0 {
+		limit = 50
 	}
-	if strings.TrimSpace(filter.CredentialID) != "" {
-		attrs["credential_id"] = strings.TrimSpace(filter.CredentialID)
+	if limit > 500 {
+		limit = 500
 	}
-	if len(attrs) == 0 {
-		attrs = nil
+	actions := expandAuditEventTypes(filter.EventTypes)
+	principal := strings.TrimSpace(filter.PrincipalID)
+	credID := strings.TrimSpace(filter.CredentialID)
+
+	if principal == "" {
+		var attrs map[string]string
+		if credID != "" {
+			attrs = map[string]string{"credential_id": credID}
+		}
+		page, err := s.stack.Audit.Query(actorCtx, audit.QueryFilter{
+			Actions:    actions,
+			Attributes: attrs,
+			From:       filter.From,
+			To:         filter.To,
+			Limit:      limit,
+			Cursor:     filter.Cursor,
+			Order:      order,
+		})
+		if err != nil {
+			return contracts.AuditQueryPage{}, err
+		}
+		events := make([]contracts.AuditEventView, 0, len(page.Records))
+		for _, r := range page.Records {
+			events = append(events, projectAuditRecord(r))
+		}
+		return contracts.AuditQueryPage{
+			Events:     events,
+			NextCursor: page.NextCursor,
+			Total:      page.Total,
+		}, nil
 	}
-	page, err := s.stack.Audit.Query(actorCtx, audit.QueryFilter{
-		Actions:    filter.EventTypes,
-		Attributes: attrs,
+
+	// Match both Qalum subject_id attribute records and panGOlin principal_id
+	// records (such as self-audited audit.records.read) whose projected
+	// PrincipalID equals principal.
+	attrsA := map[string]string{"subject_id": principal}
+	if credID != "" {
+		attrsA["credential_id"] = credID
+	}
+	pageA, err := s.stack.Audit.Query(actorCtx, audit.QueryFilter{
+		Actions:    actions,
+		Attributes: attrsA,
 		From:       filter.From,
 		To:         filter.To,
-		Limit:      filter.Limit,
+		Limit:      limit,
 		Cursor:     filter.Cursor,
 		Order:      order,
 	})
 	if err != nil {
 		return contracts.AuditQueryPage{}, err
 	}
-	events := make([]contracts.AuditEventView, 0, len(page.Records))
-	for _, r := range page.Records {
-		events = append(events, projectAuditRecord(r))
+
+	var attrsB map[string]string
+	if credID != "" {
+		attrsB = map[string]string{"credential_id": credID}
+	}
+	bFetchLimit := limit
+	if bFetchLimit < 100 {
+		bFetchLimit = 100
+	}
+	if bFetchLimit > 500 {
+		bFetchLimit = 500
+	}
+	var bEvents []contracts.AuditEventView
+	bCursor := filter.Cursor
+	bHasMore := false
+	for {
+		pageB, err := s.stack.Audit.Query(actorCtx, audit.QueryFilter{
+			PrincipalID: principal,
+			Actions:     actions,
+			Attributes:  attrsB,
+			From:        filter.From,
+			To:          filter.To,
+			Limit:       bFetchLimit,
+			Cursor:      bCursor,
+			Order:       order,
+		})
+		if err != nil {
+			return contracts.AuditQueryPage{}, err
+		}
+		for _, r := range pageB.Records {
+			ev := projectAuditRecord(r)
+			if ev.PrincipalID == principal {
+				bEvents = append(bEvents, ev)
+			}
+		}
+		if len(bEvents) > limit {
+			bHasMore = true
+			break
+		}
+		if pageB.NextCursor == "" || pageB.NextCursor == bCursor {
+			break
+		}
+		bCursor = pageB.NextCursor
+	}
+
+	seenSeq := make(map[int64]bool, len(pageA.Records)+len(bEvents))
+	seenID := make(map[string]bool, len(pageA.Records)+len(bEvents))
+	merged := make([]contracts.AuditEventView, 0, len(pageA.Records)+len(bEvents))
+	addEvent := func(ev contracts.AuditEventView) {
+		if ev.Seq > 0 {
+			if seenSeq[ev.Seq] {
+				return
+			}
+			seenSeq[ev.Seq] = true
+		} else if ev.ID != "" {
+			if seenID[ev.ID] {
+				return
+			}
+			seenID[ev.ID] = true
+		}
+		merged = append(merged, ev)
+	}
+	for _, r := range pageA.Records {
+		addEvent(projectAuditRecord(r))
+	}
+	for _, ev := range bEvents {
+		addEvent(ev)
+	}
+
+	sort.Slice(merged, func(i, j int) bool {
+		if filter.Ascending {
+			if merged[i].Seq != merged[j].Seq {
+				return merged[i].Seq < merged[j].Seq
+			}
+			return merged[i].ID < merged[j].ID
+		}
+		if merged[i].Seq != merged[j].Seq {
+			return merged[i].Seq > merged[j].Seq
+		}
+		return merged[i].ID > merged[j].ID
+	})
+
+	hasMore := pageA.NextCursor != "" || bHasMore
+	if len(merged) > limit {
+		merged = merged[:limit]
+		hasMore = true
+	}
+	nextCursor := ""
+	if hasMore && len(merged) > 0 && merged[len(merged)-1].Seq > 0 {
+		nextCursor = strconv.FormatInt(merged[len(merged)-1].Seq, 10)
 	}
 	return contracts.AuditQueryPage{
-		Events:     events,
-		NextCursor: page.NextCursor,
-		Total:      page.Total,
+		Events:     merged,
+		NextCursor: nextCursor,
 	}, nil
 }
 
@@ -122,6 +282,21 @@ func (s *Service) VerifyAuditChain(ctx context.Context, actorID string) (contrac
 		ArchivedArchiveID:  rep.ArchivedArchiveID,
 		BrokenAtSeq:        rep.BrokenAtSeq,
 		Reason:             rep.Reason,
+	}
+	if !rep.Valid && rep.BrokenAtSeq > 0 {
+		cursor := ""
+		if rep.BrokenAtSeq > 1 {
+			cursor = strconv.FormatInt(rep.BrokenAtSeq-1, 10)
+		}
+		if page, qerr := s.stack.Audit.Query(actorCtx, audit.QueryFilter{
+			Order:  audit.OrderAsc,
+			Limit:  1,
+			Cursor: cursor,
+		}); qerr == nil && len(page.Records) > 0 && page.Records[0].Seq == rep.BrokenAtSeq && page.Records[0].ID != "" {
+			out.FirstBrokenID = page.Records[0].ID
+		} else {
+			out.FirstBrokenID = fmt.Sprintf("seq:%d", rep.BrokenAtSeq)
+		}
 	}
 	if dir := strings.TrimSpace(s.stack.Config.Audit.Archive.Dir); dir != "" {
 		archRep, aerr := s.stack.Audit.VerifyArchiveChain(actorCtx, foundation.HostTenantID, &dirArchiveSink{dir: dir}, nil)
@@ -235,6 +410,16 @@ func projectAuditRecord(r audit.StoredRecord) contracts.AuditEventView {
 			}
 		default:
 			detail[k] = v
+		}
+	}
+	if r.IsBoundary && strings.TrimSpace(r.BoundaryMeta) != "" {
+		var bm map[string]any
+		if err := json.Unmarshal([]byte(r.BoundaryMeta), &bm); err == nil {
+			for k, v := range bm {
+				if k != "" && v != nil {
+					detail[k] = v
+				}
+			}
 		}
 	}
 	if subjectID == "" && r.PrincipalKind == secid.PrincipalUser {

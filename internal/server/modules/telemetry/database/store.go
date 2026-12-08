@@ -124,7 +124,7 @@ func (s *Store) UpdateOnClose(ctx context.Context, id string, endedAt time.Time,
 	}
 	d := s.dialect
 	q := fmt.Sprintf(
-		"UPDATE qalum_sessions SET ended_at = %s, end_reason = %s, bytes_in = %s, bytes_out = %s, request_count = %s WHERE tenant_id = %s AND id = %s",
+		"UPDATE qalum_sessions SET ended_at = %s, end_reason = %s, bytes_in = bytes_in + %s, bytes_out = bytes_out + %s, request_count = request_count + %s WHERE tenant_id = %s AND id = %s",
 		d.Placeholder(1), d.Placeholder(2), d.Placeholder(3), d.Placeholder(4), d.Placeholder(5), d.Placeholder(6), d.Placeholder(7),
 	)
 	_, err = ex.Exec(ctx, q,

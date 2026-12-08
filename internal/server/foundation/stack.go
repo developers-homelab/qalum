@@ -82,31 +82,33 @@ type Stack struct {
 	Resolved *config.Resolved
 	Clock    func() time.Time
 
-	DB             *DBHandle
-	UOW            uow.UnitOfWorkManager
-	Tenant         *tenancy.SingleTenant
-	KeyRing        *keyring.Manager
-	Encryptor      *keyring.AESGCMEncryptor
-	PolicyRegistry *policy.Registry
-	PolicyStore    *policydb.Store
-	Authorizer     *policy.GrantAuthorizer
-	PolicyManager  *policy.Manager
-	SettingsStore  *settingsdb.Store
-	Settings       *settings.Service
-	Audit          *audit.Manager
-	Cache          *CacheBundle
-	RateLimit      *ratelimit.Engine
-	LoginThrottler *ratelimit.LoginThrottler
-	IdentityStore  *identitydb.Store
-	Identity       *modid.Service
-	OIDCStore      *oidc.DBStore
-	OIDC           *oidc.Service
-	PubKeyStore    *pubkeyauthdb.Store
-	PubKey         *pubkeyauth.Service
-	APIKeyStore    *apikeydb.Store
-	APIKey         *apikey.Service
-	Pipeline       *secid.Pipeline
-	Events         *EventBus
+	DB                        *DBHandle
+	UOW                       uow.UnitOfWorkManager
+	Tenant                    *tenancy.SingleTenant
+	KeyRing                   *keyring.Manager
+	Encryptor                 *keyring.AESGCMEncryptor
+	PolicyRegistry            *policy.Registry
+	PolicyStore               *policydb.Store
+	Authorizer                *policy.GrantAuthorizer
+	PolicyManager             *policy.Manager
+	SettingsStore             *settingsdb.Store
+	Settings                  *settings.Service
+	Audit                     *audit.Manager
+	Cache                     *CacheBundle
+	RateLimit                 *ratelimit.Engine
+	LoginThrottler            *ratelimit.LoginThrottler
+	IdentityStore             *identitydb.Store
+	Identity                  *modid.Service
+	OIDCStore                 *oidc.DBStore
+	OIDC                      *oidc.Service
+	PubKeyStore               *pubkeyauthdb.Store
+	PubKey                    *pubkeyauth.Service
+	APIKeyStore               *apikeydb.Store
+	APIKey                    *apikey.Service
+	Pipeline                  *secid.Pipeline
+	Events                    *EventBus
+	AllowLoopbackOIDC         bool
+	AllowInsecureLoopbackOIDC bool
 
 	hookMu           sync.RWMutex
 	ttlResolver      func(context.Context, string) modid.TTLPolicy
@@ -492,6 +494,8 @@ func Open(ctx context.Context, opts Options) (*Stack, error) {
 	stack.APIKeyStore = akStore
 	stack.APIKey = akSvc
 	stack.Pipeline = pipe
+	stack.AllowLoopbackOIDC = allowLoopback
+	stack.AllowInsecureLoopbackOIDC = opts.AllowInsecureLoopbackOIDCForDev
 
 	return stack, nil
 }

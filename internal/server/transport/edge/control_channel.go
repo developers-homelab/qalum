@@ -5,7 +5,6 @@ import (
 	"errors"
 	"log/slog"
 	"net/http"
-	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -13,6 +12,7 @@ import (
 	"github.com/coder/websocket"
 
 	"github.com/developers-homelab/qalum/internal/logging"
+	srverrors "github.com/developers-homelab/qalum/internal/server/errors"
 	accesscontracts "github.com/developers-homelab/qalum/internal/server/modules/access/contracts"
 	exposurecontracts "github.com/developers-homelab/qalum/internal/server/modules/exposure/contracts"
 	"github.com/developers-homelab/qalum/internal/server/trust"
@@ -57,35 +57,39 @@ func newControlChannelHandler(opts ControlChannelOptions) http.Handler {
 }
 
 func (h *controlChannelHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
-	ctx := logging.WithCorrelation(r.Context(), logging.NewCorrelationID())
-	r = r.WithContext(ctx)
+	ctx := r.Context()
 	rid := logging.CorrelationFrom(ctx)
+	if rid == "" {
+		rid = logging.NewCorrelationID()
+		ctx = logging.WithCorrelation(ctx, rid)
+		r = r.WithContext(ctx)
+	}
 	peer := h.resolvePeer(r)
 
 	// WS-002: authenticate strictly BEFORE WebSocket handshake.
 	tp, err := h.authenticate(ctx, r)
 	if err != nil {
-		w.Header().Set("X-Qalum-Request-Id", rid)
-		status, code := authFailureStatus(err)
-		http.Error(w, `{"error":"`+code+`","code":`+strconv.Itoa(status)+`}`, status)
+		status, code, msg := authFailureStatus(err)
+		srverrors.WriteJSON(w, r, status, code, msg)
 		if h.opts.Logger != nil {
 			h.opts.Logger.Info("control channel upgrade rejected",
 				"reason", "auth_failed", "error", err.Error(),
 				"status", status, "request_id", rid)
 		}
-		h.recordAudit(ctx, "", "", "auth_failure", map[string]any{
-			"source":     peer.Address,
-			"trusted":    peer.Trusted,
-			"request_id": rid,
-		})
+		if !errors.Is(err, accesscontracts.ErrUnavailable) {
+			h.recordAudit(ctx, "", "", "auth_failure", map[string]any{
+				"source":     peer.Address,
+				"trusted":    peer.Trusted,
+				"request_id": rid,
+			})
+		}
 		return
 	}
 
 	// WS-006: reject foreign Origin when present (absent Origin is CLI, WS-007).
 	if origin := r.Header.Get("Origin"); origin != "" {
 		if !originAllowed(origin, h.opts.AllowedOrigins) {
-			w.Header().Set("X-Qalum-Request-Id", rid)
-			http.Error(w, `{"error":"origin_not_allowed","code":403}`, http.StatusForbidden)
+			srverrors.WriteJSON(w, r, http.StatusForbidden, srverrors.ErrorCode("origin_not_allowed"), "origin not allowed")
 			return
 		}
 	}
@@ -242,14 +246,16 @@ func (h *controlChannelHandler) recordAudit(ctx context.Context, principalID, cr
 	}
 }
 
-func authFailureStatus(err error) (int, string) {
+func authFailureStatus(err error) (int, srverrors.ErrorCode, string) {
 	switch {
+	case errors.Is(err, accesscontracts.ErrUnavailable):
+		return http.StatusServiceUnavailable, srverrors.CodeUnavailable, ""
 	case errors.Is(err, accesscontracts.ErrChallengeReplay):
-		return http.StatusConflict, "challenge_expired"
+		return http.StatusConflict, srverrors.ErrorCode("challenge_expired"), "challenge unknown or already used"
 	case errors.Is(err, accesscontracts.ErrCredentialRevoked), errors.Is(err, accesscontracts.ErrAccountSuspended):
-		return http.StatusForbidden, "revoked"
+		return http.StatusForbidden, srverrors.ErrorCode("revoked"), "credential or account is no longer active"
 	default:
-		return http.StatusUnauthorized, "unauthorized"
+		return http.StatusUnauthorized, srverrors.CodeUnauthorized, ""
 	}
 }
 
