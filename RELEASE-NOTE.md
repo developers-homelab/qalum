@@ -1,3 +1,5 @@
+> **從 `v0.8.0` 升級注意**：`v0.9.0` 起 `qalum-server` 改採 panGOlin Framework 模組化架構與新版資料庫結構，**不支援直接掛載 `v0.8.0` 舊資料庫原地升級**。請先備份舊資料後以全新資料庫／Volume 啟動並重新建立初始管理員（詳見 `CHANGELOG.md`）。
+
 Qalum 的客戶端 CLI（`qalum`）、它的 plugin（`qalum-compose`、Qalum Desktop）與 server（`qalum-server`）版本全部相同，為檔名中的 `<版本>`。各版變更見 repo 的 `CHANGELOG.md`；用法見 `docs/cli/README.md`、`docs/server/README.md` 與 `desktop/README.md`。
 
 server 以容器部署時使用 GitHub Container Registry 映像：

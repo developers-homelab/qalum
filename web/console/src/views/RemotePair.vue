@@ -131,10 +131,25 @@ async function refused(e: unknown) {
       reauthRequired.value = true
       return
     }
-    // Run out, or cancelled after too many wrong codes: final.
+    // Run out, revoked, or cancelled after too many wrong codes: final.
     if (e.status === 410) {
       password.value = ''
-      if (pairing.value) pairing.value = { ...pairing.value, status: 'expired' }
+      if (pairing.value) {
+        pairing.value = { ...pairing.value, status: e.code === 'pairing_revoked' ? 'revoked' : 'expired' }
+      }
+      return
+    }
+    // Already confirmed (e.g. in another tab): refresh the pairing or show it
+    // as active instead of leaving a conflict error over the form.
+    if (e.status === 409) {
+      code.value = ''
+      password.value = ''
+      try {
+        const latest = (await api.remotePairing(deviceId.value)).pairing
+        pairing.value = latest.status === 'pending' ? { ...latest, status: 'active' } : latest
+      } catch {
+        if (pairing.value) pairing.value = { ...pairing.value, status: 'active' }
+      }
       return
     }
     if (e.status === 404) {

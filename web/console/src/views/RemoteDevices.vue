@@ -100,7 +100,8 @@ const labelId = (d: RemoteDevice, c: RemoteConnection) => `remote-${d.id}-${c.id
 // RM-003: opening and closing is remote:use's; an account with remote:enable
 // alone sees its devices and can revoke them, but not operate them.
 const mayOperate = computed(() => hasPermission('remote:use'))
-const mayAct = (d: RemoteDevice) => mayOperate.value && d.status === 'active' && d.online && d.synced
+const deviceReady = (d: RemoteDevice) => d.status === 'active' && d.online && d.synced
+const mayAct = (d: RemoteDevice) => mayOperate.value && deviceReady(d)
 
 /** webAddress is a public URL as a link target, or "" when it is not an
  * http(s) URL. The value comes from the device's report, so anything else --
@@ -282,7 +283,7 @@ const deviceBusy = (d: RemoteDevice) => [...busy.value].some((k) => k === d.id |
 const mayConfigure = computed(() => hasPermission('remote:configure'))
 /** The device takes a create, update or delete from here: the account holds
  * remote:configure, and the device is there and has its switch on. */
-const mayChange = (d: RemoteDevice) => mayConfigure.value && mayAct(d) && !!d.manage_connections
+const mayChange = (d: RemoteDevice) => mayConfigure.value && deviceReady(d) && !!d.manage_connections
 /** Only a connection of the user config, which carries its settings, is
  * changed from here. */
 const editable = (c: RemoteConnection) => c.scope === 'global' && !!c.settings
@@ -519,7 +520,7 @@ onUnmounted(() => {
             dismissible
             @dismiss="dismissDeviceResult(d.id)"
           />
-          <template v-if="mayConfigure && mayAct(d)">
+          <template v-if="mayConfigure && deviceReady(d)">
             <div v-if="d.manage_connections" class="device__manage">
               <button
                 :disabled="deviceBusy(d) || (editing?.device === d.id && !editing?.connection)"

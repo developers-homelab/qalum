@@ -28,10 +28,10 @@ go build -o bin/cli-plugins/qalum-compose ./cmd/qalum-compose
 
 # 2. 建置內嵌 Web 主控台的 qalum-server
 cd web/console && npm ci && npm run build
-cd ../.. && go build -ldflags "-X main.version=v0.8.0" -o bin/qalum-server ./cmd/qalum-server
+cd ../.. && go build -ldflags "-X main.version=v0.9.0" -o bin/qalum-server ./cmd/qalum-server
 
 # 3. 從原始碼建置 Docker 映像（內含 Node 前端階段與 CN-072 驗收測試）
-docker build -f deployments/docker/Dockerfile --build-arg VERSION=0.8.0 -t qalum-server:0.8.0 .
+docker build -f deployments/docker/Dockerfile --build-arg VERSION=0.9.0 -t qalum-server:0.9.0 .
 ```
 
 ```powershell title="建置與封裝 Qalum Desktop（Windows / 跨平台六種 RID）"
@@ -46,9 +46,9 @@ dotnet test desktop/Qalum.Desktop.slnx
 # Linux
 sha256sum -c --ignore-missing SHA256SUMS
 # macOS
-shasum -a 256 qalum-0.8.0-darwin-arm64
+shasum -a 256 qalum-0.9.0-darwin-arm64
 # Windows PowerShell
-Get-FileHash qalum-0.8.0-windows-x64.exe -Algorithm SHA256
+Get-FileHash qalum-0.9.0-windows-x64.exe -Algorithm SHA256
 ```
 
 ---

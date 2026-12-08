@@ -19,14 +19,14 @@ ghcr.io/developers-homelab/qalum-server:<バージョンタグ>
 - **アーキテクチャ自動対応**：同じタグで `linux/amd64`（一般的な x86 サーバー）と `linux/arm64`（AWS Graviton、Raspberry Pi、Apple Silicon）の両方に対応しており、Docker が環境に合ったものを自動で取得します。
 - **軽量構成**：`alpine:3.20` ベースで、中身は `qalum-server`・`seedadmin`・CA 証明書・`wget` のみ。余計なビルドツールは入っていません。
 - **タグの選び方**：
-  - 本番環境ではバージョンを固定することをおすすめします。たとえば **`0.8`**（`0.8.0` に対応）やパッチ指定の **`0.8.1`** などです。
-  - プレリリース版を試したい場合は **`0.9.0-beta.1`** のようなタグを使います。
+  - 本番環境ではバージョンを固定することをおすすめします。たとえば **`0.9`**（`0.9.0` に対応）やパッチ指定の **`0.9.1`** などです。
+  - プレリリース版を試したい場合は **`0.10.0-beta.1`** のようなタグを使います。
 
 まずはイメージを取得して、問題なく動くか確認しましょう。
 
 ```bash
-docker pull ghcr.io/developers-homelab/qalum-server:0.8
-docker run --rm ghcr.io/developers-homelab/qalum-server:0.8 -version
+docker pull ghcr.io/developers-homelab/qalum-server:0.9
+docker run --rm ghcr.io/developers-homelab/qalum-server:0.9 -version
 ```
 
 ---
@@ -40,7 +40,7 @@ name: qalum-demo
 
 services:
   qalum-server:
-    image: ghcr.io/developers-homelab/qalum-server:0.8
+    image: ghcr.io/developers-homelab/qalum-server:0.9
     restart: unless-stopped
     ports:
       - "127.0.0.1:18080:18080"
@@ -155,7 +155,7 @@ services:
       retries: 15
 
   qalum-server:
-    image: ghcr.io/developers-homelab/qalum-server:0.8
+    image: ghcr.io/developers-homelab/qalum-server:0.9
     restart: unless-stopped
     depends_on:
       postgres:

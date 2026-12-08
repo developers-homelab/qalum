@@ -25,7 +25,7 @@ import Settings from './views/Settings.vue'
 export const router = createRouter({
   history: createWebHistory('/console/'),
   routes: [
-    { path: '/', redirect: '/mine' },
+    { path: '/', redirect: (to) => ({ path: '/mine', hash: to.hash }) },
     { path: '/mine', name: 'mine', component: MyTunnels },
     // AUTH-023: where the URL `qalum login` printed lands. Reachable by
     // every account, because approving your own machine is not an
@@ -55,9 +55,9 @@ export const router = createRouter({
       name: 'access',
       component: Access,
       meta: { permission: ACCESS_ENTRY, section: 'uiSectionAccess' },
-      beforeEnter: () => {
+      beforeEnter: (to) => {
         const first = accessTabs()[0]
-        return first ? { name: first.route, replace: true } : { path: '/mine', replace: true }
+        return first ? { name: first.route, hash: to.hash, replace: true } : { path: '/mine', hash: to.hash, replace: true }
       },
     },
     ...ACCESS_TABS.map((tab) => ({
@@ -74,18 +74,18 @@ export const router = createRouter({
     // personal settings, so the route carries no permission; each system page
     // appears to whoever holds the permission that manages it, and the server
     // decides.
-    { path: '/settings', redirect: { name: 'settings', params: { scope: 'personal', page: 'security' } } },
+    { path: '/settings', redirect: (to) => ({ name: 'settings', params: { scope: 'personal', page: 'security' }, hash: to.hash }) },
     { path: '/settings/:scope/:page?', name: 'settings', component: Settings, meta: { section: 'uiSectionSettings' } },
     // The sign-in providers are a page of the system settings now.
-    { path: '/oidc', redirect: { name: 'settings', params: { scope: 'system', page: 'oidc' } } },
+    { path: '/oidc', redirect: (to) => ({ name: 'settings', params: { scope: 'system', page: 'oidc' }, hash: to.hash }) },
     { path: '/connections', name: 'connections', component: Connections, meta: { permission: 'tunnels:read.any' } },
     { path: '/sessions', name: 'sessions', component: Sessions, meta: { permission: 'tunnels:read.any' } },
     { path: '/audit', name: 'audit', component: Audit, meta: { permission: 'audit:read' } },
     // RM-060..RM-062: the owner's paired devices and the connections they
     // allow.
-    // RM-060: remote:enable pairs and keeps the channel, remote:use operates;
-    // either one lists the account's devices.
-    { path: '/remote', name: 'remote', component: RemoteDevices, meta: { permission: ['remote:enable', 'remote:use'] } },
+    // RM-060: remote:enable pairs and keeps the channel, remote:use operates,
+    // remote:configure manages connections; any one lists the account's devices.
+    { path: '/remote', name: 'remote', component: RemoteDevices, meta: { permission: ['remote:enable', 'remote:use', 'remote:configure'] } },
     // RM-011: the confirm_url `qalum remote on` prints. Like the device
     // approval it is a deep link that has to survive a sign-in, so it carries
     // no route permission: the guard would bounce a visitor who is not signed
@@ -95,7 +95,7 @@ export const router = createRouter({
     { path: '/admin/remote', name: 'remote-admin', component: RemoteAccess, meta: { permission: 'remote:manage' } },
     // An unknown path inside the app is the app's own not-found, not the
     // server's: the server cannot tell a mistyped route from a deep link.
-    { path: '/:pathMatch(.*)*', redirect: '/mine' },
+    { path: '/:pathMatch(.*)*', redirect: (to) => ({ path: '/mine', hash: to.hash }) },
   ],
 })
 
@@ -119,7 +119,7 @@ router.beforeEach(async (to) => {
   }
   const holds = (need: string | string[]) => (Array.isArray(need) ? need : [need]).some((p) => permissions.value.includes(p))
   if (needs.every(holds)) return true
-  return { path: '/mine' }
+  return { path: '/mine', hash: to.hash }
 })
 
 // Focus follows the navigation.

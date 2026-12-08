@@ -24,7 +24,7 @@ import (
 
 // version is set by the release build (-X main.version=v<version>); the CLI
 // and its plugins share one version.
-var version = "v0.8.0"
+var version = "v0.9.0"
 
 func main() {
 	// Ctrl-C ends an attached `up` by closing its stream, which is what tells

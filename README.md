@@ -1,3 +1,17 @@
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="design/logos/qalum-logo-night.webp">
+    <source media="(prefers-color-scheme: light)" srcset="design/logos/qalum-logo-day.webp">
+    <img alt="Qalum" src="design/logos/qalum-logo-day.webp" width="560">
+  </picture>
+</p>
+
+<p align="center">
+  <a href="https://github.com/pangolin-framework/pangolin">
+    <img alt="Built with panGOlin" src="https://img.shields.io/badge/built%20with-panGOlin-355f7f">
+  </a>
+</p>
+
 # Qalum
 
 > **Qalum**（布農語：台灣穿山甲）是將本地開發伺服器安全公開到網際網路的開源反向通道（reverse tunnel）。

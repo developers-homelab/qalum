@@ -64,7 +64,7 @@ services:
       - acme:/acme
 
   qalum-server:
-    image: ghcr.io/developers-homelab/qalum-server:0.8
+    image: ghcr.io/developers-homelab/qalum-server:0.9
     labels:
       - traefik.enable=true
       # 注意：Traefik v3 は Go の正規表現で書きます。旧 v2 の {name:...} 記法はエラーにならず無言で一致しなくなります

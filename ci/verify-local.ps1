@@ -41,7 +41,7 @@ function Invoke-Checked([string]$FilePath, [string[]]$Arguments) {
 }
 
 function Clear-ConsoleDist {
-    $distDir = Join-Path $repoRoot 'internal/console/assets/dist'
+    $distDir = Join-Path $repoRoot 'internal/server/transport/console/assets/dist'
     if (Test-Path -LiteralPath $distDir) {
         Get-ChildItem -LiteralPath $distDir -Force | Where-Object { $_.Name -ne '.gitkeep' } | Remove-Item -Recurse -Force
     }
@@ -138,7 +138,7 @@ try {
     }
     $env:QALUM_RELEASE = '1'
     try {
-        Invoke-Checked 'go' @('test', '-count=1', './internal/console/assets/')
+        Invoke-Checked 'go' @('test', '-count=1', './internal/server/transport/console/assets/')
     } finally {
         Remove-Item Env:QALUM_RELEASE -ErrorAction SilentlyContinue
         Clear-ConsoleDist

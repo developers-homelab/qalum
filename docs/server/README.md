@@ -296,7 +296,7 @@ docker compose --profile mysql up -d
 QALUM_TEST_POSTGRES_URL="postgres://qalum:qalum@127.0.0.1:25432/qalum?sslmode=disable" \
 QALUM_TEST_REDIS_URL="redis://:qalumredis@127.0.0.1:26379/1" \
 QALUM_TEST_MYSQL_URL="mysql://root:qalumroot@127.0.0.1:23306/qalum" \
-go test -count=1 -tags integration ./internal/db/... ./internal/cache/... ./internal/identity/redisstore/...
+go test -count=1 -tags integration ./internal/server/... ./tests/servercontract/...
 ```
 
 ## 設定
@@ -428,8 +428,7 @@ Tunnel Domain 不可以和 Control Host 相同，重複的 domain 也不行—�
   migration 可重複執行，版本號最後才寫入，不需要手動清理。
 - MySQL 連線字串可帶 `?tls=true`、`?tls=skip-verify` 等，其餘查詢參數交給驅動。
 - 既有的 SQLite 資料**不會**自動搬進 PostgreSQL 或 MySQL：換資料庫等於從空的開始。
-- 稽核表的 append-only（AUD-010）由程式強制，資料庫不再有 trigger；PostgreSQL 與 MySQL 上建議讓應用
-  程式使用的角色對 `audit_event` 只有 `INSERT` 與 `SELECT` 權限（保留的 retention 要刪除時另外處理）。
+- 稽核表的 append-only（AUD-010）由程式與 panGOlin 稽核模組強制；PostgreSQL 與 MySQL 上建議限制應用程式帳號對稽核資料表僅能新增與查詢（保留期滿的 retention 刪除再另行處理）。
 
 **cache**
 
@@ -761,9 +760,7 @@ identity:
 - 這只管**新帳號**。已綁定的身分、綁定到既有帳號、`allowedClaims`／`allowedGroups` 都不受影響，
   後兩者每次登入照樣檢查。
 
-資料庫 schema 升為 **13**（`oidc_provider` 加一欄 `registration`，預設空字串）。**升級後不能直接
-換回舊版 binary**：舊版看到比自己新的 schema 版本會拒絕啟動（`ID-019`）；要回滾請還原升級前的
-資料庫備份。
+升級前請先備份資料庫；**升級後不能直接換回舊版 binary**，要回滾請還原升級前的資料庫備份。
 
 OIDC 的 redirect URL 由 server 從 `control.host` 組出來（`https://<control.host>/v1/console/auth/oidc/callback`），
 不必設定；舊設定檔裡的 `redirectURL` 會被忽略，啟動時印一行警告提醒刪掉。只有瀏覽器會走到這裡；
@@ -783,8 +780,8 @@ provider 可以從兩個地方來，console 的「登入供應商」頁（需要
   同 ID 的 provider；若是先建了、之後設定檔才加同 ID，console 那一筆標為未使用，登入走設定檔的。
 - 在 console 建立後，`id` 與 `issuer` 不能再改。已綁定的外部身分以 `(issuer, subject)` 為鍵，
   換 issuer 等於另一個 provider；要換就刪掉重建（用相同 issuer 重建，既有綁定會接回來）。
-- client secret 以 AES-256-GCM 加密後存入 `oidc_provider` 資料表，API 與稽核紀錄都不會回傳
-  或記錄它，只告知「有沒有設定」。加密金鑰存在同一個資料庫的 `server_secret`，所以這是
+- client secret 以加密形式存入資料庫，API 與稽核紀錄都不會回傳
+  或記錄它，只告知「有沒有設定」。由於金鑰環同樣保存在資料庫內，這是
   避免 secret 在備份或一般查詢中明文外露，**不能防住拿到整個資料庫檔案的人**。要求更高的部署，
   請在設定檔定義 provider，secret 從環境變數注入。
 - 為免把自己鎖在門外：密碼登入（`identity.localAccounts`）關閉、而且沒有其他使用中的
@@ -1062,9 +1059,10 @@ CPU profile 與 trace 會吃 CPU，任何能連到這個埠的人都能觸發。
 
 只活幾分鐘的登入狀態不在資料庫裡，見上方的 `cache.url`。
 
-升級前先備份：schema 只往前走，舊版 binary 會拒絕新版 schema 的資料庫，回滾 binary 時要
-一起還原備份。舊版也不認得新版才有的設定 key，會以狀態碼 2 結束：例如換回 0.5.0 前，要先從設定檔與環境變數
-拿掉 0.6.0 的 `audit.archive`。
+> **`v0.8.0` → `v0.9.0` 重大變更**：`v0.9.0` 起 `qalum-server` 改採 panGOlin Framework 模組化架構與新版資料庫結構，**無法直接掛載 `v0.8.0` 舊資料庫原地升級**。從 `v0.8.0` 升級時，請先備份舊資料庫，再以全新資料庫或 Volume 啟動 `v0.9.0` 並透過 `seed` 重新建立初始管理員（既有 CLI／Desktop 可繼續相容，只需重新執行 `qalum login`）。
+
+升級前先備份：schema 只往前走，舊版 binary 無法直接沿用新版 schema 的資料庫，回滾 binary 時要
+一起還原備份。舊版也不認得新版才有的設定 key，會以狀態碼 2 結束。
 
 `audit.retention` 決定稽核記錄保留多久，預設 365 天，到期後在 server 啟動時移出資料庫；要永久保留要明確設成 `0`。
 設定 `audit.archive.dir` 後，到期的記錄會先封存成 JSON Lines 再移出，封存目錄要和資料庫一起備份。
@@ -1084,7 +1082,7 @@ Console 前端（Vue 3 + Vite）的建置產物是直接編進 binary 的，沒�
 ```bash
 cd web/console
 npm ci
-npm run build            # 產物寫進 internal/console/assets/dist
+npm run build            # 產物寫進 internal/server/transport/console/assets/dist
 cd ../.. && go build ./cmd/qalum-server
 ```
 
@@ -1093,7 +1091,7 @@ cd ../.. && go build ./cmd/qalum-server
 而不是 console，所以：
 
 - server 啟動時會用 WARN 說出來；
-- release 檢查會擋：`QALUM_RELEASE=1 go test ./internal/console/assets/` 在沒有真正
+- release 檢查會擋：`QALUM_RELEASE=1 go test ./internal/server/transport/console/assets/` 在沒有真正
   建置產物時會失敗。`deployments/docker/Dockerfile` 的 builder 階段就跑這一行，所以
   映像不可能帶著空 console 出去。
 

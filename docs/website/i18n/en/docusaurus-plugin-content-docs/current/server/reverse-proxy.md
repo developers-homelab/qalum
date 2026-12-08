@@ -64,7 +64,7 @@ services:
       - acme:/acme
 
   qalum-server:
-    image: ghcr.io/developers-homelab/qalum-server:0.8
+    image: ghcr.io/developers-homelab/qalum-server:0.9
     labels:
       - traefik.enable=true
       # Note: Traefik v3 uses Go regexp; legacy v2 {name:...} syntax silently fails to match

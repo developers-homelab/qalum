@@ -160,7 +160,7 @@ function HomeContent(): React.ReactElement {
           <div className={styles.heroGrid}>
             <div className={styles.heroCopy}>
               <div className={styles.eyebrow}>
-                <span className={styles.versionBadge}>v0.8</span>
+                <span className={styles.versionBadge}>v0.9</span>
                 <Translate id="homepage.eyebrow">
                   布農語：台灣穿山甲 · 開源反向通道
                 </Translate>

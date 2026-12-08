@@ -52,7 +52,7 @@ const { loading, refreshing, loaded, stale, error, run } = useRequestState()
 const mayWrite = computed(() => hasPermission('settings:write'))
 const activeCount = computed(() => providers.value.filter((p) => p.active).length)
 const editingExisting = computed(() => editing.value !== null && editing.value !== 'new')
-const current = computed(() => providers.value.find((p) => p.id === editing.value))
+const current = computed(() => providers.value.find((p) => p.source === 'ui' && p.id === editing.value))
 
 function blank(): Form {
   return { id: '', display_name: '', issuer: '', client_id: '', client_secret: '', enabled: true,
@@ -83,7 +83,7 @@ async function load() {
       const body = await api.listOidcProviders({ cursor })
       first.body ??= body
       return { items: body.providers, next: body.next_cursor }
-    }, (p) => p.id)
+    }, (p) => `${p.source}:${p.id}`)
     if (first.body) {
       redirectUrl.value = first.body.redirect_url
       localAccounts.value = first.body.local_accounts
@@ -118,15 +118,18 @@ function startNew() {
 
 function startEdit(p: OidcProvider) {
   if (!p.editable) return
+  const scopes = p.scopes ?? []
+  const allowedGroups = p.allowed_groups ?? []
+  const adminGroups = p.admin_groups ?? []
   form.value = {
     id: p.id, display_name: p.display_name, issuer: p.issuer,
     client_id: p.client_id, client_secret: '', enabled: p.enabled,
-    scopes: p.scopes.length ? p.scopes.join(' ') : DEFAULT_SCOPES, ca_pem: p.ca_pem ?? '',
-    insecure_skip_verify: p.insecure_skip_verify, groups_claim: p.groups_claim,
-    allowed_groups: p.allowed_groups.join('\n'), admin_groups: p.admin_groups.join('\n'),
-    registration: p.registration,
+    scopes: scopes.length ? scopes.join(' ') : DEFAULT_SCOPES, ca_pem: p.ca_pem ?? '',
+    insecure_skip_verify: p.insecure_skip_verify, groups_claim: p.groups_claim ?? '',
+    allowed_groups: allowedGroups.join('\n'), admin_groups: adminGroups.join('\n'),
+    registration: p.registration ?? '',
   }
-  accessOpen.value = p.scopes.length > 0 || !!p.groups_claim || p.allowed_groups.length > 0 || p.admin_groups.length > 0
+  accessOpen.value = scopes.length > 0 || !!p.groups_claim || allowedGroups.length > 0 || adminGroups.length > 0
   tlsOpen.value = !!p.ca_pem || p.insecure_skip_verify
   editing.value = p.id
 }
@@ -138,7 +141,7 @@ function stateOf(p: OidcProvider): string {
 
 function optional(f: Form) {
   return {
-    scopes: f.scopes, ca_pem: f.ca_pem, insecure_skip_verify: f.insecure_skip_verify,
+    scopes: f.scopes, ca_pem: f.insecure_skip_verify ? '' : f.ca_pem, insecure_skip_verify: f.insecure_skip_verify,
     groups_claim: f.groups_claim, allowed_groups: lines(f.allowed_groups), admin_groups: lines(f.admin_groups),
     registration: f.registration,
   }
@@ -320,7 +323,7 @@ onMounted(load)
           </tr>
         </thead>
         <tbody>
-          <tr v-for="p in providers" :key="p.id">
+          <tr v-for="p in providers" :key="`${p.source}:${p.id}`">
             <th scope="row" class="oidc-name">
               {{ p.display_name || p.id }}
               <span class="cell-sub id">{{ p.id }}</span>

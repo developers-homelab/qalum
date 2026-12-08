@@ -64,7 +64,7 @@ services:
       - acme:/acme
 
   qalum-server:
-    image: ghcr.io/developers-homelab/qalum-server:0.8
+    image: ghcr.io/developers-homelab/qalum-server:0.9
     labels:
       - traefik.enable=true
       # 注意：Traefik v3 要寫 Go regexp，舊版 v2 的 {name:...} 語法會靜默配對失敗

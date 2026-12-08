@@ -7,7 +7,7 @@
 #   cli     qalum          ./cmd/qalum
 #   compose qalum-compose  ./cmd/qalum-compose, the compose plugin (ST-032); the installers put it in the
 #                          cli-plugins directory next to the CLI
-#   server  qalum-server   ./cmd/qalum-server, with the console that is in internal/console/assets/dist (the
+#   server  qalum-server   ./cmd/qalum-server, with the console that is in internal/server/transport/console/assets/dist (the
 #                          pipeline builds it and runs the release check first, CN-072)
 # for linux-x64, linux-arm64, darwin-x64, darwin-arm64, windows-x64 and windows-arm64. Every build is CGO_ENABLED=0,
 # so Go cross-compiles them all here and the Linux files are static (no musl or glibc variant).

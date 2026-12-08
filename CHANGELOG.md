@@ -2,6 +2,21 @@
 
 All notable changes to **Qalum** will be documented in this file.
 
+## [0.9.0] - 2026-12-08
+
+### Breaking Changes
+- **Server database schema reset (`v0.8.0` → `v0.9.0`)**: `qalum-server` now uses the **panGOlin Framework** (`v0.7.0`) SQL migration engine and identity/session schema instead of the legacy Ent/Atlas schema. Existing `v0.8.0` SQLite, PostgreSQL, and MySQL databases **cannot** be migrated in place; deploy `v0.9.0` against a fresh database/volume and re-seed the initial administrator (existing CLI/Desktop binaries remain wire-compatible and only require re-running `qalum login` after re-seeding).
+
+### Added
+- Automatic light/dark GitHub README logo banner (`design/logos/qalum-logo-day.webp` & `design/logos/qalum-logo-night.webp`) and `Built with panGOlin` badge.
+
+### Changed
+- Refactored `qalum-server` and `cmd/seedadmin` onto the modular **panGOlin Framework** (`github.com/pangolin-framework/pangolin v0.7.0`, `modules/identity/oidc`, `platform/cache/redis`) across bounded server modules (`foundation`, `access`, `identity`, `tunnels`, `remote`, `audit`, `transport`), preserving all external HTTP, WebSocket, and IPC contracts (`14/14` black-box server contract tests passing) as well as the `pthk_` API key prefix.
+- Updated `docs/server/README.md` and the trilingual Docusaurus user manual (`zh-Hant`, `en`, `ja`) for `v0.9.0`, including `v0.8.0` → `v0.9.0` upgrade guidance.
+
+### Removed
+- Removed Ent, Atlas, and pre-panGOlin legacy server persistence/authentication packages.
+
 ## [0.8.0] - 2026-12-06
 
 ### Added

@@ -97,7 +97,7 @@ jobs:
           npm run build
 
       - name: Verify embedded console (CN-072)
-        run: QALUM_RELEASE=1 go test -count=1 ./internal/console/assets/
+        run: QALUM_RELEASE=1 go test -count=1 ./internal/server/transport/console/assets/
 
       - name: Build Go release binaries
         env:

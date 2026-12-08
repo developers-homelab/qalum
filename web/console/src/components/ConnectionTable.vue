@@ -10,7 +10,7 @@
 import type { Connection } from '../api'
 import { bytes, duration } from '../format'
 import { t } from '../i18n'
-import { hasPermission } from '../requestState'
+import { can } from '../session'
 import TunnelAddress from './TunnelAddress.vue'
 
 const props = defineProps<{
@@ -26,7 +26,7 @@ const props = defineProps<{
 defineEmits<{ close: [conn: Connection] }>()
 
 const isBusy = (id: string) => typeof props.busy === 'string' ? props.busy === id : props.busy?.has(id) === true
-const mayClose = () => !props.readonly && hasPermission(props.showOwner ? 'tunnels:close.any' : 'tunnels:close')
+const mayClose = () => !props.readonly && can(props.showOwner ? 'tunnels:close.any' : 'tunnels:close')
 </script>
 
 <template>

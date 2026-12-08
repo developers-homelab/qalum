@@ -13,7 +13,8 @@ import { msg, t } from '../i18n'
 import type { Deferred } from '../i18n'
 import { appendPage, readPages } from '../paging'
 import { confirmedAt, useLive } from '../live'
-import { hasPermission, requestError, useRequestState } from '../requestState'
+import { requestError, useRequestState } from '../requestState'
+import { can } from '../session'
 
 const connections = ref<Connection[]>([])
 const closedIds = new Set<string>()
@@ -69,7 +70,7 @@ async function loadMore() {
 }
 
 async function closeConnection(conn: Connection) {
-  if (refreshing.value || busy.value.has(conn.session_id) || !hasPermission('tunnels:close')) return
+  if (refreshing.value || busy.value.has(conn.session_id) || !can('tunnels:close')) return
   const host = conn.public_host || conn.prefix
   busy.value.add(conn.session_id)
   try {

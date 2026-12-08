@@ -155,9 +155,11 @@ test('an SSO sign-in started on the approval page asks to come back to it', asyn
 })
 
 test('a first SSO sign-in goes on to the page it started from once the account is made', async ({ page }) => {
-  await mockConsole(page, { signedIn: false })
-  await page.route('**/v1/console/auth/oidc/create', (route) =>
-    route.fulfill({ json: { status: 'created', principal: { id: 'person-1' }, return_to: '/devices/approve?handle=pending-device-1' } }))
+  const state = await mockConsole(page, { signedIn: false })
+  await page.route('**/v1/console/auth/oidc/create', (route) => {
+    state.signedIn = true
+    return route.fulfill({ json: { status: 'created', principal: { id: 'person-1' }, return_to: '/devices/approve?handle=pending-device-1' } })
+  })
   await page.goto('/console/link')
   await page.getByRole('button', { name: 'Create an account', exact: true }).click()
   await expect(page).toHaveURL(/\/console\/devices\/approve\?handle=pending-device-1$/)

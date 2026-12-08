@@ -177,20 +177,6 @@ async function remove() {
   } catch (e) { report(requestError(e), 'error') }
   finally { busy.value = null }
 }
-// Without roles:assign, users:write still makes and unmakes administrators
-// (the is_admin flag). With it, the role list below says the same, and two
-// controls for one thing would disagree mid-change.
-async function setAdmin(isAdmin: boolean) {
-  const u = user.value
-  if (!u || busy.value || !may.write) return
-  busy.value = 'admin'
-  try {
-    await api.patchUser(u.id, { is_admin: isAdmin })
-    if (isSelf.value) await loadSession()
-    await refreshAll()
-  } catch (e) { report(requestError(e), 'error') }
-  finally { busy.value = null }
-}
 
 // --- edit (users:write) ---
 const editing = ref(false)
@@ -300,8 +286,8 @@ async function loadGrants() {
     grants.value = (await api.getGrants('user', props.id)).permissions
   } catch (e) { report(requestError(e), 'error') }
 }
-const direct = (g: GrantInfo) => g.granted_by.some((b) => b.provider === 'user')
-const viaRoles = (g: GrantInfo) => g.granted_by.filter((b) => b.provider === 'role').map((b) => roleName(b.key)).join('、')
+const direct = (g: GrantInfo) => (g.granted_by ?? []).some((b) => b.provider === 'user')
+const viaRoles = (g: GrantInfo) => (g.granted_by ?? []).filter((b) => b.provider === 'role').map((b) => roleName(b.key)).join('、')
 
 async function toggleDirect(g: GrantInfo, event: Event) {
   const box = event.target as HTMLInputElement
@@ -312,7 +298,7 @@ async function toggleDirect(g: GrantInfo, event: Event) {
   const holdsDirect = (name: string) => list.some((x) => x.name === name && direct(x))
   busy.value = 'grants'
   try {
-    grants.value = (await api.setGrants('user', u.id, familyChanges(props.permissions, holdsDirect, g.name, !direct(g)))).permissions
+    grants.value = (await api.setGrants('user', u.id, familyChanges(list, holdsDirect, g.name, !direct(g)))).permissions
     report(msg(direct(g) ? 'grantsRevoked' : 'grantsGranted', { permission: permissionName(g.name), name: nameOf(u) }))
     if (isSelf.value) await loadSession()
   } catch (e) { report(requestError(e), 'error') }
@@ -376,10 +362,6 @@ onMounted(async () => {
       <div class="actions who__actions">
         <button v-if="may.write" type="button" :disabled="!!busy" :aria-expanded="editing" aria-controls="user-edit"
           @click="editing ? closeEdit() : openEdit()">{{ editing ? t('userEditClose') : t('userEdit') }}</button>
-        <template v-if="may.write && !may.assign && !pending">
-          <button v-if="!api.isAdmin(user)" type="button" :disabled="!!busy" @click="setAdmin(true)">{{ t('promote') }}</button>
-          <button v-else type="button" :disabled="!!busy" @click="setAdmin(false)">{{ t('demote') }}</button>
-        </template>
         <template v-if="may.suspend && !pending">
           <button v-if="user.status === 'active'" type="button" :disabled="!!busy" @click="suspend">{{ t('suspend') }}</button>
           <button v-else type="button" :disabled="!!busy" @click="resume">{{ t('resume') }}</button>

@@ -37,18 +37,15 @@ var unitTestForbiddenCalls = map[string]map[string]bool{
 	"os":           names("StartProcess", "Executable"),
 	"os/signal":    names("Notify"),
 
-	"github.com/developers-homelab/qalum/internal/db":         names("Open", "OpenEnt", "OpenLegacy", "OpenURL"),
-	"github.com/developers-homelab/qalum/internal/cli/daemon": names("Connect", "ConnectOrSpawn", "Spawn"),
-	"github.com/developers-homelab/qalum/internal/cli/client": names("DialAndRun", "Dial"),
+	"github.com/developers-homelab/qalum/internal/server/foundation": names("Open", "OpenDatabase", "OpenSQLiteFile", "OpenDatabaseURL"),
+	"github.com/developers-homelab/qalum/internal/server":            names("NewApp", "SeedAdminOffline"),
+	"github.com/developers-homelab/qalum/internal/cli/daemon":        names("Connect", "ConnectOrSpawn", "Spawn"),
+	"github.com/developers-homelab/qalum/internal/cli/client":        names("DialAndRun", "Dial"),
 }
 
 // Packages whose every use is a boundary.
 var unitTestForbiddenPackages = names(
 	"os/exec",
-	"github.com/developers-homelab/qalum/internal/db/dbtest",
-	"github.com/developers-homelab/qalum/internal/identity/sqlitestore",
-	"github.com/developers-homelab/qalum/internal/identity/redisstore",
-	"github.com/developers-homelab/qalum/internal/bootstrap",
 	"github.com/redis/go-redis/v9",
 	"github.com/coder/websocket",
 	"github.com/Microsoft/go-winio",
@@ -56,12 +53,11 @@ var unitTestForbiddenPackages = names(
 
 // Same-package calls that do the same, by the package they are called in.
 var unitTestForbiddenLocalCalls = map[string]map[string]bool{
-	"db":        names("Open", "OpenEnt", "OpenLegacy", "OpenURL"),
-	"bootstrap": names("Wire", "WireResolved"),
-	"daemon":    names("Spawn", "listenIPC", "dialIPC", "startDaemon", "Connect", "ConnectOrSpawn"),
-	"commands":  names("withRunningDaemon"),
-	"server":    names("startServer"),
-	"main":      names("run"),
+	"foundation": names("Open", "OpenDatabase", "OpenSQLiteFile", "OpenDatabaseURL"),
+	"daemon":     names("Spawn", "listenIPC", "dialIPC", "startDaemon", "Connect", "ConnectOrSpawn"),
+	"commands":   names("withRunningDaemon"),
+	"server":     names("NewApp", "SeedAdminOffline"),
+	"main":       names("run"),
 }
 
 // Methods that run a server or a daemon: d.Run(ctx), srv.Serve(ln). t.Run is a

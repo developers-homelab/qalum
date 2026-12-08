@@ -32,12 +32,8 @@ var roleNames = map[string]bool{"admin": true, "user": true}
 // authzExempt lists the files allowed to mention a role name, with the reason.
 // Everything else must go through a permission.
 var authzExempt = map[string]string{
-	// Declares the constants and the RoleStore contract.
-	"internal/identity/authz.go": "defines the roles",
-	// Reconciles principal_role with the legacy is_admin column, and seeds
-	// grants. It assigns roles; it does not authorise with them.
-	"internal/identity/sqlitestore/store.go": "grants roles",
-	"internal/identity/sqlitestore/rbac.go":  "persists roles",
+	// Declares the built-in static role constants and seeds built-in roles.
+	"internal/server/foundation/permissions.go": "defines and seeds built-in roles",
 	// Seeds the first administrator (AUTH-080). Granting a role is the point.
 	"cmd/seedadmin/main.go": "seeds the first administrator",
 }
@@ -127,16 +123,7 @@ func TestNoProductionCodeReadsTheAdminFlagForAuthorisation(t *testing.T) {
 // adminFlagAllowed lists the places allowed to touch the flag, and why. Each
 // is a writer or a carrier, never a gate.
 var adminFlagAllowed = map[string]bool{
-	"internal/identity/principal.go":         true, // the struct field
-	"internal/identity/provisioning.go":      true, // sets it on creation
-	"internal/identity/bootstrap.go":         true, // sets it on the first admin
-	"internal/identity/oidc_auth.go":         true, // sets it from a claim
-	"internal/identity/sqlitestore/store.go": true, // reads and writes the column
-	"internal/console/handler.go":            true, // reports it in a response
-	"internal/console/write.go":              true, // sets it from a request
-	"internal/console/console.go":            true, // package comment
-	"internal/db/migrations/migrations.go":   true, // declares the column
-	"cmd/seedadmin/main.go":                  true, // promotes the seeded account
+	"internal/server/transport/console/users_roles.go": true, // translates legacy JSON request field onto role grants
 }
 
 // adminFlagMentions returns one finding per production source under root
@@ -165,12 +152,6 @@ func adminFlagMentions(t *testing.T, root string) []string {
 		}
 		rel = filepath.ToSlash(rel)
 		if adminFlagAllowed[rel] {
-			return nil
-		}
-		// The generated Ent client carries an accessor for every column the
-		// schema declares, and the schema declares the column (a carrier, never
-		// a gate). Neither is hand-written authorisation logic.
-		if strings.HasPrefix(rel, "internal/db/ent/") {
 			return nil
 		}
 		body, readErr := os.ReadFile(path)

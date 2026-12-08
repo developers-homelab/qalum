@@ -42,10 +42,10 @@ cd "$root"
 
 step() { printf '\n==> %s\n' "$1"; }
 
-# Always restore internal/console/assets/dist to clean CN-071 placeholder state on exit.
+# Always restore internal/server/transport/console/assets/dist to clean CN-071 placeholder state on exit.
 cleanup_console_dist() {
-	if [ -d "$root/internal/console/assets/dist" ]; then
-		find "$root/internal/console/assets/dist" -mindepth 1 ! -name '.gitkeep' -exec rm -rf {} + 2>/dev/null || true
+	if [ -d "$root/internal/server/transport/console/assets/dist" ]; then
+		find "$root/internal/server/transport/console/assets/dist" -mindepth 1 ! -name '.gitkeep' -exec rm -rf {} + 2>/dev/null || true
 	fi
 }
 trap cleanup_console_dist EXIT
@@ -93,7 +93,7 @@ step "Web Console build & CN-072 embedded release check"
 	fi
 	npm run build
 )
-QALUM_RELEASE=1 go test -count=1 ./internal/console/assets/
+QALUM_RELEASE=1 go test -count=1 ./internal/server/transport/console/assets/
 cleanup_console_dist
 
 step "Docusaurus docs website typecheck & build"
