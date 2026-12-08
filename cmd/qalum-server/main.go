@@ -28,7 +28,7 @@ var errUsage = errors.New("usage")
 // always share one version, so internal/cli/commands/root.go holds the same
 // line; ci/release-version.sh checks a tag against both, so each keeps exactly
 // this form (docs/RELEASING.md).
-var version = "v0.9.0"
+var version = "v0.10.0-dev"
 
 // cmdline is what argv asked for, configuration overrides aside.
 type cmdline struct {

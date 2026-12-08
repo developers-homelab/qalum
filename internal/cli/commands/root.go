@@ -257,6 +257,6 @@ func newHiddenDaemonCmd() *cobra.Command {
 // It is the binary's only version: init hands it to the daemon package, so
 // `qalum version`, `daemon status` and the daemon API's GET /version cannot
 // disagree, whatever the build did or did not set.
-var version = "v0.9.0"
+var version = "v0.10.0-dev"
 
 func init() { daemon.Version = version }
