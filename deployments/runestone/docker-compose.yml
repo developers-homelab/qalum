@@ -113,6 +113,37 @@ services:
       timeout: 5s
       retries: 20
 
+  # Admin credentials are confined to these two deployment jobs.
+  qalum-db-bootstrap:
+    image: postgres:16-alpine
+    restart: "no"
+    depends_on:
+      qalum-postgres:
+        condition: service_healthy
+    entrypoint: ["sh", "/bootstrap/postgres-bootstrap.sh"]
+    volumes:
+      - ./postgres-bootstrap.sh:/bootstrap/postgres-bootstrap.sh:ro
+    environment:
+      PGHOST: qalum-postgres
+      PGUSER: "${QALUM_POSTGRES_USER:-qalum}"
+      PGPASSWORD: "${QALUM_POSTGRES_PASSWORD:-qalum}"
+      PGDATABASE: "${QALUM_POSTGRES_DB:-qalum}"
+      QALUM_POSTGRES_APP_PASSWORD: "${QALUM_POSTGRES_APP_PASSWORD:-qalum-app-local}"
+
+  qalum-migrate:
+    image: qalum-server:latest
+    build:
+      context: ../..
+      dockerfile: deployments/docker/Dockerfile
+    restart: "no"
+    depends_on:
+      qalum-db-bootstrap:
+        condition: service_completed_successfully
+    command: ["-migrate"]
+    environment:
+      QALUM_SERVER_CONFIG: ""
+      QALUM__DATABASE__URL: "${QALUM_MIGRATION_DATABASE_URL:-postgres://${QALUM_POSTGRES_USER:-qalum}:${QALUM_POSTGRES_PASSWORD:-qalum}@qalum-postgres:5432/${QALUM_POSTGRES_DB:-qalum}?sslmode=disable}"
+
   qalum-server:
     image: qalum-server:latest
     build:
@@ -120,8 +151,8 @@ services:
       dockerfile: deployments/docker/Dockerfile
     restart: unless-stopped
     depends_on:
-      qalum-postgres:
-        condition: service_healthy
+      qalum-migrate:
+        condition: service_completed_successfully
       qalum-redis:
         condition: service_healthy
     expose:
@@ -135,7 +166,7 @@ services:
       QALUM__SERVER__ADMIN_LISTEN: "127.0.0.1:18081"
       QALUM__SERVER__DATA_DIR: "/var/lib/qalum"
       # Full backing stack by default: PostgreSQL 16 + Redis 7 (DB 0).
-      QALUM__DATABASE__URL: "${QALUM_DATABASE_URL:-postgres://qalum:qalum@qalum-postgres:5432/qalum?sslmode=disable}"
+      QALUM__DATABASE__URL: "${QALUM_DATABASE_URL:-postgres://qalum_app:${QALUM_POSTGRES_APP_PASSWORD:-qalum-app-local}@qalum-postgres:5432/${QALUM_POSTGRES_DB:-qalum}?sslmode=disable}"
       QALUM__CACHE__URL: "${QALUM_CACHE_URL:-redis://:qalumredis@qalum-redis:6379/0}"
       QALUM__PROXY__FORWARDED_HEADERS: "true"
       QALUM__PROXY__TRUSTED_PROXIES: "${QALUM_TRUSTED_PROXIES:-172.18.0.0/16}"

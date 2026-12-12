@@ -418,9 +418,16 @@ Tunnel Domain 不可以和 Control Host 相同，重複的 domain 也不行—�
 或錯誤訊息裡：只記錄遮蔽過使用者資訊與查詢參數的位址。
 
 - 設了但啟動時連不上，server **拒絕啟動**，不會退回 SQLite。
-- 第一次啟動時 server 自己建立 schema 與內建的 role 與 permission；資料庫本身要事先建好，使用者要有該資料庫
-  建表的權限。多台 server 同時啟動時用資料庫的鎖排隊（PostgreSQL 用 advisory lock，MySQL 用
-  `GET_LOCK`），只有一台建 schema。
+- PostgreSQL 使用獨立 migrator。部署時以資料庫管理者連線執行 `qalum-server -migrate`，
+  建立 framework 的非登入角色、schema 和資料表授權後結束程序。啟動 server 時的 `database.url`
+  使用繼承 `pangolin_app` 的低權限登入帳號，僅檢查 migration 版本，不執行 DDL。
+  資料庫須事先建立，管理者與 app 的連線須指向同一資料庫。
+  Runestone Compose 會先執行 `qalum-db-bootstrap`，再執行 `qalum-migrate`，成功後才啟動 server。
+  Runestone Compose 的管理者連線可用 `QALUM_MIGRATION_DATABASE_URL` 覆寫，app 連線則用 `QALUM_DATABASE_URL`。
+  直接執行指令時，migrator 與 server 各自在自己的程序中設定 `QALUM__DATABASE__URL`。
+  本機範例的 app 密碼由 `QALUM_POSTGRES_APP_PASSWORD` 提供，既有角色不會被重新設定密碼或提升權限。
+- SQLite 與 MySQL 保留啟動時建立 schema 的行為。多台 server 的 migration 使用資料庫鎖排隊
+  （PostgreSQL 用 advisory lock，MySQL 用 `GET_LOCK`），只有一台建 schema。
 - 已驗證的版本：PostgreSQL 16、MySQL 8.4。MySQL 需要 8.0.13 以上（部分唯一索引用到 functional index）。
 - MySQL 的資料庫建議用 `utf8mb4` 與 `utf8mb4_bin`；server 建的欄位都明指 `utf8mb4_bin`，所以帳號、
   hash、名稱的比對與 SQLite、PostgreSQL 一樣區分大小寫，連線也用同一個 collation。

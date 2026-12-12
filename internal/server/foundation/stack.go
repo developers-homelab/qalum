@@ -118,9 +118,8 @@ type Stack struct {
 	onAPIKeyRevoked  []func(context.Context, scope.ScopeRef, string)
 }
 
-// Open initializes the database, runs Goose migrations (framework + extra
-// module migrations), seeds built-in static roles, and assembles all 9 panGOlin
-// Generic Subdomains.
+// Open checks the PostgreSQL schema without DDL, or migrates an embedded/MySQL
+// database, then seeds scoped application roles and assembles the foundation.
 func Open(ctx context.Context, opts Options) (*Stack, error) {
 	if opts.Config == nil {
 		return nil, errors.New("foundation: Options.Config is required")
@@ -149,7 +148,12 @@ func Open(ctx context.Context, opts Options) (*Stack, error) {
 		return nil, cause
 	}
 
-	if err := ApplyMigrations(ctx, dbHandle.SQL, dbHandle.Dialect, opts.ExtraMigrations...); err != nil {
+	prepareSchema := ApplyMigrations
+	if dbHandle.Dialect.Effective().Engine == database.EnginePostgres {
+		// PostgreSQL DDL belongs to the separate administrator/migrator process.
+		prepareSchema = CheckMigrations
+	}
+	if err := prepareSchema(ctx, dbHandle.SQL, dbHandle.Dialect, opts.ExtraMigrations...); err != nil {
 		return closeOnErr(err)
 	}
 
@@ -194,9 +198,6 @@ func Open(ctx context.Context, opts Options) (*Stack, error) {
 	policyStore, err := policydb.NewStore(dbHandle.SQL, dbHandle.Dialect)
 	if err != nil {
 		return closeAllOnErr(fmt.Errorf("foundation: policy store: %w", err))
-	}
-	if err := SeedBuiltinRoles(ctx, policyStore, HostScopeRef); err != nil {
-		return closeAllOnErr(err)
 	}
 	authorizer := &policy.GrantAuthorizer{
 		Store:    policyStore,
@@ -311,6 +312,18 @@ func Open(ctx context.Context, opts Options) (*Stack, error) {
 		RateLimit:      rlEngine,
 		LoginThrottler: loginThrottler,
 		Events:         NewEventBus(),
+	}
+
+	// Static application roles are tenant data. Seed inside the host UOW so
+	// PostgreSQL's runtime role remains subject to FORCE ROW LEVEL SECURITY.
+	seedCtx, err := stack.BindSystem(ctx)
+	if err != nil {
+		return closeAllOnErr(err)
+	}
+	if err := uowMgr.Within(seedCtx, uow.Options{Mode: uow.ReadWrite}, func(work context.Context) error {
+		return SeedBuiltinRoles(work, policyStore, HostScopeRef)
+	}); err != nil {
+		return closeAllOnErr(err)
 	}
 
 	// 7. Identity Store & Service (AllowOptionalEmail, dynamic TTL, IdleTimeout, UOW)
