@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { computed, nextTick, ref, useId, watch } from 'vue'
+import { computed, nextTick, onUnmounted, ref, useId, watch } from 'vue'
+import { previewDaylight } from '../daylight'
 import { appearance, setAppearance, systemReducedMotion, type DaylightChoice } from '../appearance'
 import { locationStatus, requestLocation, storedLocation, usableLocation, setManualLocation } from '../location'
 import { t } from '../i18n'
@@ -25,6 +26,22 @@ const latitude = ref<string | number>('')
 const longitude = ref<string | number>('')
 const coordinateError = ref(false)
 let backdropPressed = false
+const previewOpen = ref(false), previewTime = ref(810), playing = ref(false)
+let previewTimer: number | undefined
+const previewClock = computed(() => `${String(Math.floor(previewTime.value / 60)).padStart(2,'0')}:${String(previewTime.value % 60).padStart(2,'0')}`)
+function stopPreview() { window.clearInterval(previewTimer); playing.value = false }
+function resetPreview() { stopPreview(); previewOpen.value = false; previewDaylight(null) }
+function togglePreview() {
+  if (playing.value) { stopPreview(); return }
+  playing.value = true
+  previewTimer = window.setInterval(() => { previewTime.value = (previewTime.value + 4) % 1440; previewDaylight(previewTime.value) }, 90)
+}
+function previewToggle(event: Event) {
+  previewOpen.value = (event.target as HTMLDetailsElement).open
+  if (previewOpen.value) previewDaylight(previewTime.value)
+  else { stopPreview(); previewDaylight(null) }
+}
+onUnmounted(resetPreview)
 
 watch(() => appearance.value.daylight, value => {
   if (isFixedPeriod(value)) fixedPeriod.value = value
@@ -40,6 +57,7 @@ function open() {
 }
 
 function restoreFocus() {
+  resetPreview()
   fixedOpen.value = false
   // Native close already restores focus synchronously. Its queued close event
   // must not pull focus back after the user has Tabbed into the next field.
@@ -66,6 +84,7 @@ function dialogPointerDown(event: PointerEvent) {
 
 // The position is requested only from this choice or its button, never on load.
 function chooseDaylight(daylight: DaylightChoice) {
+  resetPreview()
   fixedOpen.value = false
   setAppearance({ daylight })
   if (daylight === 'location' && !usableLocation(storedLocation.value)) requestLocation()
@@ -88,6 +107,7 @@ function closeFixed(restore = false) {
 }
 
 function selectPeriod(period: FixedPeriod) {
+  resetPreview()
   fixedPeriod.value = period
   setAppearance({ daylight: period })
   closeFixed(true)
@@ -194,6 +214,11 @@ function saveCoordinates() {
         <p :id="motionHintId" class="appearance-dialog__hint">{{ t(systemReducedMotion ? 'appearance_motion_reduced' : 'appearance_motion_hint') }}</p>
       </div>
 
+      <details class="appearance-preview" :open="previewOpen" @toggle="previewToggle">
+        <summary>{{ t('uiDayPreview') }}</summary>
+        <div class="appearance-preview__tools"><output>{{ previewClock }}</output><button type="button" :aria-label="t(playing ? 'uiPreviewPause' : 'uiPreviewPlay')" :aria-pressed="playing" @click="togglePreview">{{ t(playing ? 'uiPreviewPause' : 'uiPreviewPlay') }}</button></div>
+        <input v-model.number="previewTime" type="range" min="0" max="1439" step="1" :aria-label="t('uiPreviewTime')" :aria-valuetext="previewClock" @input="stopPreview(); previewDaylight(previewTime)" />
+      </details>
       <footer class="appearance-dialog__footer">
         <button type="button" class="primary" @click="dialog?.close()">{{ t('appearance_done') }}</button>
       </footer>

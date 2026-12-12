@@ -93,7 +93,7 @@
   if (place) { automatic = sunPhase(now.getTime(), place.lat, place.lon); progress = 0.5 }
   var follows = preference.daylight === 'auto' || preference.daylight === 'location'
   var resolved = follows ? automatic : preference.daylight
-  var background = { dawn: '#eef3f8', day: '#e9f4fc', dusk: '#232033', night: '#13233b' }[resolved] || '#e9f4fc'
+  var background = { dawn: '#eff5fb', day: '#f3f7fb', dusk: '#281929', night: '#101b2e' }[resolved] || '#f3f7fb'
   root.dataset.daylight = resolved
   root.dataset.motion = preference.motion && !window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'full' : 'reduced'
   root.dataset.visibility = document.visibilityState === 'hidden' ? 'hidden' : 'visible'

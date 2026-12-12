@@ -1,3 +1,4 @@
+import { redesignZhTW } from './redesign'
 import type en from './en'
 import { appearanceZhTW } from './appearance'
 import { zhTW as uxZhTW } from './ux'
@@ -28,10 +29,7 @@ const messages: typeof en = {
 
   navMine: '我的通道',
   navUsers: '使用者',
-  navConnections: '連線',
-  navSessions: '歷史紀錄',
 
-  connections: '連線',
   liveOnNode: '節點 {node} 上的連線',
   noConnections: '這個節點上沒有開啟中的通道。',
   colOwner: '擁有者',
@@ -44,7 +42,6 @@ const messages: typeof en = {
   colActions: '',
   close: '關閉',
   closing: '關閉中…',
-  closeConfirm: '關閉 {host}？通道會停止服務，而且用戶端不會自動重連。',
   closed: '已關閉 {host}，前綴立即釋放。',
   nodeScope: '這個畫面只涵蓋目前這個節點。',
   trustedAddress: '來自受信任的反向代理',
@@ -93,7 +90,6 @@ const messages: typeof en = {
   apiKeyCount: 'API 金鑰數',
   revokedCount: '已撤銷',
 
-  sessionHistory: 'Session 歷史',
   noSessions: '沒有任何 session 記錄。',
   colStarted: '開始',
   colEnded: '結束',
@@ -113,12 +109,10 @@ const messages: typeof en = {
   language: '語言',
 
   // 2026-09-06 認證畫面的導覽
-  navDevices: '裝置',
   navPending: '待核准',
   navRoles: '角色與權限',
 
   // device key 核准（AUTH-023）
-  deviceApprovalTitle: '授權一台機器',
   deviceApprovalIntro: '有一台執行 qalum login 的機器在等你。只有這次登入是你自己發起的才核准，並確認指紋與它印出來的一致。',
   deviceApprovalEmpty: '沒有待核准的項目。',
   deviceApprovalNoLink: '請開啟 qalum login 在你機器上印出的連結，在這裡核准它。',
@@ -214,13 +208,11 @@ const messages: typeof en = {
   fingerprint: '指紋',
   lastUsed: '最近使用',
   confirmRevokeKey: '撤銷 {label}？它的通道會停止，而且無法再連線。',
-  navCredentials: '我的金鑰',
   errorUnreachable: '連不上伺服器。在問得到之前，這一頁沒辦法說出上面有什麼。',
   // the qalum redesign
   skipToContent: '跳至主要內容',
   menu: '選單',
   navPrimary: '主控台區段',
-  navGroupYours: '你的',
   navGroupDeployment: '部署',
   navOverview: '總覽',
   confirm: '確定',
@@ -230,6 +222,7 @@ const messages: typeof en = {
   overviewLive: '目前開啟的通道',
   overviewAccounts: '等待審核的帳號',
   overviewUnavailable: '這一項讀取不到。',
+  ...redesignZhTW,
 }
 
 export default messages

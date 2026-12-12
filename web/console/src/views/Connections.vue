@@ -73,7 +73,7 @@ async function close(conn: Connection) {
   const host = conn.public_host || conn.prefix
   busy.value.add(conn.session_id)
   try {
-    if (!(await ask({ message: msg('closeConfirm', { host }), confirmLabel: msg('close'), danger: true }))) return
+    if (!(await ask({ message: msg('closeConfirm', { host }), context: [{ label: t('colOwner'), value: conn.principal_name || conn.principal_id }, { label: t('colDevice'), value: conn.credential_label || conn.credential_id }, { label: t('uiNode', { node: node.value }), value: host }], confirmLabel: msg('close'), danger: true }))) return
     await api.closeConnection(conn.session_id)
     closedIds.add(conn.session_id)
     connections.value = connections.value.filter((item) => !closedIds.has(item.session_id))
@@ -93,7 +93,7 @@ useLive(['connections'], () => void refresh())
 </script>
 
 <template>
-  <PageHeader :title="t('connections')" :sub="t('nodeScope')">
+  <PageHeader :title="t('connections')" :sub="node ? t('liveOnNode', { node }) : t('nodeScope')">
     <template #actions><button :disabled="refreshing || busy.size > 0" @click="refresh()">{{ t('refresh') }}</button></template>
   </PageHeader>
 
@@ -107,13 +107,7 @@ useLive(['connections'], () => void refresh())
   <template v-else-if="loaded">
     <!-- CN-052: the node this covers is named on the view itself, because the
          registry behind it belongs to one process. -->
-    <LiveStatus
-      :count="total"
-      :at="currentAt"
-      :node="node"
-      :busy="connections.length > 0"
-    />
-    <ConnectionTable :connections="connections" :age="age" show-owner :busy="busy" :disabled="refreshing" @close="close" />
+    <ConnectionTable :connections="connections" :age="age" show-owner :busy="busy" :disabled="refreshing" :has-more="!!cursor" @close="close"><template #status><LiveStatus :count="total" :at="currentAt" :node="node" :busy="connections.length > 0" /></template></ConnectionTable>
     <LoadMore :cursor="cursor" :loading="loadingMore" :disabled="refreshing || busy.size > 0" @more="loadMore" />
   </template>
 </template>

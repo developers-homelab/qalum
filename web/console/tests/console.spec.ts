@@ -3,10 +3,10 @@ import AxeBuilder from '@axe-core/playwright'
 import { adminPermissions, anotherUser, apiKey, capture, chooseAppearance, connections, currentPassword, freezeVisualTime, mockConsole, noPageOverflow, principal, readerPermissions, seedAppearance, userPermissions } from './fixtures'
 
 const pages = [
-  ['overview', 'Overview'], ['mine', 'My tunnels'], ['devices/approve', 'Authorise a machine'],
-  ['credentials', 'My credentials'], ['access/users', 'Access management'], ['access/users/person-2', 'Access management'],
-  ['access/pending', 'Access management'], ['access/roles', 'Access management'], ['connections', 'Connections'], ['sessions', 'Session history'],
-  ['account', 'Account'], ['audit', 'Audit trail'],
+  ['overview', 'Overview'], ['mine', 'My tunnels'], ['devices/approve', 'Approve device sign-in'],
+  ['credentials', 'Device & API keys'], ['access/users', 'Users & access'], ['access/users/person-2', 'Users & access'],
+  ['access/pending', 'Users & access'], ['access/roles', 'Users & access'], ['connections', 'Live connections'], ['sessions', 'Session history'],
+  ['account', 'Account & password'], ['audit', 'Audit log'],
 ] as const
 
 for (const phase of ['dawn', 'day', 'dusk', 'night'] as const) {
@@ -32,7 +32,7 @@ test('ordinary users see their own overview and no administrator routes', async 
   await page.goto('/console/overview')
   await expect(page.getByRole('heading', { name: 'Overview', exact: true })).toBeVisible()
   await expect(page.locator('nav').getByRole('link', { name: 'Overview', exact: true })).toBeVisible()
-  await expect(page.locator('nav').getByRole('link', { name: /^Access management/ })).toHaveCount(0)
+  await expect(page.locator('nav').getByRole('link', { name: /^Users & access/ })).toHaveCount(0)
   expect(state.calls.some((call) => call.includes('/admin/'))).toBeFalsy()
   await page.goto('/console/access/users')
   await expect(page).toHaveURL(/\/console\/mine$/)
@@ -68,7 +68,7 @@ test('read-only permissions hide each mutation even when the principal says admi
   await page.goto('/console/connections')
   await expect(page.getByText(connections[0].public_host, { exact: true })).toBeVisible()
   await expect(page.getByRole('button', { name: 'Close', exact: true })).toHaveCount(0)
-  await page.goto('/console/credentials')
+  await page.goto('/console/credentials?tab=api')
   await expect(page.getByRole('heading', { name: 'API keys', exact: true })).toBeVisible()
   for (const name of ['Create', 'Revoke', 'Unlink']) await expect(page.getByRole('button', { name, exact: true })).toHaveCount(0)
 })
@@ -107,8 +107,8 @@ test('an account renames itself and changes its password on the account page', a
   const state = await mockConsole(page, { permissions: userPermissions })
   await seedAppearance(page)
   await page.goto('/console/overview')
-  await page.locator('nav').getByRole('link', { name: 'Account', exact: true }).click()
-  await expect(page.getByRole('heading', { name: 'Account', exact: true, level: 1 })).toBeVisible()
+  await page.locator('nav').getByRole('link', { name: 'Account & password', exact: true }).click()
+  await expect(page.getByRole('heading', { name: 'Account & password', exact: true, level: 1 })).toBeVisible()
   await expect(page.getByText('morgan · local', { exact: true })).toBeVisible()
 
   const name = page.getByLabel('Display name', { exact: true })
@@ -143,7 +143,7 @@ test('an account renames itself and changes its password on the account page', a
   await change.click()
   await expect(page.getByText('The current password is not correct.', { exact: true })).toBeVisible()
   // A wrong password is 403: the session stays, nobody is sent to sign in.
-  await expect(page.getByRole('heading', { name: 'Account', exact: true, level: 1 })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Account & password', exact: true, level: 1 })).toBeVisible()
 
   await current.fill(currentPassword)
   await change.click()
@@ -159,7 +159,7 @@ test('the only sign-in of an account without a password is not offered for unlin
   // bind another provider, so the button could only ever fail.
   await mockConsole(page, { noPassword: true })
   await seedAppearance(page)
-  await page.goto('/console/credentials')
+  await page.goto('/console/credentials?tab=identities')
   await expect(page.getByText('This is the only way to sign in to this account, so it cannot be unlinked.', { exact: true })).toBeVisible()
   await expect(page.getByRole('button', { name: 'Unlink', exact: true })).toHaveCount(0)
 })
@@ -167,7 +167,7 @@ test('the only sign-in of an account without a password is not offered for unlin
 test('an account with a password may still unlink its one sign-in', async ({ page }) => {
   await mockConsole(page)
   await seedAppearance(page)
-  await page.goto('/console/credentials')
+  await page.goto('/console/credentials?tab=identities')
   await expect(page.getByRole('button', { name: 'Unlink', exact: true })).toBeVisible()
   await expect(page.getByText('This is the only way to sign in to this account, so it cannot be unlinked.', { exact: true })).toHaveCount(0)
 })
@@ -204,7 +204,7 @@ test('a sign-in reads as its provider and a shortened subject, with the full val
   await expect(page.getByText('307141f1…f724', { exact: true })).toHaveAttribute('title', hashed)
   await expect(page.getByText('Company SSO', { exact: true })).toHaveAttribute('title', issuer)
 
-  await page.goto('/console/credentials')
+  await page.goto('/console/credentials?tab=identities')
   await expect(page.getByText('307141f1…f724', { exact: true })).toHaveAttribute('title', hashed)
   await expect(page.getByText('Company SSO', { exact: true })).toHaveAttribute('title', issuer)
   await page.getByRole('button', { name: 'Unlink', exact: true }).click()
@@ -312,7 +312,7 @@ test('one-time key survives a failed list refresh and can be copied', async ({ p
   await context.grantPermissions(['clipboard-read', 'clipboard-write'])
   const state = await mockConsole(page)
   state.failKeysAfterCreate = true
-  await page.goto('/console/credentials')
+  await page.goto('/console/credentials?tab=api')
   await expect(page.getByText(apiKey.label, { exact: true })).toBeVisible()
   await page.locator('form.newkey input').fill('CI runner')
   await page.locator('form.newkey').getByRole('button', { name: 'Create', exact: true }).click()

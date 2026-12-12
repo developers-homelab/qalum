@@ -17,6 +17,7 @@ export default defineConfig({
   use: {
     baseURL: `http://127.0.0.1:${process.env.QALUM_TEST_PORT || '4186'}`,
     browserName: 'chromium',
+    channel: process.env.QALUM_BROWSER_CHANNEL || undefined,
     viewport: { width: 1440, height: 1000 },
     locale: 'en-US',
     timezoneId: 'Asia/Taipei',

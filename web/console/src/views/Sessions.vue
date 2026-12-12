@@ -1,7 +1,9 @@
 <script setup lang="ts">
 // Sessions is the history the live view drops (AUD-001..004): what ran, for
 // how long, and how it ended.
-import { onMounted, ref } from 'vue'
+import { computed, onMounted, ref } from 'vue'
+import SearchField from '../components/SearchField.vue'
+import TabBar from '../components/TabBar.vue'
 import * as api from '../api'
 import type { SessionRecord } from '../api'
 import LoadMore from '../components/LoadMore.vue'
@@ -13,22 +15,26 @@ import { useRequestState } from '../requestState'
 
 const sessions = ref<SessionRecord[]>([])
 const cursor = ref('')
-const openOnly = ref(false)
+const status = ref('all'), search = ref('')
+const sessionTabs = computed(() => [{ id: 'all', label: t('uiSessionsAll') }, { id: 'open', label: t('stillOpen') }, { id: 'ended', label: t('uiSessionsEnded') }])
+const filteredSessions = computed(() => sessions.value.filter(s => [s.allocated_prefix,s.principal_name,s.principal_id,s.end_reason].join(' ').toLocaleLowerCase().includes(search.value.toLocaleLowerCase().trim())))
+const sessionQuery = (filter: string) => filter === 'all' ? {} : { open: filter === 'open' }
+async function selectStatus(id: string) { if (refreshing.value || loadingMore.value) return; status.value = id; await load() }
 const { loading, refreshing, loaded, failed, stale, error: notice, run } = useRequestState()
 const loadingMore = ref(false)
-const readFilter = ref(false)
+const readFilter = ref('all')
 
 async function load() {
   if (refreshing.value || loadingMore.value) return
-  const filter = openOnly.value
+  const filter = status.value
   await run(async () => {
-    const body = await api.listSessions(filter ? { open: true } : {})
+    const body = await api.listSessions(sessionQuery(filter))
     sessions.value = body.sessions
     cursor.value = body.next_cursor
     readFilter.value = filter
   })
   // Keep the selected filter truthful when a new query could not be loaded.
-  if (failed.value && loaded.value) openOnly.value = readFilter.value
+  if (failed.value) status.value = readFilter.value
 }
 
 async function loadMore() {
@@ -36,7 +42,7 @@ async function loadMore() {
   loadingMore.value = true
   try {
     await run(async () => {
-      const body = await api.listSessions({ ...(readFilter.value ? { open: true } : {}), cursor: cursor.value })
+      const body = await api.listSessions({ ...sessionQuery(readFilter.value), cursor: cursor.value })
       const known = new Set(sessions.value.map((session) => session.id))
       sessions.value = sessions.value.concat(body.sessions.filter((session) => !known.has(session.id)))
       cursor.value = body.next_cursor
@@ -58,7 +64,7 @@ onMounted(load)
 </script>
 
 <template>
-  <PageHeader :title="t('sessionHistory')" />
+  <PageHeader :title="t('sessionHistory')"><template #actions><button :disabled="refreshing || loadingMore" @click="load">{{ t('refresh') }}</button><RouterLink :to="{ name: 'connections' }">{{ t('navConnections') }}</RouterLink></template></PageHeader>
 
   <Notice
     :message="notice"
@@ -70,20 +76,16 @@ onMounted(load)
 
   <p v-if="stale" class="muted text-sm" role="status">{{ t('uxStale') }}</p>
 
-  <div class="toolbar">
-    <label class="check">
-      <input v-model="openOnly" type="checkbox" :disabled="refreshing || loadingMore" @change="load" />
-      <span>{{ t('onlyOpen') }}</span>
-    </label>
-    <button :disabled="refreshing || loadingMore" @click="load">{{ t('refresh') }}</button>
-  </div>
+  <TabBar :tabs="sessionTabs" :active="status" :label="t('sessionHistory')" id-prefix="session-tab" panel="session-panel" @select="selectStatus" />
+  <section id="session-panel" role="tabpanel" :aria-labelledby="'session-tab-' + status">
+  <div class="toolbar"><SearchField v-model="search" :label="t('uiSessionSearch')" /><span v-if="cursor" class="muted text-sm">{{ t('uiSessionFilterLoaded') }}</span></div>
 
   <p v-if="loading" class="empty">{{ t('loading') }}</p>
   <!-- "no sessions" is an answer; a failed load has none to give, so this
        branch renders nothing at all rather than an empty element standing in
        for it. -->
   <template v-else-if="loaded">
-    <p v-if="!sessions.length" class="empty">{{ t('noSessions') }}</p>
+    <p v-if="!filteredSessions.length" class="empty">{{ t('noSessions') }}</p>
 
     <div v-else class="table-scroll table-scroll--bounded" tabindex="0" role="region" :aria-label="t('sessionHistory')">
       <table class="table">
@@ -101,7 +103,7 @@ onMounted(load)
           </tr>
         </thead>
         <tbody>
-          <tr v-for="s in sessions" :key="s.id">
+          <tr v-for="s in filteredSessions" :key="s.id">
             <td>{{ s.principal_name || s.principal_id }}</td>
             <td>
               <code class="id">{{ s.allocated_prefix || '-' }}</code>
@@ -126,4 +128,5 @@ onMounted(load)
 
     <LoadMore :cursor="cursor" :loading="loadingMore" :disabled="refreshing" @more="loadMore" />
   </template>
+  </section>
 </template>

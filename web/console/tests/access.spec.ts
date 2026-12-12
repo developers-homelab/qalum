@@ -14,9 +14,9 @@ async function axe(page: Page) {
 
 /** A tab by its label; a count after the label is part of its name. */
 const tab = (page: Page, name: string) => page.getByRole('tab', { name: new RegExp(`^${name}\\b`) })
-const entry = (page: Page) => page.locator('nav').getByRole('link', { name: /^Access management/ })
+const entry = (page: Page) => page.locator('nav').getByRole('link', { name: /^Users & access/ })
 
-test('one menu entry opens the area at its first tab, with the section in the bar', async ({ page }) => {
+test('the access entry opens users and its queue shortcut opens approvals', async ({ page }) => {
   await mockConsole(page)
   await page.goto('/console/overview')
   const nav = page.locator('nav')
@@ -24,12 +24,14 @@ test('one menu entry opens the area at its first tab, with the section in the ba
     await expect(nav.getByRole('link', { name, exact: true })).toHaveCount(0)
   }
   // The queue's size is on the entry, so a sign-up is seen from any page.
-  await expect(entry(page)).toContainText('1')
-  await expect(entry(page)).toHaveAccessibleName(/1 awaiting approval/)
+  const queue = nav.getByRole('link', { name: '1 awaiting approval', exact: true })
+  await expect(queue).toContainText('1')
+  await queue.click()
+  await expect(page).toHaveURL(/\/console\/access\/pending$/)
   await entry(page).click()
   await expect(page).toHaveURL(/\/console\/access\/users$/)
-  await expect(page.getByRole('heading', { name: 'Access management', level: 1 })).toBeVisible()
-  await expect(page.locator('.app-bar')).toContainText('Access management')
+  await expect(page.getByRole('heading', { name: 'Users & access', level: 1 })).toBeVisible()
+  await expect(page.locator('.app-bar')).toContainText('Administration')
   for (const name of ['Users', 'Approvals', 'Roles', 'Permissions', 'Changes']) await expect(tab(page, name)).toBeVisible()
   await expect(tab(page, 'Users')).toHaveAttribute('aria-selected', 'true')
   await expect(tab(page, 'Approvals')).toHaveAccessibleName(/1 awaiting approval/)
