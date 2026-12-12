@@ -89,7 +89,7 @@ type Stack struct {
 	Encryptor                 *keyring.AESGCMEncryptor
 	PolicyRegistry            *policy.Registry
 	PolicyStore               *policydb.Store
-	Authorizer                *policy.GrantAuthorizer
+	Authorizer                policy.Authorizer
 	PolicyManager             *policy.Manager
 	SettingsStore             *settingsdb.Store
 	Settings                  *settings.Service
@@ -199,20 +199,10 @@ func Open(ctx context.Context, opts Options) (*Stack, error) {
 	if err != nil {
 		return closeAllOnErr(fmt.Errorf("foundation: policy store: %w", err))
 	}
-	authorizer := &policy.GrantAuthorizer{
+	var authorizer policy.Authorizer = &policy.GrantAuthorizer{
 		Store:    policyStore,
 		Registry: policyReg,
 	}
-	policyMgr, err := policy.NewManager(
-		policyStore,
-		policyReg,
-		authorizer,
-		policy.WithPermissionCodes(PermRolesWrite, PermRolesWrite),
-	)
-	if err != nil {
-		return closeAllOnErr(fmt.Errorf("foundation: policy manager: %w", err))
-	}
-
 	// 3. Single-Tenant ("host") Scope Resolver & UOW Manager
 	identityReader := func(c context.Context) (scope.PrincipalRef, string, bool) {
 		if p, tenant, ok := secid.Identity(c); ok {
@@ -247,6 +237,13 @@ func Open(ctx context.Context, opts Options) (*Stack, error) {
 	})
 	if err != nil {
 		return closeAllOnErr(fmt.Errorf("foundation: uow manager: %w", err))
+	}
+
+	authorizer = scopedAuthorizer{base: authorizer, manager: uowMgr}
+	policyMgr, err := policy.NewManager(policyStore, policyReg, authorizer,
+		policy.WithPermissionCodes(PermRolesWrite, PermRolesWrite))
+	if err != nil {
+		return closeAllOnErr(fmt.Errorf("foundation: policy manager: %w", err))
 	}
 
 	// 4. Settings Store & Service

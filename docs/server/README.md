@@ -422,8 +422,10 @@ Tunnel Domain 不可以和 Control Host 相同，重複的 domain 也不行—�
   建立 framework 的非登入角色、schema 和資料表授權後結束程序。啟動 server 時的 `database.url`
   使用繼承 `pangolin_app` 的低權限登入帳號，僅檢查 migration 版本，不執行 DDL。
   資料庫須事先建立，管理者與 app 的連線須指向同一資料庫。
-  Runestone Compose 會先執行 `qalum-db-bootstrap`，再執行 `qalum-migrate`，成功後才啟動 server。
+  Runestone Compose 只需 `qalum-migrate`，由它建立資料庫角色、套用 migration 及建立 app 登入帳號，成功後才啟動 server。
   Runestone Compose 的管理者連線可用 `QALUM_MIGRATION_DATABASE_URL` 覆寫，app 連線則用 `QALUM_DATABASE_URL`。
+  直接執行 `qalum-server -migrate` 時，可用 `QALUM_MIGRATION_RUNTIME_URL` 指定同一 PostgreSQL 資料庫的 app 連線，
+  由 migrator 建立缺少的登入角色並授予 `pangolin_app`。省略則由 DBA 管理登入角色。這個變數只在 migration 模式讀取。
   直接執行指令時，migrator 與 server 各自在自己的程序中設定 `QALUM__DATABASE__URL`。
   本機範例的 app 密碼由 `QALUM_POSTGRES_APP_PASSWORD` 提供，既有角色不會被重新設定密碼或提升權限。
 - SQLite 與 MySQL 保留啟動時建立 schema 的行為。多台 server 的 migration 使用資料庫鎖排隊

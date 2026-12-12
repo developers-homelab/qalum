@@ -186,6 +186,15 @@ func (s *Service) effectivePermMap(ctx context.Context, principalID string) (map
 // on an active UOW, preventing UOW_IDENTITY_MISMATCH when an admin or system
 // transaction inspects another principal's permissions).
 func (s *Service) effectivePermList(ctx context.Context, principalID string) ([]string, error) {
+	if _, ok := uow.Current(ctx); !ok {
+		var out []string
+		err := s.stack.UOW.Within(ctx, uow.Options{Mode: uow.ReadOnly}, func(work context.Context) error {
+			var err error
+			out, err = s.effectivePermList(work, principalID)
+			return err
+		})
+		return out, err
+	}
 	pRef := scope.PrincipalRef{Kind: "user", ID: principalID}
 	roleIDs, err := s.stack.PolicyStore.PrincipalRoleIDs(ctx, foundation.HostScopeRef, pRef)
 	if err != nil {

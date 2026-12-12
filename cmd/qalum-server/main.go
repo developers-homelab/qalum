@@ -169,7 +169,7 @@ func main() {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 	if args.migrateOnly {
-		if err := server.MigrateDatabase(ctx, cfg); err != nil {
+		if err := server.MigrateDatabase(ctx, cfg, os.Getenv("QALUM_MIGRATION_RUNTIME_URL")); err != nil {
 			logger.Error("database migration failed", "error", err)
 			os.Exit(1)
 		}

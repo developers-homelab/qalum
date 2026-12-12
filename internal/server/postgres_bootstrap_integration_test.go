@@ -1,23 +1,33 @@
 //go:build integration
 
-package server_test
+package server
 
 import (
 	"context"
 	"crypto/rand"
 	"encoding/hex"
+	"encoding/json"
+	"fmt"
 	"io"
 	"log/slog"
+	"net/http"
+	"net/http/httptest"
 	"net/url"
 	"os"
+	"os/exec"
 	"strings"
 	"testing"
 	"time"
 
+	"github.com/pangolin-framework/pangolin/persistence/uow"
+	"github.com/pangolin-framework/pangolin/security/policy"
+	"github.com/pangolin-framework/pangolin/security/scope"
+
 	"github.com/developers-homelab/qalum/internal/config"
-	"github.com/developers-homelab/qalum/internal/server"
 	"github.com/developers-homelab/qalum/internal/server/foundation"
 	"github.com/developers-homelab/qalum/internal/server/modules"
+	accesscontracts "github.com/developers-homelab/qalum/internal/server/modules/access/contracts"
+	"github.com/developers-homelab/qalum/internal/server/transport/console"
 )
 
 func TestPostgresAdministratorMigratesAndRuntimeCannotDDL(t *testing.T) {
@@ -52,10 +62,27 @@ func TestPostgresAdministratorMigratesAndRuntimeCannotDDL(t *testing.T) {
 	target.Path = "/" + name
 	cfg := config.Default()
 	cfg.Database.URL = target.String()
-	if err := server.MigrateDatabase(ctx, cfg); err != nil {
+	const runtimePassword = "regression-only'\\; password"
+	runtimeTarget := *target
+	runtimeTarget.User = url.UserPassword(runtimeRole, runtimePassword)
+	runtimeURL := runtimeTarget.String()
+	migrate := func(runtimeURL string) error {
+		if binary := os.Getenv("QALUM_TEST_SERVER_BINARY"); binary != "" {
+			cmd := exec.CommandContext(ctx, binary, "-migrate")
+			cmd.Env = append(os.Environ(), "QALUM_SERVER_CONFIG=", "QALUM__DATABASE__URL="+cfg.Database.URL, "QALUM_MIGRATION_RUNTIME_URL="+runtimeURL)
+			if output, err := cmd.CombinedOutput(); err != nil {
+				return fmt.Errorf("migrator process: %w: %s", err, output)
+			}
+			return nil
+		}
+		return MigrateDatabase(ctx, cfg, runtimeURL)
+	}
+	if err := migrate(runtimeURL); err != nil {
 		t.Fatalf("administrator migration: %v", err)
 	}
-	if err := server.MigrateDatabase(ctx, cfg); err != nil {
+	// An existing role retains its password even when deployment defaults change.
+	runtimeTarget.User = url.UserPassword(runtimeRole, "must-not-reset-existing-password")
+	if err := migrate(runtimeTarget.String()); err != nil {
 		t.Fatalf("idempotent migration: %v", err)
 	}
 	adminTarget, err := foundation.OpenDatabase(ctx, cfg)
@@ -67,14 +94,7 @@ func TestPostgresAdministratorMigratesAndRuntimeCannotDDL(t *testing.T) {
 	if err == nil || !strings.Contains(err.Error(), "non-administrator app role") {
 		t.Fatalf("administrator allowed as runtime: %v", err)
 	}
-	if _, err := admin.SQL.ExecContext(ctx, "CREATE ROLE "+runtimeRole+" LOGIN PASSWORD 'regression-only' NOSUPERUSER NOCREATEDB NOCREATEROLE NOBYPASSRLS"); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := admin.SQL.ExecContext(ctx, "GRANT pangolin_app TO "+runtimeRole); err != nil {
-		t.Fatal(err)
-	}
-	target.User = url.UserPassword(runtimeRole, "regression-only")
-	cfg.Database.URL = target.String()
+	cfg.Database.URL = runtimeURL
 	runtimeDB, err := foundation.OpenDatabase(ctx, cfg)
 	if err != nil {
 		t.Fatal(err)
@@ -95,13 +115,81 @@ func TestPostgresAdministratorMigratesAndRuntimeCannotDDL(t *testing.T) {
 	cfg.Control.Host = "control.example.test"
 	cfg.Seed.Username = "migration-test-admin"
 	cfg.Seed.Password = "regression-only-password"
-	app, err := server.NewApp(ctx, config.ResolvedOf(cfg), "migration-test", slog.New(slog.NewTextHandler(io.Discard, nil)))
+	app, err := NewApp(ctx, config.ResolvedOf(cfg), "migration-test", slog.New(slog.NewTextHandler(io.Discard, nil)))
 	if err != nil {
 		t.Fatalf("least-privilege server bootstrap: %v", err)
 	}
-	if err := app.Close(); err != nil {
+	defer app.Close()
+	// Exercise the production BFF and real PostgreSQL permission checks.
+	h := (&console.Handler{Access: app.root.Contracts.Access}).Routes()
+	login := func(username string) (string, accesscontracts.Account) {
+		t.Helper()
+		body, _ := json.Marshal(map[string]string{"username": username, "password": cfg.Seed.Password})
+		req := httptest.NewRequest(http.MethodPost, "/v1/console/auth/login", strings.NewReader(string(body))).WithContext(ctx)
+		req.Header.Set("Content-Type", "application/json")
+		res := httptest.NewRecorder()
+		h.ServeHTTP(res, req)
+		if res.Code != http.StatusOK {
+			t.Fatalf("login: status %d", res.Code)
+		}
+		var session struct {
+			AccessToken string `json:"access_token"`
+		}
+		if err := json.Unmarshal(res.Body.Bytes(), &session); err != nil {
+			t.Fatal(err)
+		}
+		account, _, err := app.root.Contracts.Access.VerifyAccessToken(ctx, session.AccessToken)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return session.AccessToken, account
+	}
+	adminToken, adminAccount := login(cfg.Seed.Username)
+	check := func(token, path string, status int) {
+		t.Helper()
+		req := httptest.NewRequest(http.MethodGet, path, nil).WithContext(ctx)
+		req.Header.Set("Authorization", "Bearer "+token)
+		res := httptest.NewRecorder()
+		h.ServeHTTP(res, req)
+		if res.Code != status {
+			t.Errorf("%s: status %d, want %d: %s", path, res.Code, status, res.Body.String())
+		}
+	}
+	for _, path := range []string{"/v1/console/admin/audit/events", "/v1/console/admin/audit/verify", "/v1/console/admin/audit/export"} {
+		check(adminToken, path, http.StatusOK)
+	}
+	member, err := app.root.Contracts.Access.CreateAccount(ctx, adminAccount.ID, accesscontracts.CreateAccountRequest{
+		Username: "postgres-member", Password: cfg.Seed.Password, Roles: []string{foundation.RoleUser}, Status: accesscontracts.StatusActive,
+	})
+	if err != nil {
 		t.Fatal(err)
 	}
+	memberToken, _ := login(member.Username)
+	check(memberToken, "/v1/console/me/apikeys", http.StatusOK)
+	check(memberToken, "/v1/console/admin/audit/events", http.StatusForbidden)
+	if err := app.root.Contracts.Access.GrantRole(ctx, adminAccount.ID, member.ID, foundation.RoleAdmin); err != nil {
+		t.Fatal(err)
+	}
+	check(memberToken, "/v1/console/admin/audit/events", http.StatusOK)
+	if err := app.root.Contracts.Access.RevokeRole(ctx, adminAccount.ID, member.ID, foundation.RoleAdmin); err != nil {
+		t.Fatal(err)
+	}
+	check(memberToken, "/v1/console/admin/audit/events", http.StatusForbidden)
+	// A direct deny must still take precedence over the administrator role.
+	sysCtx, err := app.stack.BindSystem(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := app.stack.UOW.Within(sysCtx, uow.Options{Mode: uow.ReadWrite}, func(work context.Context) error {
+		return app.stack.PolicyStore.SetGrant(work, policy.Grant{
+			Scope: foundation.HostScopeRef, Provider: policy.ProviderUser,
+			ProviderKey: policy.PrincipalKey(scope.PrincipalRef{Kind: "user", ID: adminAccount.ID}),
+			Permission:  foundation.PermAuditRead, Decision: policy.Deny,
+		})
+	}); err != nil {
+		t.Fatal(err)
+	}
+	check(adminToken, "/v1/console/admin/audit/events", http.StatusForbidden)
 	// API startup must not acquire DDL rights or change role attributes.
 	var elevated bool
 	if err := admin.SQL.QueryRowContext(ctx, "SELECT rolsuper OR rolcreaterole OR rolcreatedb OR rolbypassrls FROM pg_roles WHERE rolname=$1", runtimeRole).Scan(&elevated); err != nil {

@@ -113,23 +113,7 @@ services:
       timeout: 5s
       retries: 20
 
-  # Admin credentials are confined to these two deployment jobs.
-  qalum-db-bootstrap:
-    image: postgres:16-alpine
-    restart: "no"
-    depends_on:
-      qalum-postgres:
-        condition: service_healthy
-    entrypoint: ["sh", "/bootstrap/postgres-bootstrap.sh"]
-    volumes:
-      - ./postgres-bootstrap.sh:/bootstrap/postgres-bootstrap.sh:ro
-    environment:
-      PGHOST: qalum-postgres
-      PGUSER: "${QALUM_POSTGRES_USER:-qalum}"
-      PGPASSWORD: "${QALUM_POSTGRES_PASSWORD:-qalum}"
-      PGDATABASE: "${QALUM_POSTGRES_DB:-qalum}"
-      QALUM_POSTGRES_APP_PASSWORD: "${QALUM_POSTGRES_APP_PASSWORD:-qalum-app-local}"
-
+  # The administrator migrator owns schema and runtime login provisioning.
   qalum-migrate:
     image: qalum-server:latest
     build:
@@ -137,12 +121,13 @@ services:
       dockerfile: deployments/docker/Dockerfile
     restart: "no"
     depends_on:
-      qalum-db-bootstrap:
-        condition: service_completed_successfully
+      qalum-postgres:
+        condition: service_healthy
     command: ["-migrate"]
     environment:
       QALUM_SERVER_CONFIG: ""
       QALUM__DATABASE__URL: "${QALUM_MIGRATION_DATABASE_URL:-postgres://${QALUM_POSTGRES_USER:-qalum}:${QALUM_POSTGRES_PASSWORD:-qalum}@qalum-postgres:5432/${QALUM_POSTGRES_DB:-qalum}?sslmode=disable}"
+      QALUM_MIGRATION_RUNTIME_URL: "${QALUM_DATABASE_URL:-postgres://qalum_app:${QALUM_POSTGRES_APP_PASSWORD:-qalum-app-local}@qalum-postgres:5432/${QALUM_POSTGRES_DB:-qalum}?sslmode=disable}"
 
   qalum-server:
     image: qalum-server:latest
