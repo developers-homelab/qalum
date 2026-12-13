@@ -137,6 +137,10 @@ CLI 或手動改使用者層設定檔，daemon 偵測到後也會送出事件（
 
 ## 開發
 
+介面沿用 Web Console 的分組導覽、線條圖示與語意色彩。標頭以原生向量山景整合共用穿山甲圖層，
+清晨與黃昏各自使用不同的光影漸變；「外觀」維持右上角的獨立對話框。
+設定頁依資料來源、啟動行為、daemon 與診斷分成卡片，功能與 daemon API 邊界保持一致。
+
 需求：`desktop/global.json` 指定的 .NET SDK（支援 `latestMajor` 向上相容）。封裝腳本另使用 Python 3 標準函式庫
 （Windows 使用 `python`，不使用 `python3` WindowsApps alias）。
 

@@ -1,4 +1,6 @@
 {
+  "nav.groupWorkspace": "工作區",
+  "nav.groupManage": "管理",
   "nav.tunnels": "通道",
   "nav.connections": "已存連線",
   "nav.remote": "Remote",

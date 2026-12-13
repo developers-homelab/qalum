@@ -10,6 +10,19 @@ namespace Qalum.Desktop.Tests;
 
 public sealed class SceneTests
 {
+    [Fact]
+    public void DawnBrightensThroughCoolLightWhileDuskFadesThroughWarmLight()
+    {
+        static double Brightness(string color) { var c = Avalonia.Media.Color.Parse(color); return .2126 * c.R + .7152 * c.G + .0722 * c.B; }
+        Assert.True(Brightness(HabitatLight.At("dawn", 0).Sky) < Brightness(HabitatLight.At("dawn", 1).Sky));
+        Assert.True(Brightness(HabitatLight.At("dusk", 0).Sky) > Brightness(HabitatLight.At("dusk", 1).Sky));
+        var dawn = Avalonia.Media.Color.Parse(HabitatLight.At("dawn", .5).Sky);
+        var sunset = Avalonia.Media.Color.Parse(HabitatLight.At("dusk", .5).Haze);
+        Assert.True(dawn.B > dawn.R);
+        Assert.True(sunset.R > sunset.B);
+        Assert.Equal(HabitatLight.At("night", 1), HabitatLight.At("dawn", 0));
+    }
+
     [AvaloniaFact]
     public void SceneAnimationTracksMotionVisibilityAndVisualLifetime()
     {
