@@ -280,7 +280,7 @@ func (s *Service) RevokeRole(ctx context.Context, actorID, targetID, roleName st
 		if err := s.stack.PolicyStore.UnassignRole(work, foundation.HostScopeRef, scope.PrincipalRef{Kind: "user", ID: targetID}, roleObj.ID); err != nil {
 			return err
 		}
-		if err := s.meta.DeleteRoleGrantSource(work, targetID, roleObj.ID); err != nil {
+		if err := s.refreshRoleSourceInUOW(work, targetID, roleObj.ID); err != nil {
 			return err
 		}
 		if len(beforeAssign) > 0 {
@@ -654,18 +654,21 @@ func (s *Service) syncClaimRoleInUOW(work context.Context, principalID, roleID s
 	src := sources[roleID]
 
 	if shouldHold {
-		if held {
-			return nil
-		}
 		if err := s.stack.PolicyStore.AssignRole(work, policy.RoleAssignment{
 			Scope:     foundation.HostScopeRef,
 			Principal: pRef,
 			RoleID:    roleID,
+			Origin:    foundation.RoleOriginClaim,
 		}); err != nil {
 			return err
 		}
-		if err := s.meta.SetRoleGrantSource(work, principalID, roleID, contracts.GrantSourceClaim, s.now()); err != nil {
-			return err
+		if src != contracts.GrantSourceManual && src != contracts.GrantSourceSeed {
+			if err := s.meta.SetRoleGrantSource(work, principalID, roleID, contracts.GrantSourceClaim, s.now()); err != nil {
+				return err
+			}
+		}
+		if held {
+			return nil
 		}
 		return s.recordAuditInUOW(work, principalID, "", "role_granted", map[string]any{
 			"actor_id": foundation.SystemPrincipalID,
@@ -675,24 +678,41 @@ func (s *Service) syncClaimRoleInUOW(work context.Context, principalID, roleID s
 	}
 
 	// Revoke ONLY if the role was granted by an OIDC claim (never touch manual/seed grants).
-	if !held || src != contracts.GrantSourceClaim {
+	if !held {
+		return nil
+	}
+	assignments, err := s.stack.PolicyStore.ListRoleAssignments(work, foundation.HostScopeRef)
+	if err != nil {
+		return err
+	}
+	claimHeld, otherHeld := false, false
+	for _, a := range assignments {
+		if a.Principal == pRef && a.RoleID == roleID {
+			if a.Origin == foundation.RoleOriginClaim {
+				claimHeld = true
+			} else {
+				otherHeld = true
+			}
+		}
+	}
+	if !claimHeld {
 		return nil
 	}
 	beforeHolders, err := s.activeHoldersOfPerm(work, foundation.PermRolesAssign)
 	if err != nil {
 		return err
 	}
-	if domain.RemainingActiveHolders(beforeHolders, principalID) == 0 {
+	if !otherHeld && domain.RemainingActiveHolders(beforeHolders, principalID) == 0 {
 		for _, h := range beforeHolders {
 			if h == principalID {
 				return nil // Never strip the last active administrator via OIDC claim drop.
 			}
 		}
 	}
-	if err := s.stack.PolicyStore.UnassignRole(work, foundation.HostScopeRef, pRef, roleID); err != nil {
+	if err := s.stack.PolicyStore.UnassignRoleByOrigin(work, foundation.HostScopeRef, pRef, roleID, foundation.RoleOriginClaim); err != nil {
 		return err
 	}
-	if err := s.meta.DeleteRoleGrantSource(work, principalID, roleID); err != nil {
+	if err := s.refreshRoleSourceInUOW(work, principalID, roleID); err != nil {
 		return err
 	}
 	return s.recordAuditInUOW(work, principalID, "", "role_revoked", map[string]any{
@@ -700,6 +720,45 @@ func (s *Service) syncClaimRoleInUOW(work context.Context, principalID, roleID s
 		"role":     roleID,
 		"source":   contracts.GrantSourceClaim,
 	})
+}
+
+// refreshRoleSourceInUOW keeps the console's source label aligned with the
+// effective assignment after removing one v0.8.0 ownership origin.
+func (s *Service) refreshRoleSourceInUOW(work context.Context, principalID, roleID string) error {
+	assignments, err := s.stack.PolicyStore.ListRoleAssignments(work, foundation.HostScopeRef)
+	if err != nil {
+		return err
+	}
+	source := ""
+	for _, a := range assignments {
+		if a.Principal != (scope.PrincipalRef{Kind: "user", ID: principalID}) || a.RoleID != roleID {
+			continue
+		}
+		if a.Origin == policy.OriginManual {
+			source = contracts.GrantSourceManual
+			break
+		}
+		source = contracts.GrantSourceClaim
+	}
+	if source == "" {
+		return s.meta.DeleteRoleGrantSource(work, principalID, roleID)
+	}
+	return s.meta.SetRoleGrantSource(work, principalID, roleID, source, s.now())
+}
+
+func (s *Service) removeAllRolesInUOW(work context.Context, principal scope.PrincipalRef) error {
+	assignments, err := s.stack.PolicyStore.ListRoleAssignments(work, foundation.HostScopeRef)
+	if err != nil {
+		return err
+	}
+	for _, a := range assignments {
+		if a.Principal == principal {
+			if err := s.stack.PolicyStore.UnassignRoleByOrigin(work, foundation.HostScopeRef, principal, a.RoleID, a.Origin); err != nil {
+				return err
+			}
+		}
+	}
+	return nil
 }
 
 func mapPolicyErr(err error) error {

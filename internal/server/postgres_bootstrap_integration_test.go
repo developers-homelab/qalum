@@ -7,6 +7,7 @@ import (
 	"crypto/rand"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"log/slog"
@@ -165,6 +166,13 @@ func TestPostgresAdministratorMigratesAndRuntimeCannotDDL(t *testing.T) {
 		t.Fatal(err)
 	}
 	memberToken, _ := login(member.Username)
+	issued, err := app.root.Contracts.Access.CreateAPIKey(ctx, member.ID, "v080-creator-bound", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := app.root.Contracts.Verifier.VerifyAPIKey(ctx, issued.Secret); err != nil {
+		t.Fatalf("creator-bound key: %v", err)
+	}
 	check(memberToken, "/v1/console/me/apikeys", http.StatusOK)
 	check(memberToken, "/v1/console/admin/audit/events", http.StatusForbidden)
 	if err := app.root.Contracts.Access.GrantRole(ctx, adminAccount.ID, member.ID, foundation.RoleAdmin); err != nil {
@@ -179,6 +187,14 @@ func TestPostgresAdministratorMigratesAndRuntimeCannotDDL(t *testing.T) {
 	sysCtx, err := app.stack.BindSystem(ctx)
 	if err != nil {
 		t.Fatal(err)
+	}
+	if err := app.stack.UOW.Within(sysCtx, uow.Options{Mode: uow.ReadWrite}, func(work context.Context) error {
+		return app.stack.PolicyStore.SetGrant(work, policy.Grant{Scope: foundation.HostScopeRef, Provider: policy.ProviderUser, ProviderKey: policy.PrincipalKey(scope.PrincipalRef{Kind: "user", ID: member.ID}), Permission: foundation.PermTunnelsRead, Decision: policy.Deny})
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := app.root.Contracts.Verifier.VerifyAPIKey(ctx, issued.Secret); !errors.Is(err, accesscontracts.ErrForbidden) {
+		t.Fatalf("key retained withdrawn creator authority: %v", err)
 	}
 	if err := app.stack.UOW.Within(sysCtx, uow.Options{Mode: uow.ReadWrite}, func(work context.Context) error {
 		return app.stack.PolicyStore.SetGrant(work, policy.Grant{

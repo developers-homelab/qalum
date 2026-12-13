@@ -8,6 +8,8 @@ import (
 	"strings"
 	"time"
 
+	pgclock "github.com/pangolin-framework/pangolin/kernel/clock"
+
 	"github.com/pangolin-framework/pangolin/modules/identity/oidc"
 	"github.com/pangolin-framework/pangolin/platform/cache"
 	pgredis "github.com/pangolin-framework/pangolin/platform/cache/redis"
@@ -54,7 +56,7 @@ func OpenCache(ctx context.Context, cfg *config.Config, clock func() time.Time) 
 		if err != nil {
 			return nil, fmt.Errorf("foundation: memory cache: %w", err)
 		}
-		memEph, err := cache.NewMemoryEphemeral(defaultEphemeralSz, cache.WithEphemeralClock(clock))
+		memEph, err := cache.NewMemoryEphemeral(defaultEphemeralSz, cache.WithEphemeralClock(pgclock.Func(clock)))
 		if err != nil {
 			return nil, fmt.Errorf("foundation: memory ephemeral store: %w", err)
 		}

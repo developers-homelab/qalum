@@ -3,6 +3,7 @@ package foundation
 import (
 	"context"
 	"database/sql"
+	"errors"
 	"fmt"
 	"io/fs"
 	"path"
@@ -65,6 +66,9 @@ func ApplyMigrations(ctx context.Context, sqlDB *sql.DB, dialect database.Dialec
 			return fmt.Errorf("foundation: prepare PostgreSQL roles using the migrator administrator: %w", err)
 		}
 	}
+	if err := prepareLegacyRoleOrigins(ctx, sqlDB, dialect); err != nil {
+		return err
+	}
 	all := append(CoreMigrations(dialect.Effective().Engine), extra...)
 	fsMap := make(map[string]fs.FS, len(all))
 	mods := make([]migration.ModuleMigrations, 0, len(all))
@@ -81,7 +85,12 @@ func ApplyMigrations(ctx context.Context, sqlDB *sql.DB, dialect database.Dialec
 	if err != nil {
 		return fmt.Errorf("foundation: create migration runner: %w", err)
 	}
-	if err := runner.Apply(ctx, mods); err != nil {
+	err = runner.Apply(ctx, mods)
+	if frameworkOrderingError(err) {
+		backfillErr := backfillFrameworkMigrations(ctx, sqlDB, dialect)
+		err = errors.Join(backfillErr, runner.Apply(ctx, mods))
+	}
+	if err != nil {
 		return fmt.Errorf("foundation: apply migrations: %w", err)
 	}
 	return nil

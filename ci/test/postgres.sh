@@ -33,4 +33,5 @@ fi
 go build -o "$binary" ./cmd/qalum-server
 QALUM_TEST_SERVER_BINARY="$binary" \
 QALUM_TEST_POSTGRES_ADMIN_URL="postgres://postgres:qalum-ci-only@127.0.0.1:$port/postgres?sslmode=disable" \
-	go test -count=1 -v -tags integration ./internal/server -run '^TestPostgresAdministratorMigratesAndRuntimeCannotDDL$'
+	go test -count=1 -v -tags integration ./internal/server/foundation ./internal/server/modules/access/application ./internal/server \
+	-run '^Test(LegacyRoleSourcesUpgradeWithoutChangingOwnership|FrameworkUpgradeBackfillsBelowApplicationVersion|ClaimRoleOriginsPreserveManualGrantsAndAccountCleanup|PostgresAdministratorMigratesAndRuntimeCannotDDL)$'

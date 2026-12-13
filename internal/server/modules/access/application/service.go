@@ -201,15 +201,15 @@ func (s *Service) effectivePermList(ctx context.Context, principalID string) ([]
 		return nil, err
 	}
 	defs := s.stack.PolicyRegistry.All()
-	userDenied := make(map[string]bool, len(defs))
+	explicitlyDenied := make(map[string]bool, len(defs))
 	allowedSet := make(map[string]bool, len(defs))
 	for _, d := range defs {
 		rules, err := s.stack.PolicyStore.SnapshotRules(ctx, foundation.HostScopeRef, pRef, roleIDs, d.Code)
 		if err != nil {
 			return nil, err
 		}
-		if rules.User == policy.Deny {
-			userDenied[d.Code] = true
+		if policy.RulesExplicitlyDenied(rules) {
+			explicitlyDenied[d.Code] = true
 		}
 		if policy.Allowed(rules) {
 			allowedSet[d.Code] = true
@@ -222,7 +222,7 @@ func (s *Service) effectivePermList(ctx context.Context, principalID string) ([]
 		}
 		blocked := false
 		for _, anc := range s.stack.PolicyRegistry.Ancestors(d.Code) {
-			if userDenied[anc] {
+			if explicitlyDenied[anc] {
 				blocked = true
 				break
 			}
@@ -245,7 +245,7 @@ func (s *Service) principalHasPerm(ctx context.Context, principalID, perm string
 		if err != nil {
 			return false, err
 		}
-		if ancRules.User == policy.Deny {
+		if policy.RulesExplicitlyDenied(ancRules) {
 			return false, nil
 		}
 	}
