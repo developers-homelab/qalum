@@ -38,6 +38,9 @@ const (
 const (
 	RoleAdmin = "admin"
 	RoleUser  = "user"
+	// RoleOriginClaim owns Qalum's aggregate OIDC admin-claim assignment.
+	// Manual and seed assignments retain policy.OriginManual independently.
+	RoleOriginClaim = "qalum:claim"
 )
 
 // Shipped Qalum permission codes (AUTH-073, AUTH-074; 33 total).

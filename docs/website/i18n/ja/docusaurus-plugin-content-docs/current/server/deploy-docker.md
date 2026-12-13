@@ -19,7 +19,7 @@ ghcr.io/developers-homelab/qalum-server:<バージョンタグ>
 - **アーキテクチャ自動対応**：同じタグで `linux/amd64`（一般的な x86 サーバー）と `linux/arm64`（AWS Graviton、Raspberry Pi、Apple Silicon）の両方に対応しており、Docker が環境に合ったものを自動で取得します。
 - **軽量構成**：`alpine:3.20` ベースで、中身は `qalum-server`・`seedadmin`・CA 証明書・`wget` のみ。余計なビルドツールは入っていません。
 - **タグの選び方**：
-  - 本番環境ではバージョンを固定することをおすすめします。たとえば **`0.9`**（`0.9.0` に対応）やパッチ指定の **`0.9.1`** などです。
+  - 本番環境ではバージョンを固定することをおすすめします。たとえば **`0.9`**（最新の `0.9.x` を追跡）やパッチ指定の **`0.9.1`** などです。
   - プレリリース版を試したい場合は **`0.10.0-beta.1`** のようなタグを使います。
 
 まずはイメージを取得して、問題なく動くか確認しましょう。
@@ -154,12 +154,24 @@ services:
       timeout: 3s
       retries: 15
 
-  qalum-server:
-    image: ghcr.io/developers-homelab/qalum-server:0.9
-    restart: unless-stopped
+  qalum-migrate:
+    image: ghcr.io/developers-homelab/qalum-server:0.9.1
+    restart: "no"
     depends_on:
       postgres:
         condition: service_healthy
+    command: ["-migrate"]
+    environment:
+      QALUM_SERVER_CONFIG: ""
+      QALUM__DATABASE__URL: "postgres://qalum:${POSTGRES_PASSWORD}@postgres:5432/qalum?sslmode=disable"
+      QALUM_MIGRATION_RUNTIME_URL: "postgres://qalum_app:${POSTGRES_APP_PASSWORD:?Set POSTGRES_APP_PASSWORD}@postgres:5432/qalum?sslmode=disable"
+
+  qalum-server:
+    image: ghcr.io/developers-homelab/qalum-server:0.9.1
+    restart: unless-stopped
+    depends_on:
+      qalum-migrate:
+        condition: service_completed_successfully
       redis:
         condition: service_healthy
     ports:
@@ -170,7 +182,7 @@ services:
       - qalum-data:/var/lib/qalum
       - qalum-audit-archive:/var/lib/qalum/audit-archive
     environment:
-      QALUM__DATABASE__URL: "postgres://qalum:${POSTGRES_PASSWORD}@postgres:5432/qalum?sslmode=disable"
+      QALUM__DATABASE__URL: "postgres://qalum_app:${POSTGRES_APP_PASSWORD}@postgres:5432/qalum?sslmode=disable"
       QALUM__CACHE__URL: "redis://:${REDIS_PASSWORD}@redis:6379/0"
       QALUM__SEED__USERNAME: "admin"
       QALUM__SEED__PASSWORD: "${INITIAL_ADMIN_PASSWORD}"
@@ -187,6 +199,10 @@ volumes:
   qalum-data:
   qalum-audit-archive:
 ```
+
+デプロイ前に `POSTGRES_PASSWORD`、`POSTGRES_APP_PASSWORD`、`REDIS_PASSWORD`、`INITIAL_ADMIN_PASSWORD` を設定します。DB 管理者のパスワードは PostgreSQL と `qalum-migrate` のみに渡し、server は別の `qalum_app` ログインを使います。URL 内のパスワードはパーセントエンコードしてください。
+
+更新前にバックアップして旧 server を停止し、`docker compose up -d --force-recreate qalum-migrate qalum-server` を実行します。新版 migrator が再実行され、完了後に server が起動します。付与元の照合とロールバックは [アップグレードガイド](./maintenance) を参照してください。
 
 :::danger 公開前に必ず押さえておきたい 2 つのコンテナの落とし穴
 1. **コンテナ内では必ず `0.0.0.0` にバインドし、`127.0.0.1` にしない**：`server.listen` を `127.0.0.1:18080` にしてしまうと、Docker 経由で転送された通信が切断されて空の応答になるのに、コンテナ内の `healthcheck` は緑のまま `healthy` になり、原因調査にとても苦労します。外部からのアクセス制限は compose 側の `127.0.0.1:18080:18080` で行ってください。

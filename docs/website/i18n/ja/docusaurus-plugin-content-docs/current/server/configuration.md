@@ -83,6 +83,7 @@ Web コンソールの **「管理 / 設定」** から変更すると、再起�
 | 設定キー / 環境変数 | 既定値 | 説明 |
 |---|---|---|
 | `database.url` | 空（SQLite） | `postgres://...`（PostgreSQL 16）または `mysql://...`（MySQL 8.0.13+ / 8.4） |
+| `QALUM_MIGRATION_RUNTIME_URL` | 未設定 | PostgreSQL migrator 専用。未作成の app ログインを作成し `pangolin_app` を付与する接続 URL。両接続は同じ DB を指定 |
 | `cache.url` | 空（インメモリ） | `redis://...`、`rediss://...`、`unix://...`（Redis 6.2+ / Valkey） |
 | `seed.username` / `password` / `name` / `resetAdmin` | — | 最初の管理者の作成および緊急リセット |
 | `QALUM_SERVER_CONFIG` | コンテナ既定 `/etc/qalum/config.yaml` | ベースとなる YAML ファイルのパス（`""` で組み込み既定値のみ使用） |

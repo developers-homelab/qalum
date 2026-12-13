@@ -23,7 +23,7 @@ Once the `desktop` plugin is installed, you can launch it any of these ways:
 
 ## Tour of the Seven Sidebar Sections
 
-When you open the window, the left sidebar organizes everything you use into seven clear tabs:
+The sidebar groups Tunnels, Saved connections, Folders, and Stacks under **Workspace**, and Remote, Servers & keys, and Settings under **Manage**. The seven pages provide:
 
 | Tab | What you'll do here |
 |---|---|
@@ -40,6 +40,8 @@ Two handy shortcuts also sit at the bottom of the sidebar:
 - **Language**: Switch anytime between **繁體中文**, **English**, and **日本語** (takes effect immediately and doesn't change your CLI settings).
 
 ## Switching the Daylight Pangolin Themes
+
+Desktop and Web use consistent navigation groups, icons, and daylight colors. Dawn brightens with cool morning light; dusk fades through warm sunset colors. Appearance stays in the top-right corner, and appearance changes do not affect tunnels.
 
 Click **◐ Appearance** in the top-right corner of the window to customize Qalum's signature Taiwanese pangolin daylight theme:
 

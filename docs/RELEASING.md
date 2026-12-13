@@ -13,6 +13,40 @@
 
 ---
 
+## Git 分支拓撲、合併與 Commit Message 強制規範
+
+本專案同步以根目錄 [`AGENTS.md`](../AGENTS.md) 與本節作為單一權威規範，所有開發者與自動化工具皆須嚴格遵守：
+
+### 分支與合併規則
+
+| 分支 | 職責 | `--first-parent` 允許的節點 | 合併方式 |
+|---|---|---|---|
+| **`main`** | 正式版發佈線 | 除初始提交外，**僅限正式發版節點 `release: vX.Y.Z`** | **強制 `--no-ff`**；嚴禁 `--ff`、`squash`、`rebase`，嚴禁直接 commit 功能、文件、修補或使用 `chore(release):` |
+| **`rc`** | 先行版發佈線 | **僅限先行版發版節點 `release: vX.Y.Z-(alpha\|beta\|rc).N`**（無先行版時對齊 `main`） | **強制 `--no-ff`**；嚴禁 `--ff`、`squash`、`rebase`，嚴禁編造不存在的 RC 歷史 |
+| **`develop`** | 日常開發與整合線 | 開發提交、開發版號推進（`vX.Y.Z-dev`）與發版後回併 | 從 `main`／`rc` 回併**強制 `--no-ff`** |
+
+- **發版後修補**：一律先在 `develop` 或 `fix/*` 分支提交，再以 `--no-ff` 併入目標發版分支建立新的 `release: ...` 節點；**嚴禁把 `fix(...)` 直接掛上正式 tag 或快轉進 `main`／`rc`**。
+- **同步回 `develop`**：發版後從 `main` 回併 `develop` 一律使用 `git merge --no-ff main`，沿用 Git 原生訊息 `Merge branch 'main' into develop`，**嚴禁自創 `merge:` 前綴**。
+- **本機防呆建議**（僅鎖定發版分支 `main` 與 `rc`）：
+  ```bash
+  git config branch.main.mergeoptions "--no-ff"
+  git config branch.rc.mergeoptions "--no-ff"
+  ```
+
+### Commit Message 規範
+
+- **發版節點（固定格式）**：
+  - `main` 正式版：`release: vX.Y.Z`（搭配 annotated tag `vX.Y.Z`，訊息 `Release vX.Y.Z`）
+  - `rc` 先行版：`release: vX.Y.Z-(alpha|beta|rc).N`（搭配 annotated tag `vX.Y.Z-(alpha|beta|rc).N`）
+  - **嚴禁**將發版節點標記為 `chore(release):`。
+- **一般開發提交（Conventional Commits 1.0.0）**：`<type>(<scope>): <subject>`（英文祈使句、首字小寫、不加句號、主旨 ≤ 72 字元）。
+  - 允許的 `<type>` 白名單：`feat`、`fix`、`refactor`、`perf`、`docs`、`test`、`build`、`ci`、`style`、`chore`、`revert`。
+  - `<scope>` 僅限單一模組名；跨多模組變更直接省略 scope，不用逗號串接多 scope。
+  - `develop` 推進下一開發版號固定為 `chore: bump develop version to vX.Y.Z-dev`。
+- **分支回併**：維持 Git 原生格式 `Merge branch 'main' into develop`，嚴禁自創 `merge:`。
+
+---
+
 ## 三分支與版號規則（Go SemVer 慣例）
 
 CLI、compose plugin、Desktop、server、Web Console 與操作手冊共用同一版號：
@@ -76,8 +110,8 @@ sh ci/verify-local.sh --check-branch main --integration --docker
    ```powershell
    .\ci\verify-local.ps1 -CheckBranch rc -Integration
    ```
-3. 開 PR 合併至 `rc`，等待 `ci.yml` 的 `verify` 通過後合併。
-4. 在 `rc` 的該 commit 上打 tag 並推送：
+3. 開 PR 以 **Merge commit（`--no-ff`）** 合併至 `rc`（commit 訊息固定為 `release: v0.8.0-rc.1`，嚴禁 `--ff`／squash／rebase），等待 `ci.yml` 的 `verify` 通過後合併。
+4. 在 `rc` 的該發版節點上打 tag 並推送：
    ```bash
    git checkout rc && git pull --ff-only
    git tag -a v0.8.0-rc.1 -m "Release v0.8.0-rc.1"
@@ -95,8 +129,8 @@ sh ci/verify-local.sh --check-branch main --integration --docker
    ```powershell
    .\ci\verify-local.ps1 -CheckBranch main -Integration
    ```
-3. 開 PR 合併至 `main`，等待 `ci.yml` 的 `verify` 通過後合併。
-4. 在 `main` 的該 commit 上打正式 tag 並推送：
+3. 開 PR 以 **Merge commit（`--no-ff`）** 合併至 `main`（commit 訊息固定為 `release: v0.8.0`，嚴禁 `--ff`／squash／rebase），等待 `ci.yml` 的 `verify` 通過後合併。
+4. 在 `main` 的該發版節點上打正式 tag 並推送：
    ```bash
    git checkout main && git pull --ff-only
    git tag -a v0.8.0 -m "Release v0.8.0"
@@ -105,7 +139,7 @@ sh ci/verify-local.sh --check-branch main --integration --docker
 5. 發佈結果：
    - `release.yml` 驗證 commit 屬於 `origin/main` 且 6 處原始碼皆為 `0.8.0`，發佈 GitHub Release（含 `SHA256SUMS` 與 `RELEASE-NOTE.md`）與 GHCR `:0.8.0`、`:0.8`、`:latest`。
    - 若此次正式版有更新 `docs/website/**`，`pages.yml` 會自動建置並更新 GitHub Pages 操作手冊。
-6. 回到 `develop` 推進下一版本的開發版號（例如 `sh ci/bump-version.sh 0.9.0-dev`）。
+6. 將 `main` 以 `--no-ff` 回併 `develop`（沿用 `Merge branch 'main' into develop`），再推進下一版本的開發版號（例如 `sh ci/bump-version.sh 0.9.0-dev`，提交訊息 `chore: bump develop version to v0.9.0-dev`）。
 
 ### 3. Develop 測試快照（`develop` 分支）
 
@@ -118,7 +152,7 @@ sh ci/verify-local.sh --check-branch main --integration --docker
 
 推送 workflow 後，建議於 GitHub Repository Settings 完成以下保護與頁面設定：
 
-1. **Branch Ruleset — `main`**：啟用 Require a pull request before merging、Require status checks to pass（選擇 `verify`）、Block force pushes 與 Block deletions。
-2. **Branch Ruleset — `rc`**：啟用 Require a pull request before merging、Require status checks to pass（選擇 `verify`）、Block force pushes 與 Block deletions。
+1. **Branch Ruleset — `main`**：啟用 Require a pull request before merging（`allowed_merge_methods` **僅允許 `merge`**，停用 `squash` 與 `rebase`）、Require status checks to pass（選擇 `verify`）、Block force pushes 與 Block deletions。
+2. **Branch Ruleset — `rc`**：啟用 Require a pull request before merging（`allowed_merge_methods` **僅允許 `merge`**，停用 `squash` 與 `rebase`）、Require status checks to pass（選擇 `verify`）、Block force pushes 與 Block deletions。
 3. **Tag Ruleset — `v*`**：僅允許倉庫維護者建立 tag，並封鎖 update 與 deletion（確保已發佈 tag 不可竄改）。
 4. **GitHub Pages**：前往 **Settings → Pages → Build and deployment → Source**，選擇 **GitHub Actions**。

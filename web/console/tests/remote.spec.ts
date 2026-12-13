@@ -1,3 +1,4 @@
+import { redesignEn, redesignZhTW, redesignJa } from '../src/locales/redesign'
 import { test, expect, type Locator, type Page } from '@playwright/test'
 import AxeBuilder from '@axe-core/playwright'
 import { currentPassword, mockConsole, noPageOverflow, remoteAdminPermissions, remoteConfigurePermissions, remotePairing, remoteUserPermissions, seedAppearance, userPermissions } from './fixtures'
@@ -30,7 +31,7 @@ const adminDevices = (page: Page) => page.locator('section[aria-labelledby="h-re
 
 async function openRemote(page: Page) {
   await page.goto('/console/remote')
-  await expect(page.getByRole('heading', { name: 'My devices', level: 1 })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Remote tunnel control', level: 1 })).toBeVisible()
   await expect(device(page, 'rd_devbox')).toBeVisible()
 }
 
@@ -56,8 +57,8 @@ for (const [who, permissions, mine, admin] of [
     await page.goto('/console/mine')
     const nav = page.locator('nav')
     await expect(nav.getByRole('link', { name: 'My tunnels', exact: true })).toBeVisible()
-    await expect(nav.getByRole('link', { name: 'My devices', exact: true })).toHaveCount(mine ? 1 : 0)
-    await expect(nav.getByRole('link', { name: 'Remote devices', exact: true })).toHaveCount(admin ? 1 : 0)
+    await expect(nav.getByRole('link', { name: 'Remote tunnel control', exact: true })).toHaveCount(mine ? 1 : 0)
+    await expect(nav.getByRole('link', { name: 'Remote pairings', exact: true })).toHaveCount(admin ? 1 : 0)
     // The route permission is enforced, not only the menu.
     await page.goto('/console/remote')
     await expect(page).toHaveURL(mine ? /\/console\/remote$/ : /\/console\/mine$/)
@@ -91,6 +92,7 @@ test('each device says whether it is there; only an online, synced device offers
   await expect(row(page, /shop \/ api/)).toContainText('assigned when it opens')
 
   // Offline: when it was last seen, and nothing to act on but the pairing.
+  await page.getByRole('tab', { name: 'travel-laptop', exact: true }).click()
   const laptop = device(page, 'rd_laptop')
   const lastSeen = await page.evaluate((at) => new Date(at).toLocaleString(), '2026-11-20T08:00:00Z')
   await expect(laptop.locator('.tag', { hasText: /^offline$/ })).toBeVisible()
@@ -101,6 +103,7 @@ test('each device says whether it is there; only an online, synced device offers
   await expect(laptop.getByRole('button', { name: 'Revoke pairing' })).toBeEnabled()
 
   // Online but not synced: the same, said differently.
+  await page.getByRole('tab', { name: 'build-box', exact: true }).click()
   const build = device(page, 'rd_build')
   await expect(build.locator('.tag', { hasText: /^not synced$/ })).toBeVisible()
   await expect(build).toContainText('it has not reported its connections yet')
@@ -369,6 +372,7 @@ test('closing a connection started on the device itself asks first, and is bound
 test('a pairing can be revoked, offline device included, after a confirmation', async ({ page }) => {
   const state = await mockConsole(page, { permissions: remoteUserPermissions })
   await openRemote(page)
+  await page.getByRole('tab', { name: 'travel-laptop', exact: true }).click()
   const laptop = device(page, 'rd_laptop')
   await laptop.getByRole('button', { name: 'Revoke pairing' }).click()
   await expect(dialog(page)).toContainText('Revoke the pairing with travel-laptop?')
@@ -401,7 +405,7 @@ test('pairing: the device, its key and the code, confirmed with the account pass
   expect(state.bodies.get('POST /me/remote/pairings/rd_new/confirm')).toEqual({ code: 'ABCD-EFGH', password: currentPassword })
   await page.getByRole('link', { name: 'Go to My devices' }).click()
   await expect(page).toHaveURL(/\/console\/remote$/)
-  await expect(page.getByRole('heading', { name: 'My devices', level: 1 })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Remote tunnel control', level: 1 })).toBeVisible()
   // Leaving does not make the pairing page read a pairing with no id.
   expect(state.calls.filter((c) => c.startsWith('GET /me/remote/pairings/'))).toEqual(['GET /me/remote/pairings/rd_new'])
 })
@@ -606,9 +610,9 @@ test('admin: devices filter by when they were last seen, and delete after a conf
 // this checks what reaches the screen: the page in that language, no key
 // names, no English left behind, and nothing wider than a phone.
 const titles = {
-  en: [remoteEn.remoteTitle, remoteEn.remotePairTitle, remoteEn.remoteAdminTitle],
-  'zh-TW': [remoteZhTW.remoteTitle, remoteZhTW.remotePairTitle, remoteZhTW.remoteAdminTitle],
-  ja: [remoteJa.remoteTitle, remoteJa.remotePairTitle, remoteJa.remoteAdminTitle],
+  en: [redesignEn.remoteTitle, remoteEn.remotePairTitle, redesignEn.remoteAdminTitle],
+  'zh-TW': [redesignZhTW.remoteTitle, remoteZhTW.remotePairTitle, redesignZhTW.remoteAdminTitle],
+  ja: [redesignJa.remoteTitle, remoteJa.remotePairTitle, redesignJa.remoteAdminTitle],
 } as const
 const tables = { en: remoteEn, 'zh-TW': remoteZhTW, ja: remoteJa } as const
 async function untranslated(page: Page, locale: keyof typeof tables, scope: Locator): Promise<string[]> {

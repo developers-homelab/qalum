@@ -21,7 +21,8 @@
 // remote manage on`) there; without either the buttons are not offered, and
 // the page says why. The device decides whether the settings are ones the CLI
 // would save, and refuses a service host that is not its own loopback.
-import { computed, onMounted, onUnmounted, reactive, ref } from 'vue'
+import { computed, onMounted, onUnmounted, reactive, ref, watch } from 'vue'
+import TabBar from '../components/TabBar.vue'
 import * as api from '../api'
 import { ApiError } from '../api'
 import type { RemoteConnection, RemoteDevice, RemoteDeviceKey, RemoteOp, RemoteSettings } from '../api'
@@ -36,6 +37,11 @@ import { hasPermission, requestError, useRequestState } from '../requestState'
 import { pollSeconds } from '../session'
 
 const devices = ref<RemoteDevice[]>([])
+const selectedDevice = ref('')
+watch(devices, list => {
+  if (selectedDevice.value !== 'all' && !list.some(d => d.id === selectedDevice.value)) selectedDevice.value = list[0]?.id || ''
+})
+const deviceTabs = computed(() => [...devices.value.map(d => ({ id: d.id, label: deviceName(d) })), ...(devices.value.length > 1 ? [{ id: 'all', label: t('uiRemoteAll') }] : [])])
 // What is taken: a device id (revoking its pairing) or device/connection
 // (opening or closing it), from the first click until the answer is in.
 const busy = ref(new Set<string>())
@@ -476,8 +482,11 @@ onUnmounted(() => {
       </div>
     </div>
 
-    <ul v-else class="devices" :aria-label="t('remoteDevicesLabel')">
-      <li v-for="d in devices" :key="d.id" class="qalum-frame qalum-frame--quiet" :data-testid="`remote-device-${d.id}`">
+    <template v-else>
+    <TabBar :tabs="deviceTabs" :active="selectedDevice" :label="t('uiRemoteTabs')" id-prefix="remote-tab" panel="remote-panel" @select="id => selectedDevice = id" />
+    <section id="remote-panel" role="tabpanel" :aria-labelledby="'remote-tab-' + selectedDevice">
+    <ul class="devices" :aria-label="t('remoteDevicesLabel')">
+      <li v-for="d in devices" v-show="selectedDevice === 'all' || selectedDevice === d.id" :key="d.id" class="qalum-frame qalum-frame--quiet" :data-testid="`remote-device-${d.id}`">
         <div class="qalum-frame__inner device">
           <div class="device__head">
             <h2 :id="`h-remote-${d.id}`" class="device__name">{{ deviceName(d) }}</h2>
@@ -710,6 +719,8 @@ onUnmounted(() => {
         </div>
       </li>
     </ul>
+    </section>
+    </template>
   </template>
 </template>
 

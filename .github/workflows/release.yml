@@ -20,6 +20,9 @@ on:
 permissions:
   contents: read
 
+env:
+  GOWORK: 'off'
+
 concurrency:
   group: release-${{ github.ref_name }}
   cancel-in-progress: false
@@ -83,6 +86,9 @@ jobs:
           go vet ./...
           go vet -tags integration ./...
           go test -count=1 ./...
+
+      - name: PostgreSQL migrator and Admin permissions
+        run: sh ci/test/postgres.sh
 
       - uses: actions/setup-node@v7
         with:

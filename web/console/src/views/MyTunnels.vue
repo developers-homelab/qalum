@@ -74,7 +74,7 @@ async function closeConnection(conn: Connection) {
   const host = conn.public_host || conn.prefix
   busy.value.add(conn.session_id)
   try {
-    if (!(await ask({ message: msg('closeConfirm', { host }), confirmLabel: msg('close'), danger: true }))) return
+    if (!(await ask({ message: msg('closeConfirm', { host }), context: [{ label: t('colDevice'), value: conn.credential_label || conn.credential_id }, { label: t('colAddress'), value: conn.client_address || '-' }, { label: t('uiNode', { node: node.value }), value: host }], confirmLabel: msg('close'), danger: true }))) return
     await api.closeMyConnection(conn.session_id)
     closedIds.add(conn.session_id)
     connections.value = connections.value.filter((item) => !closedIds.has(item.session_id))
@@ -109,8 +109,7 @@ useLive(['connections'], () => void refresh())
   <!-- Nothing below renders when the load failed: an empty list beside an
        error reads as an answer, and there is none. -->
   <template v-else-if="loaded">
-    <LiveStatus :count="total" :at="currentAt" :busy="connections.length > 0" />
-    <ConnectionTable :connections="connections" :age="age" :busy="busy" :disabled="refreshing" @close="closeConnection" />
+    <ConnectionTable :connections="connections" :age="age" :busy="busy" :disabled="refreshing" :has-more="!!cursor" @close="closeConnection"><template #status><LiveStatus :count="total" :at="currentAt" :busy="connections.length > 0" /></template></ConnectionTable>
     <LoadMore :cursor="cursor" :loading="loadingMore" :disabled="refreshing || busy.size > 0" @more="loadMore" />
   </template>
 </template>

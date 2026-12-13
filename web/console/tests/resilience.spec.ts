@@ -52,7 +52,7 @@ test('clipboard denial keeps the one-time key available for manual copying', asy
   await page.addInitScript(() => {
     Object.defineProperty(navigator.clipboard, 'writeText', { value: () => Promise.reject(new Error('Denied')) })
   })
-  await page.goto('/console/credentials')
+  await page.goto('/console/credentials?tab=api')
   await page.locator('form.newkey input').fill('Build runner')
   await page.locator('form.newkey').getByRole('button', { name: 'Create', exact: true }).click()
   await page.getByRole('button', { name: 'Copy API key', exact: true }).click()

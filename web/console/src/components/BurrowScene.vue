@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { phase } from '../daylight'
+import HabitatPanorama from './HabitatPanorama.vue'
 
 const props = withDefaults(defineProps<{ variant?: 'login' | 'overview' | 'compact' }>(), { variant: 'compact' })
 
@@ -35,6 +36,8 @@ const ambientStars = [
 
 <template>
   <div class="burrow-scene" :class="[`burrow-scene--${variant}`, `burrow-scene--${phase}`]" data-testid="burrow-scene" aria-hidden="true">
+    <HabitatPanorama v-if="!isLogin" />
+    <template v-else>
     <div class="burrow-sky">
       <div v-if="phase === 'night'" class="burrow-sky-stars">
         <span
@@ -118,6 +121,7 @@ const ambientStars = [
         </svg>
       </div>
     </div>
+    </template>
   </div>
 </template>
 

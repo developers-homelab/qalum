@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, nextTick, onMounted, ref } from 'vue'
-import { onBeforeRouteLeave } from 'vue-router'
+import { onBeforeRouteLeave, useRoute, useRouter } from 'vue-router'
+import TabBar from '../components/TabBar.vue'
 import * as api from '../api'
 import type { ApiKey, DeviceKey, ExternalIdentity } from '../api'
 import ApiKeyTable from '../components/ApiKeyTable.vue'
@@ -20,6 +21,14 @@ import { hasPermission, requestError, useRequestState } from '../requestState'
 const keys = ref<DeviceKey[]>([])
 const apiKeys = ref<ApiKey[]>([])
 const identities = ref<ExternalIdentity[]>([])
+const route = useRoute(), router = useRouter()
+const credentialTabs = computed(() => [
+  ...(can('devicekeys:read') ? [{ id: 'devices', label: t('myDeviceKeys') }] : []),
+  ...(can('apikeys:read') || hasPermission('apikeys:create') ? [{ id: 'api', label: t('myApiKeys') }] : []),
+  { id: 'identities', label: t('myIdentities') },
+])
+const credentialTab = computed(() => credentialTabs.value.find(tab => tab.id === route.query.tab)?.id || credentialTabs.value[0].id)
+function selectCredential(id: string) { void router.replace({ query: { ...route.query, tab: id } }) }
 // AUTH-026: whether approving one of this account's logins asks for a code.
 // Null until read, so the switch never shows a value the server did not give.
 const busy = ref(new Set<string>())
@@ -236,8 +245,9 @@ onMounted(() => { void load() })
     </div>
   </div>
 
-  <div class="sections">
-    <section v-if="can('devicekeys:read')" aria-labelledby="h-device-keys">
+  <TabBar :tabs="credentialTabs" :active="credentialTab" :label="t('uiCredentialTabs')" id-prefix="credential-tab" panel="credential-panel" @select="selectCredential" />
+  <div id="credential-panel" class="sections credential-panel" role="tabpanel" :aria-labelledby="'credential-tab-' + credentialTab">
+    <section v-if="can('devicekeys:read')" v-show="credentialTab === 'devices'" aria-labelledby="h-device-keys">
       <h2 id="h-device-keys">{{ t('myDeviceKeys') }}</h2>
       <p class="muted">{{ t('myDeviceKeysIntro') }}</p>
 
@@ -263,7 +273,7 @@ onMounted(() => { void load() })
       <LoadMore v-if="devicesLoaded" :cursor="devicesPaged.cursor.value" :loading="devicesPaged.loadingMore.value" :disabled="devicesRefreshing || busy.size > 0" @more="devicesPaged.loadMore" />
     </section>
 
-    <section v-if="can('apikeys:read') || hasPermission('apikeys:create')" aria-labelledby="h-api-keys">
+    <section v-if="can('apikeys:read') || hasPermission('apikeys:create')" v-show="credentialTab === 'api'" aria-labelledby="h-api-keys">
       <h2 id="h-api-keys">{{ t('myApiKeys') }}</h2>
       <p class="muted">{{ t('myApiKeysIntro') }}</p>
 
@@ -290,7 +300,7 @@ onMounted(() => { void load() })
       <LoadMore v-if="apiLoaded" :cursor="apiPaged.cursor.value" :loading="apiPaged.loadingMore.value" :disabled="apiRefreshing || busy.size > 0" @more="apiPaged.loadMore" />
     </section>
 
-    <section aria-labelledby="h-identities">
+    <section v-show="credentialTab === 'identities'" aria-labelledby="h-identities">
       <h2 id="h-identities">{{ t('myIdentities') }}</h2>
       <p class="muted">{{ t('myIdentitiesIntro') }}</p>
 

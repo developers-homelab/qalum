@@ -10,7 +10,7 @@ test('the audit page reads the trail newest first and names who acted', async ({
   await seedAppearance(page)
   await mockConsole(page)
   await page.goto('/console/audit')
-  await expect(page.getByRole('heading', { name: 'Audit trail', level: 1 })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Audit log', level: 1 })).toBeVisible()
   const rows = page.locator('tbody tr')
   await expect(rows).toHaveCount(2)
   await expect(rows.first()).toContainText('principal_suspended')
@@ -70,7 +70,7 @@ test('the audit page is not offered without audit:read', async ({ page }) => {
   await mockConsole(page, { permissions: userPermissions })
   await page.goto('/console/audit')
   await expect(page).toHaveURL(/\/console\/mine$/)
-  await expect(page.getByRole('link', { name: 'Audit trail' })).toHaveCount(0)
+  await expect(page.getByRole('link', { name: 'Audit log' })).toHaveCount(0)
 })
 
 test('a live list pages, and a poll keeps the pages already shown', async ({ page }) => {

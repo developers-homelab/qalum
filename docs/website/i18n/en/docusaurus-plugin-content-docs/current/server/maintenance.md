@@ -26,6 +26,14 @@ description: "Day-2 operations guide for Qalum Server: backup and safe upgrade r
 Starting in `v0.9.0`, `qalum-server` adopts the modular **panGOlin Framework** and a new database schema—**existing `v0.8.0` databases cannot be upgraded in place**. Back up your `v0.8.0` database first, start `v0.9.0` against a fresh database or volume, and re-seed the initial administrator (existing CLI/Desktop binaries remain wire-compatible and only need to re-run `qalum login`).
 :::
 
+### Upgrading from `v0.9.0` to `v0.9.1`
+
+Qalum `v0.9.1` upgrades panGOlin Framework to `v0.8.0`, fixing PostgreSQL role authorization and administrator audit access. Qalum and the framework have separate version numbers.
+
+Back up the database and stop the old server first. Existing `v0.9.0` framework databases support in-place migration. For PostgreSQL, run the new `qalum-server -migrate` with a database administrator connection before starting the server with an application login that inherits `pangolin_app`. Set `QALUM__DATABASE__URL` separately for each process; keep administrator credentials out of the running server. The migrator can provision a missing application login through `QALUM_MIGRATION_RUNTIME_URL`; otherwise the DBA manages that login.
+
+SQLite and MySQL migrate when the new server starts. Manual and claim role origins are preserved; assignments without recorded origins require explicit classification using the [framework reconciliation guide](https://github.com/pangolin-framework/pangolin/blob/v0.8.0/docs/guides/oidc-origin-reconciliation.md). Do not delete migration records. Rollback requires restoring the pre-upgrade database backup as well as the old binary.
+
 ### Periodically Verify Your Audit Trail Hasn't Been Tampered With
 Qalum links audit records together in a cryptographic hash chain. Schedule this check weekly or monthly:
 

@@ -186,21 +186,30 @@ func (s *Service) effectivePermMap(ctx context.Context, principalID string) (map
 // on an active UOW, preventing UOW_IDENTITY_MISMATCH when an admin or system
 // transaction inspects another principal's permissions).
 func (s *Service) effectivePermList(ctx context.Context, principalID string) ([]string, error) {
+	if _, ok := uow.Current(ctx); !ok {
+		var out []string
+		err := s.stack.UOW.Within(ctx, uow.Options{Mode: uow.ReadOnly}, func(work context.Context) error {
+			var err error
+			out, err = s.effectivePermList(work, principalID)
+			return err
+		})
+		return out, err
+	}
 	pRef := scope.PrincipalRef{Kind: "user", ID: principalID}
 	roleIDs, err := s.stack.PolicyStore.PrincipalRoleIDs(ctx, foundation.HostScopeRef, pRef)
 	if err != nil {
 		return nil, err
 	}
 	defs := s.stack.PolicyRegistry.All()
-	userDenied := make(map[string]bool, len(defs))
+	explicitlyDenied := make(map[string]bool, len(defs))
 	allowedSet := make(map[string]bool, len(defs))
 	for _, d := range defs {
 		rules, err := s.stack.PolicyStore.SnapshotRules(ctx, foundation.HostScopeRef, pRef, roleIDs, d.Code)
 		if err != nil {
 			return nil, err
 		}
-		if rules.User == policy.Deny {
-			userDenied[d.Code] = true
+		if policy.RulesExplicitlyDenied(rules) {
+			explicitlyDenied[d.Code] = true
 		}
 		if policy.Allowed(rules) {
 			allowedSet[d.Code] = true
@@ -213,7 +222,7 @@ func (s *Service) effectivePermList(ctx context.Context, principalID string) ([]
 		}
 		blocked := false
 		for _, anc := range s.stack.PolicyRegistry.Ancestors(d.Code) {
-			if userDenied[anc] {
+			if explicitlyDenied[anc] {
 				blocked = true
 				break
 			}
@@ -236,7 +245,7 @@ func (s *Service) principalHasPerm(ctx context.Context, principalID, perm string
 		if err != nil {
 			return false, err
 		}
-		if ancRules.User == policy.Deny {
+		if policy.RulesExplicitlyDenied(ancRules) {
 			return false, nil
 		}
 	}

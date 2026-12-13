@@ -9,6 +9,9 @@
 # (the Dockerfile's release stage). The build-go job writes them, and the
 # release-image job starts only after it (.github/workflows/release.yml).
 .git/
+# Local workspace paths may refer to sibling checkouts on the host.
+go.work
+go.work.sum
 .release/*
 !.release/image/
 .tags

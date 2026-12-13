@@ -744,14 +744,8 @@ func (s *Service) RejectAccount(ctx context.Context, actorID, targetID string) (
 		out.Status = contracts.StatusRejected
 
 		pRef := scope.PrincipalRef{Kind: "user", ID: targetID}
-		roleIDs, err := s.stack.PolicyStore.PrincipalRoleIDs(work, foundation.HostScopeRef, pRef)
-		if err != nil {
+		if err := s.removeAllRolesInUOW(work, pRef); err != nil {
 			return err
-		}
-		for _, rid := range roleIDs {
-			if err := s.stack.PolicyStore.UnassignRole(work, foundation.HostScopeRef, pRef, rid); err != nil {
-				return err
-			}
 		}
 		if err := s.meta.DeletePrincipalGrantSources(work, targetID); err != nil {
 			return err
@@ -776,7 +770,7 @@ func (s *Service) RejectAccount(ctx context.Context, actorID, targetID string) (
 			return err
 		}
 		for _, l := range links {
-			if err := s.stack.OIDCStore.DeleteLink(work, foundation.HostTenantID, l.ProviderID, l.ExternalSubject); err != nil {
+			if err := s.stack.OIDCStore.DeleteLink(work, l); err != nil {
 				return err
 			}
 		}
@@ -879,14 +873,8 @@ func (s *Service) DeleteAccount(ctx context.Context, actorID, targetID string) e
 		pRef := scope.PrincipalRef{Kind: "user", ID: targetID}
 
 		// Clean up role assignments and direct user permission grants.
-		roleIDs, err := s.stack.PolicyStore.PrincipalRoleIDs(work, foundation.HostScopeRef, pRef)
-		if err != nil {
+		if err := s.removeAllRolesInUOW(work, pRef); err != nil {
 			return err
-		}
-		for _, rid := range roleIDs {
-			if err := s.stack.PolicyStore.UnassignRole(work, foundation.HostScopeRef, pRef, rid); err != nil {
-				return err
-			}
 		}
 		if err := s.meta.DeletePrincipalGrantSources(work, targetID); err != nil {
 			return err
@@ -913,7 +901,7 @@ func (s *Service) DeleteAccount(ctx context.Context, actorID, targetID string) e
 			return err
 		}
 		for _, l := range links {
-			if err := s.stack.OIDCStore.DeleteLink(work, foundation.HostTenantID, l.ProviderID, l.ExternalSubject); err != nil {
+			if err := s.stack.OIDCStore.DeleteLink(work, l); err != nil {
 				return err
 			}
 		}

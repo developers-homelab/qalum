@@ -23,6 +23,9 @@ on:
 permissions:
   contents: read
 
+env:
+  GOWORK: 'off'
+
 concurrency:
   group: ci-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: true
@@ -83,7 +86,7 @@ jobs:
             while IFS= read -r path; do
               [ -n "$path" ] || continue
               case "$path" in
-                deployments/docker/Dockerfile|.dockerignore)
+                deployments/docker/*|deployments/runestone/*|.dockerignore|go.mod|go.sum|cmd/qalum-server/*|cmd/seedadmin/*|internal/server/*|internal/config/*|web/console/*)
                   docker=true
                   ;;
               esac
@@ -97,7 +100,7 @@ jobs:
                   ;;
               esac
               case "$path" in
-                *.go|go.mod|go.sum|.golangci.yml)
+                *.go|go.mod|go.sum|.golangci.yml|internal/server/*.sql|deployments/runestone/*|ci/test/postgres.sh)
                   go=true
                   ;;
               esac
@@ -137,6 +140,7 @@ jobs:
                   ;;
                 .github/workflows/release*.yml)
                   ci_scripts=true
+                  go=true
                   ;;
               esac
             done <<EOF
@@ -186,8 +190,12 @@ jobs:
       - name: CI 與安裝腳本測試
         if: steps.scope.outputs.ci_scripts == 'true'
         run: |
-          sh -n ci/release-version.sh ci/build-binaries.sh ci/bump-version.sh ci/test/release-version.sh ci/verify-local.sh scripts/qalum-installer.sh
+          sh -n ci/release-version.sh ci/build-binaries.sh ci/bump-version.sh ci/test/release-version.sh ci/test/postgres.sh ci/verify-local.sh scripts/qalum-installer.sh
           sh ci/test/release-version.sh
+
+      - name: PostgreSQL migrator 與 Admin 權限回歸
+        if: steps.scope.outputs.go == 'true'
+        run: sh ci/test/postgres.sh
 
       - name: 安裝 .NET 環境
         if: steps.scope.outputs.desktop == 'true'

@@ -492,18 +492,32 @@ export async function chooseDaylight(page: Page, daylight: DaylightChoice) {
 }
 
 export async function noPageOverflow(page: Page) {
-  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1)).toBeTruthy()
+  const size = await page.evaluate(() => ({ width: document.documentElement.scrollWidth, viewport: window.innerWidth }))
+  expect(size.width, `Page overflow at ${page.url()} (${size.width}px / ${size.viewport}px)`).toBeLessThanOrEqual(size.viewport + 1)
 }
 
 export async function capture(page: Page, testInfo: TestInfo, name: string) {
   // Source burrow illustrations and fonts must settle before capturing.
+  const panorama = page.locator('.habitat')
   const layers = page.locator('.burrow-art__layer')
+  if (await panorama.count()) {
+    await expect(panorama).toBeVisible()
+    await panorama.locator('image').evaluateAll(async nodes => {
+      await Promise.all(nodes.map(node => new Promise<void>((resolve,reject) => {
+        const image = new Image()
+        image.onload = () => resolve()
+        image.onerror = () => reject(new Error('Panorama artwork failed to load'))
+        image.src = node.getAttribute('href') || ''
+      })))
+    })
+  } else {
   await expect(layers).toHaveCount(2)
   await expect(layers.nth(0)).toBeVisible()
   await expect(layers.nth(1)).toBeVisible()
   await layers.evaluateAll(async (imgs) => {
     await Promise.all((imgs as HTMLImageElement[]).map((img) => img.decode()))
   })
+  }
   await page.evaluate(() => document.fonts.ready)
   await expect(page).toHaveScreenshot(`${name}.png`, { fullPage: true, animations: 'disabled', threshold: .08, maxDiffPixels: 120 })
   const path = testInfo.outputPath(`${name}.png`)

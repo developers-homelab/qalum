@@ -28,7 +28,7 @@ var errUsage = errors.New("usage")
 // always share one version, so internal/cli/commands/root.go holds the same
 // line; ci/release-version.sh checks a tag against both, so each keeps exactly
 // this form (docs/RELEASING.md).
-var version = "v0.9.0"
+var version = "v0.9.1"
 
 // cmdline is what argv asked for, configuration overrides aside.
 type cmdline struct {
@@ -38,6 +38,7 @@ type cmdline struct {
 	explicit   bool
 	// showVersion is -version: print the version and exit, reading nothing.
 	showVersion bool
+	migrateOnly bool
 }
 
 // parseArgs parses the operational flags and determines which configuration
@@ -54,6 +55,7 @@ func parseArgs(args []string, stderr io.Writer) (cmdline, error) {
 	fs.SetOutput(stderr)
 	cfgPath := fs.String("config", "", "path to the server configuration file (YAML)")
 	showVersion := fs.Bool("version", false, "print the version and exit")
+	migrateOnly := fs.Bool("migrate", false, "apply database migrations using an administrator connection, then exit")
 	fs.Usage = func() {
 		fmt.Fprintf(stderr, "Usage: qalum-server [-config <path>] [--<key.path>=<value> ...]\n")
 		fmt.Fprintf(stderr, "       qalum-server -version\n\n")
@@ -76,7 +78,7 @@ func parseArgs(args []string, stderr io.Writer) (cmdline, error) {
 		fs.Usage()
 		return cmdline{}, errUsage
 	}
-	c := cmdline{showVersion: *showVersion}
+	c := cmdline{showVersion: *showVersion, migrateOnly: *migrateOnly}
 	if *cfgPath != "" {
 		c.configPath, c.explicit = *cfgPath, true
 	} else if env := config.DefaultPath(); env != "" {
@@ -166,6 +168,14 @@ func main() {
 
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
+	if args.migrateOnly {
+		if err := server.MigrateDatabase(ctx, cfg, os.Getenv("QALUM_MIGRATION_RUNTIME_URL")); err != nil {
+			logger.Error("database migration failed", "error", err)
+			os.Exit(1)
+		}
+		logger.Info("database migrations complete")
+		return
+	}
 
 	app, err := server.NewApp(ctx, resolved, version, logger)
 	if err != nil {

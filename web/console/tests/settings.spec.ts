@@ -21,7 +21,7 @@ test('an ordinary account reaches its personal settings from the manage group', 
   await mockConsole(page, { permissions: userPermissions })
   await page.goto('/console/mine')
   const nav = page.locator('nav')
-  await expect(nav.getByRole('heading', { name: 'Manage' })).toBeVisible()
+  await expect(nav.getByRole('heading', { name: 'Administration' })).toBeVisible()
   await nav.getByRole('link', { name: 'Settings', exact: true }).click()
   await expect(page).toHaveURL(/\/console\/settings\/personal\/security$/)
   await expect(page.getByRole('tab', { name: 'Personal settings' })).toHaveAttribute('aria-selected', 'true')

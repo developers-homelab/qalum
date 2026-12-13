@@ -44,6 +44,8 @@ RUN npm run build
 # release it happens to carry, security fixes included or not. The check below
 # fails the build when the two disagree.
 FROM --platform=$BUILDPLATFORM golang:1.27.4-alpine AS builder
+# Container builds resolve the versions pinned in go.mod and go.sum.
+ENV GOWORK=off
 # The platform the image is for; BuildKit sets both.
 ARG TARGETOS TARGETARCH
 WORKDIR /src

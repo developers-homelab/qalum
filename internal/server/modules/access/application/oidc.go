@@ -11,6 +11,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"math"
 	"net"
 	"net/http"
 	"net/netip"
@@ -900,8 +901,20 @@ func (s *Service) UpdateOIDCProvider(ctx context.Context, actorID string, in con
 			Enabled:            enabled,
 			CreatedAt:          existing.CreatedAt,
 			UpdatedAt:          now,
+			Generation:         existing.Generation,
+			Revision:           existing.Revision + 1,
+			Incarnation:        existing.Incarnation,
 		}
-		if err := s.stack.OIDCStore.UpsertProvider(work, saved); err != nil {
+		if existing.Revision == math.MaxInt64 {
+			return contracts.ErrConflict
+		}
+		if saved.ClientID != existing.ClientID {
+			if existing.Generation == math.MaxInt64 {
+				return contracts.ErrConflict
+			}
+			saved.Generation++
+		}
+		if err := s.stack.OIDCStore.CompareAndSwapProvider(work, saved, existing.Revision); err != nil {
 			return mapOIDCErr(err)
 		}
 		if err := s.meta.UpsertOIDCProviderMeta(work, accessdb.OIDCProviderMeta{
