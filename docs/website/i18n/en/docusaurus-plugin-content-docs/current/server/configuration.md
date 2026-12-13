@@ -83,6 +83,7 @@ Sign in to the Web Console and open **Manage / Settings** to edit these live: `c
 | Config Key / Variable | Default | Description |
 |---|---|---|
 | `database.url` | Empty (SQLite) | `postgres://...` (PostgreSQL 16) or `mysql://...` (MySQL 8.0.13+ / 8.4) |
+| `QALUM_MIGRATION_RUNTIME_URL` | Unset | PostgreSQL migrator only: application login URL used to provision a missing login and grant `pangolin_app`; both connections must target the same database |
 | `cache.url` | Empty (in-memory) | `redis://...`, `rediss://...`, or `unix://...` (Redis 6.2+ / Valkey) |
 | `seed.username` / `password` / `name` / `resetAdmin` | — | Initial administrator creation and emergency password reset |
 | `QALUM_SERVER_CONFIG` | Container default: `/etc/qalum/config.yaml` | Base YAML config file path (set `""` to use built-in defaults only) |

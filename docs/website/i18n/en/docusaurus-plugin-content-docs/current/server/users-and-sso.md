@@ -24,7 +24,7 @@ https://<your-control-host>/v1/console/auth/oidc/callback
 
 ### Option 1: Add Directly in the Web Console (Fastest—No Restart Needed!)
 
-Sign in to `/console/` as an administrator, open **Sign-in providers** (requires the `settings:write` permission), and click **Add provider**. Fill in the Issuer URL, Client ID, and Client Secret—Qalum automatically discovers endpoints via `.well-known/openid-configuration` and encrypts the secret at rest with AES-256-GCM. Once saved, it takes effect **immediately with no server restart**. If your IdP is signed by a private corporate CA, you can paste its PEM certificate directly in the form.
+Sign in to `/console/` as an administrator, open **Settings → System settings → OIDC providers** (requires the `settings:write` permission), and click **Add provider**. Fill in the Issuer URL, Client ID, and Client Secret—Qalum automatically discovers endpoints via `.well-known/openid-configuration` and encrypts the secret at rest with AES-256-GCM. Once saved, it takes effect **immediately with no server restart**. If your IdP is signed by a private corporate CA, you can paste its PEM certificate directly in the form.
 
 ### Option 2: Define in `config.yaml` (Ideal for IaC & Strict Secret Policies)
 
@@ -59,7 +59,7 @@ identity:
 ### 1. New Account Registration Policy (`registration`)
 You can set a global default and optionally override it per OIDC provider:
 - **`auto`**: Anyone authenticated by the IdP who passes your group checks gets an account right away (ideal for a trusted corporate IdP).
-- **`approval` (default)**: Creates a pending request that an administrator must approve in the console under **Users → Approvals** before the user can access anything (ideal for external accounts or partners).
+- **`approval` (default)**: Creates a pending request that an administrator must approve in the console under **Users & access → Approvals** before the user can access anything (ideal for external accounts or partners).
 - **`disabled`**: Turns off self-service account creation (teammates who already have a local account can still link their corporate SSO by signing in once with their existing password).
 
 ### 2. Group Sync & Automatic Admin Revocation
@@ -72,7 +72,7 @@ If you turn off password sign-in (`localAccounts: false`), the console blocks di
 
 ## Built-In Roles & Permission Split
 
-Qalum ships with two built-in roles, and you can also define custom roles (such as a read-only `auditor` role) under **Access management** in the console:
+Qalum ships with two built-in roles, and you can also define custom roles (such as a read-only `auditor` role) under **Users & access → Roles** in the console:
 
 - **`user` (everyday developer)**: Can manage only **their own** device keys, API keys, linked sign-ins, and active tunnels.
 - **`admin` (administrator)**: Can manage all users, approve new registrations, revoke anyone's credentials, force-close tunnels, adjust system settings, and export, archive, or verify the audit trail.

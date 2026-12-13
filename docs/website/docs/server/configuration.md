@@ -83,6 +83,7 @@ qalum-server -h
 | 設定鍵 / 變數 | 預設值 | 說明 |
 |---|---|---|
 | `database.url` | 空（SQLite） | `postgres://...`（PostgreSQL 16）或 `mysql://...`（MySQL 8.0.13+ / 8.4） |
+| `QALUM_MIGRATION_RUNTIME_URL` | 未設 | 僅限 PostgreSQL migrator：指定 app 登入連線，建立缺少的登入帳號並授予 `pangolin_app`；兩個連線須指向同一資料庫 |
 | `cache.url` | 空（記憶體） | `redis://...`、`rediss://...`、`unix://...`（Redis 6.2+ / Valkey） |
 | `seed.username` / `password` / `name` / `resetAdmin` | — | 初始管理員建立與緊急重設 |
 | `QALUM_SERVER_CONFIG` | 容器預設 `/etc/qalum/config.yaml` | 選擇基準 YAML 檔路徑（設 `""` 改用內建預設） |

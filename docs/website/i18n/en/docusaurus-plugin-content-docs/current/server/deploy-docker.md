@@ -154,12 +154,24 @@ services:
       timeout: 3s
       retries: 15
 
-  qalum-server:
-    image: ghcr.io/developers-homelab/qalum-server:0.9
-    restart: unless-stopped
+  qalum-migrate:
+    image: ghcr.io/developers-homelab/qalum-server:0.9.1
+    restart: "no"
     depends_on:
       postgres:
         condition: service_healthy
+    command: ["-migrate"]
+    environment:
+      QALUM_SERVER_CONFIG: ""
+      QALUM__DATABASE__URL: "postgres://qalum:${POSTGRES_PASSWORD}@postgres:5432/qalum?sslmode=disable"
+      QALUM_MIGRATION_RUNTIME_URL: "postgres://qalum_app:${POSTGRES_APP_PASSWORD:?Set POSTGRES_APP_PASSWORD}@postgres:5432/qalum?sslmode=disable"
+
+  qalum-server:
+    image: ghcr.io/developers-homelab/qalum-server:0.9.1
+    restart: unless-stopped
+    depends_on:
+      qalum-migrate:
+        condition: service_completed_successfully
       redis:
         condition: service_healthy
     ports:
@@ -170,7 +182,7 @@ services:
       - qalum-data:/var/lib/qalum
       - qalum-audit-archive:/var/lib/qalum/audit-archive
     environment:
-      QALUM__DATABASE__URL: "postgres://qalum:${POSTGRES_PASSWORD}@postgres:5432/qalum?sslmode=disable"
+      QALUM__DATABASE__URL: "postgres://qalum_app:${POSTGRES_APP_PASSWORD}@postgres:5432/qalum?sslmode=disable"
       QALUM__CACHE__URL: "redis://:${REDIS_PASSWORD}@redis:6379/0"
       QALUM__SEED__USERNAME: "admin"
       QALUM__SEED__PASSWORD: "${INITIAL_ADMIN_PASSWORD}"
@@ -187,6 +199,10 @@ volumes:
   qalum-data:
   qalum-audit-archive:
 ```
+
+Before deployment, set `POSTGRES_PASSWORD`, `POSTGRES_APP_PASSWORD`, `REDIS_PASSWORD`, and `INITIAL_ADMIN_PASSWORD`. Only PostgreSQL and `qalum-migrate` receive the database administrator password; the server uses the separate `qalum_app` login. Percent-encode passwords embedded in URLs.
+
+When upgrading, back up the database and stop the old server first. Then run `docker compose up -d --force-recreate qalum-migrate qalum-server` so the new migrator runs again and completes before the server starts. See [upgrade guidance](./maintenance) for role-origin reconciliation and rollback.
 
 :::danger Two Container Pitfalls to Check Before Going Live
 1. **Bind `0.0.0.0` inside the container—never `127.0.0.1`**: If `server.listen` is set to `127.0.0.1:18080`, traffic forwarded by Docker drops immediately with an empty reply, yet the container's own `healthcheck` stays green (`healthy`), making it painful to debug! Restrict host exposure via Compose's `127.0.0.1:18080:18080` port mapping instead.

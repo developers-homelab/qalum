@@ -154,12 +154,24 @@ services:
       timeout: 3s
       retries: 15
 
-  qalum-server:
-    image: ghcr.io/developers-homelab/qalum-server:0.9
-    restart: unless-stopped
+  qalum-migrate:
+    image: ghcr.io/developers-homelab/qalum-server:0.9.1
+    restart: "no"
     depends_on:
       postgres:
         condition: service_healthy
+    command: ["-migrate"]
+    environment:
+      QALUM_SERVER_CONFIG: ""
+      QALUM__DATABASE__URL: "postgres://qalum:${POSTGRES_PASSWORD}@postgres:5432/qalum?sslmode=disable"
+      QALUM_MIGRATION_RUNTIME_URL: "postgres://qalum_app:${POSTGRES_APP_PASSWORD:?Set POSTGRES_APP_PASSWORD}@postgres:5432/qalum?sslmode=disable"
+
+  qalum-server:
+    image: ghcr.io/developers-homelab/qalum-server:0.9.1
+    restart: unless-stopped
+    depends_on:
+      qalum-migrate:
+        condition: service_completed_successfully
       redis:
         condition: service_healthy
     ports:
@@ -170,7 +182,7 @@ services:
       - qalum-data:/var/lib/qalum
       - qalum-audit-archive:/var/lib/qalum/audit-archive
     environment:
-      QALUM__DATABASE__URL: "postgres://qalum:${POSTGRES_PASSWORD}@postgres:5432/qalum?sslmode=disable"
+      QALUM__DATABASE__URL: "postgres://qalum_app:${POSTGRES_APP_PASSWORD}@postgres:5432/qalum?sslmode=disable"
       QALUM__CACHE__URL: "redis://:${REDIS_PASSWORD}@redis:6379/0"
       QALUM__SEED__USERNAME: "admin"
       QALUM__SEED__PASSWORD: "${INITIAL_ADMIN_PASSWORD}"
@@ -187,6 +199,10 @@ volumes:
   qalum-data:
   qalum-audit-archive:
 ```
+
+部署前設定 `POSTGRES_PASSWORD`、`POSTGRES_APP_PASSWORD`、`REDIS_PASSWORD` 與 `INITIAL_ADMIN_PASSWORD`。資料庫管理者密碼僅供 PostgreSQL 與 `qalum-migrate` 使用，server 使用獨立的 `qalum_app` 帳號。密碼放入 URL 時須做百分比編碼。
+
+升級時先備份並停止舊 server，再執行 `docker compose up -d --force-recreate qalum-migrate qalum-server`，確保新版 migrator 重新執行且成功後才啟動 server。更多角色來源對帳與回滾細節見 [升級指南](./maintenance)。
 
 :::danger 上線前必看兩個容器地雷
 1. **容器內一定要綁 `0.0.0.0`，不可綁 `127.0.0.1`**：如果把 `server.listen` 寫成 `127.0.0.1:18080`，Docker 轉發進去的流量會直接斷開得到空回應，但容器自己的 `healthcheck` 依然會綠燈顯示 `healthy`，非常難查！限制外部存取請交給 compose 的 `127.0.0.1:18080:18080`。
