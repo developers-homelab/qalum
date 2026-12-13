@@ -12,7 +12,6 @@ defineProps<{ title: string; sub?: string }>()
       </div>
       <div v-if="$slots.actions" class="page-head__actions"><slot name="actions" /></div>
     </div>
-    <div class="page-head__stage-reserve" aria-hidden="true" />
   </header>
 </template>
 <style scoped>

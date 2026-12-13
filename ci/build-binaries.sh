@@ -25,6 +25,7 @@
 # -X names a variable by its import path and does nothing when there is no such variable, so the binary for the
 # machine running this script is run, and must say v<version>.
 set -eu
+export GOWORK=off
 
 die() { printf 'build-binaries: %s\n' "$*" >&2; exit 1; }
 

@@ -1,3 +1,4 @@
+import { redesignEn } from './redesign'
 // en.ts is the reference table: every other locale is checked against its keys
 // by locales.test-ish discipline (a missing key falls back here rather than
 // rendering the key name at the user).
@@ -32,11 +33,8 @@ const messages = {
   // navigation
   navMine: 'My tunnels',
   navUsers: 'Users',
-  navConnections: 'Connections',
-  navSessions: 'History',
 
   // connections
-  connections: 'Connections',
   liveOnNode: 'Live on node {node}',
   noConnections: 'No tunnels are open on this node.',
   colOwner: 'Owner',
@@ -49,7 +47,6 @@ const messages = {
   colActions: '',
   close: 'Close',
   closing: 'Closing…',
-  closeConfirm: 'Close {host}? The tunnel stops serving and the client will not reconnect.',
   closed: 'Closed {host}. The name is free again immediately.',
   nodeScope: 'This view covers this node only.',
   trustedAddress: 'from a trusted proxy',
@@ -102,7 +99,6 @@ const messages = {
   revokedCount: 'revoked',
 
   // sessions
-  sessionHistory: 'Session history',
   noSessions: 'No sessions recorded.',
   colStarted: 'Started',
   colEnded: 'Ended',
@@ -123,12 +119,10 @@ const messages = {
   language: 'Language',
 
   // navigation for the 2026-09-06 authentication screens
-  navDevices: 'Devices',
   navPending: 'Approvals',
   navRoles: 'Roles and permissions',
 
   // device-key approval (AUTH-023)
-  deviceApprovalTitle: 'Authorise a machine',
   deviceApprovalIntro:
     'A machine running qalum login is waiting for you. Approve it only if you started that login yourself, and check the fingerprint matches the one it printed.',
   deviceApprovalEmpty: 'Nothing is waiting for approval.',
@@ -227,13 +221,11 @@ const messages = {
   fingerprint: 'Fingerprint',
   lastUsed: 'Last used',
   confirmRevokeKey: 'Revoke {label}? Its tunnels stop and it cannot connect again.',
-  navCredentials: 'My credentials',
   errorUnreachable: 'The server could not be reached. This page cannot say what is there until it can ask.',
   // the qalum redesign
   skipToContent: 'Skip to content',
   menu: 'Menu',
   navPrimary: 'Console sections',
-  navGroupYours: 'Yours',
   navGroupDeployment: 'Deployment',
   navOverview: 'Overview',
   confirm: 'Confirm',
@@ -243,6 +235,7 @@ const messages = {
   overviewLive: 'Tunnels open now',
   overviewAccounts: 'Accounts awaiting approval',
   overviewUnavailable: 'This could not be read.',
+  ...redesignEn,
 }
 
 export default messages as { [K in keyof typeof messages]: string }

@@ -555,6 +555,16 @@ func (s *Service) VerifyAPIKey(ctx context.Context, bearerToken string) (contrac
 		if acc.State != modid.StateActive {
 			return contracts.ErrUnauthorized
 		}
+		revalidation, err := apikey.NewWorkerRevalidateRequest(k.Scope, k.ID, foundation.PermTunnelsRead, nil, nil)
+		if err != nil {
+			return mapAPIKeyErr(err)
+		}
+		if _, err := s.stack.APIKey.Revalidate(work, revalidation); err != nil {
+			if errors.Is(err, apikey.ErrAuthorityUnavailable) || errors.Is(err, scope.ErrAuthorityUnavailable) {
+				return contracts.ErrUnavailable
+			}
+			return contracts.ErrForbidden
+		}
 		_ = s.stack.APIKeyStore.TouchLastUsed(work, k.Scope, k.ID, now)
 		out = contracts.TunnelPrincipal{
 			PrincipalID:    acc.ID,

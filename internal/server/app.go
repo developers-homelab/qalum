@@ -39,6 +39,23 @@ type App struct {
 	logger   *slog.Logger
 }
 
+// MigrateDatabase is the deployment-only entry point. The caller supplies the
+// administrator URL through the regular configuration. No API or cache starts.
+func MigrateDatabase(ctx context.Context, cfg *config.Config, runtimeURL string) error {
+	db, err := foundation.OpenDatabase(ctx, cfg)
+	if err != nil {
+		return err
+	}
+	defer db.Close()
+	if runtimeURL != "" && db.Dialect.Effective().Engine != database.EnginePostgres {
+		return errors.New("server: runtime login provisioning requires PostgreSQL")
+	}
+	if err := foundation.ApplyMigrations(ctx, db.SQL, db.Dialect, modules.AllMigrations(db.Dialect.Effective().Engine)...); err != nil {
+		return err
+	}
+	return foundation.ProvisionPostgresRuntime(ctx, db.SQL, cfg.Database.URL, runtimeURL)
+}
+
 // NewApp boots the panGOlin foundation stack, starts the 5-module bounded
 // context DAG via kernel/runtime.StartRoot, runs startup reconciliation, audit
 // retention, and seed administration, and wires the edge and console transports.

@@ -63,7 +63,7 @@ test('an approval lands on My credentials, where the key can be revoked on the s
   await page.goto('/console/devices/approve?handle=pending-device-1')
   await page.getByRole('button', { name: 'Approve', exact: true }).click()
   await expect(page).toHaveURL(/\/console\/credentials$/)
-  await expect(page.getByRole('heading', { name: 'My credentials', level: 1 })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Device & API keys', level: 1 })).toBeVisible()
   await expect(page.getByText('Approved as device key approved-1.', { exact: true })).toBeVisible()
   await expect(page.getByText('Did not start this login yourself?', { exact: false })).toBeVisible()
   const results = await new AxeBuilder({ page }).include('.undo').analyze()

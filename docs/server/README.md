@@ -418,9 +418,30 @@ Tunnel Domain 不可以和 Control Host 相同，重複的 domain 也不行—�
 或錯誤訊息裡：只記錄遮蔽過使用者資訊與查詢參數的位址。
 
 - 設了但啟動時連不上，server **拒絕啟動**，不會退回 SQLite。
-- 第一次啟動時 server 自己建立 schema 與內建的 role 與 permission；資料庫本身要事先建好，使用者要有該資料庫
-  建表的權限。多台 server 同時啟動時用資料庫的鎖排隊（PostgreSQL 用 advisory lock，MySQL 用
-  `GET_LOCK`），只有一台建 schema。
+- PostgreSQL 使用獨立 migrator。部署時以資料庫管理者連線執行 `qalum-server -migrate`，
+  建立 framework 的非登入角色、schema 和資料表授權後結束程序。啟動 server 時的 `database.url`
+  使用繼承 `pangolin_app` 的低權限登入帳號，僅檢查 migration 版本，不執行 DDL。
+  資料庫須事先建立，管理者與 app 的連線須指向同一資料庫。
+  Runestone Compose 只需 `qalum-migrate`，由它建立資料庫角色、套用 migration 及建立 app 登入帳號，成功後才啟動 server。
+  Runestone Compose 的管理者連線可用 `QALUM_MIGRATION_DATABASE_URL` 覆寫，app 連線則用 `QALUM_DATABASE_URL`。
+  直接執行 `qalum-server -migrate` 時，可用 `QALUM_MIGRATION_RUNTIME_URL` 指定同一 PostgreSQL 資料庫的 app 連線，
+  由 migrator 建立缺少的登入角色並授予 `pangolin_app`。省略則由 DBA 管理登入角色。這個變數只在 migration 模式讀取。
+  直接執行指令時，migrator 與 server 各自在自己的程序中設定 `QALUM__DATABASE__URL`。
+  本機範例的 app 密碼由 `QALUM_POSTGRES_APP_PASSWORD` 提供，既有角色不會被重新設定密碼或提升權限。
+- panGOlin 根模組、OIDC 與 Redis 子模組固定為 `v0.8.0`，建置與 CI 使用 `GOWORK=off`。
+  升級既有資料庫時，先停止舊 server 的登入、角色管理與背景寫入，再執行 migrator，完成後啟動新版 server。
+  migrator 以既有 `qalum_role_grant_sources` 紀錄準備框架 `4920005` 的角色來源對帳：
+  `manual`／`seed` 保留為人工來源，`claim` 保留為 Qalum 的獨立 `qalum:claim` 來源。
+  人工與 claim 來源可同時存在，撤銷其中一個來源不會撤銷另一個來源的授權。
+  缺乏來源紀錄的舊指派會阻擋升級，須依框架的
+  [角色來源對帳指南](https://github.com/pangolin-framework/pangolin/blob/v0.8.0/docs/guides/oidc-origin-reconciliation.md)
+  明確分類後重試。既有 migration 與成功紀錄均不會被改寫。
+  若舊庫已套用 Qalum 的 `5000000+` migration，migrator 會在框架校驗通過後補跑官方 `4920001`–`4920009`
+  範圍內尚未套用的 migration，再由框架完成版本與 checksum 記錄；PostgreSQL／MySQL 沿用同一部署鎖。
+  新 API Key 使用 creator-bound 模式並在每次驗證時檢查建立者目前的權限；歷史金鑰保留框架遷移記錄的原模式，
+  同樣受 Qalum 的帳號狀態與 tunnel 權限限制。
+- SQLite 與 MySQL 保留啟動時建立 schema 的行為。多台 server 的 migration 使用資料庫鎖排隊
+  （PostgreSQL 用 advisory lock，MySQL 用 `GET_LOCK`），只有一台建 schema。
 - 已驗證的版本：PostgreSQL 16、MySQL 8.4。MySQL 需要 8.0.13 以上（部分唯一索引用到 functional index）。
 - MySQL 的資料庫建議用 `utf8mb4` 與 `utf8mb4_bin`；server 建的欄位都明指 `utf8mb4_bin`，所以帳號、
   hash、名稱的比對與 SQLite、PostgreSQL 一樣區分大小寫，連線也用同一個 collation。

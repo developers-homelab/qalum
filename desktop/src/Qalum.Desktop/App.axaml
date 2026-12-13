@@ -4,7 +4,7 @@
     <Style Selector="Window"><Setter Property="FontFamily" Value="Segoe UI, Noto Sans CJK TC, Microsoft JhengHei, sans-serif" /><Setter Property="FontSize" Value="14" /><Setter Property="Background" Value="{DynamicResource Ground}" /><Setter Property="Foreground" Value="{DynamicResource Text}" /></Style>
     <Style Selector="TextBlock"><Setter Property="Foreground" Value="{DynamicResource Text}" /></Style>
     <Style Selector="TextBlock.muted"><Setter Property="Foreground" Value="{DynamicResource Muted}" /><Setter Property="FontSize" Value="12" /></Style>
-    <Style Selector="TextBlock.section"><Setter Property="FontSize" Value="16" /><Setter Property="FontWeight" Value="SemiBold" /></Style>
+    <Style Selector="TextBlock.section"><Setter Property="FontSize" Value="17" /><Setter Property="FontWeight" Value="SemiBold" /></Style>
     <Style Selector="TextBlock.connected"><Setter Property="Foreground" Value="{DynamicResource Ok}" /></Style>
     <Style Selector="TextBlock.failed"><Setter Property="Foreground" Value="{DynamicResource Danger}" /></Style>
     <Style Selector="TextBlock.retrying"><Setter Property="Foreground" Value="{DynamicResource Brass}" /></Style>
@@ -33,7 +33,10 @@
     <Style Selector="ToggleButton.chevron:checked:pointerover /template/ ContentPresenter"><Setter Property="Background" Value="{DynamicResource Hover}" /><Setter Property="Foreground" Value="{DynamicResource Text}" /></Style>
     <Style Selector="Border.tag"><Setter Property="BorderBrush" Value="{DynamicResource Line}" /><Setter Property="BorderThickness" Value="1" /><Setter Property="CornerRadius" Value="9" /><Setter Property="Padding" Value="7,0" /><Setter Property="VerticalAlignment" Value="Center" /></Style>
     <Style Selector="Border.tag > TextBlock"><Setter Property="FontSize" Value="11" /></Style>
-    <Style Selector="ToggleButton.nav"><Setter Property="Background" Value="Transparent" /><Setter Property="BorderThickness" Value="0" /><Setter Property="HorizontalAlignment" Value="Stretch" /><Setter Property="HorizontalContentAlignment" Value="Left" /><Setter Property="Padding" Value="16,13" /><Setter Property="CornerRadius" Value="8" /><Setter Property="Foreground" Value="{DynamicResource Muted}" /></Style>
+    <Style Selector="TextBlock.navGroup"><Setter Property="FontSize" Value="11" /><Setter Property="FontWeight" Value="SemiBold" /><Setter Property="Foreground" Value="{DynamicResource Muted}" /><Setter Property="Margin" Value="14,0,0,8" /></Style>
+    <Style Selector="ToggleButton.nav"><Setter Property="Background" Value="Transparent" /><Setter Property="BorderThickness" Value="0" /><Setter Property="HorizontalAlignment" Value="Stretch" /><Setter Property="HorizontalContentAlignment" Value="Left" /><Setter Property="Padding" Value="14,11" /><Setter Property="CornerRadius" Value="8" /><Setter Property="Foreground" Value="{DynamicResource Muted}" /></Style>
+    <Style Selector="ToggleButton.nav:checked"><Setter Property="FontWeight" Value="SemiBold" /></Style>
+    <Style Selector="ToggleButton.nav:pointerover /template/ ContentPresenter"><Setter Property="Background" Value="{DynamicResource Hover}" /></Style>
     <Style Selector="ToggleButton.nav:checked /template/ ContentPresenter"><Setter Property="Background" Value="{DynamicResource Selected}" /><Setter Property="Foreground" Value="{DynamicResource Accent}" /></Style>
     <Style Selector="TextBox"><Setter Property="CornerRadius" Value="7" /><Setter Property="Background" Value="{DynamicResource Surface}" /><Setter Property="Foreground" Value="{DynamicResource Text}" /><Setter Property="BorderBrush" Value="{DynamicResource Line}" /><Setter Property="Padding" Value="12,9" /></Style>
     <Style Selector="ComboBox"><Setter Property="CornerRadius" Value="7" /><Setter Property="Background" Value="{DynamicResource Surface}" /><Setter Property="Foreground" Value="{DynamicResource Text}" /><Setter Property="BorderBrush" Value="{DynamicResource Line}" /><Setter Property="Padding" Value="12,8" /></Style>

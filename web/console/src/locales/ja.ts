@@ -1,3 +1,4 @@
+import { redesignJa } from './redesign'
 import type en from './en'
 import { appearanceJa } from './appearance'
 import { ja as uxJa } from './ux'
@@ -28,10 +29,7 @@ const messages: typeof en = {
 
   navMine: '自分のトンネル',
   navUsers: 'ユーザー',
-  navConnections: '接続',
-  navSessions: '履歴',
 
-  connections: '接続',
   liveOnNode: 'ノード {node} の接続',
   noConnections: 'このノードで開いているトンネルはありません。',
   colOwner: '所有者',
@@ -44,7 +42,6 @@ const messages: typeof en = {
   colActions: '',
   close: '切断',
   closing: '切断しています…',
-  closeConfirm: '{host} を切断しますか？トンネルは停止し、クライアントは再接続しません。',
   closed: '{host} を切断しました。プレフィックスはすぐに解放されます。',
   nodeScope: 'この画面はこのノードのみを対象としています。',
   trustedAddress: '信頼されたプロキシ経由',
@@ -93,7 +90,6 @@ const messages: typeof en = {
   apiKeyCount: 'APIキー数',
   revokedCount: '失効',
 
-  sessionHistory: 'セッション履歴',
   noSessions: 'セッションの記録はありません。',
   colStarted: '開始',
   colEnded: '終了',
@@ -113,12 +109,10 @@ const messages: typeof en = {
   language: '言語',
 
   // 2026-09-06 の認証画面のナビゲーション
-  navDevices: 'デバイス',
   navPending: '承認待ち',
   navRoles: 'ロールと権限',
 
   // デバイスキーの承認（AUTH-023）
-  deviceApprovalTitle: 'マシンを認可する',
   deviceApprovalIntro: 'qalum login を実行中のマシンが待っています。自分で開始したログインの場合のみ承認し、表示されたフィンガープリントが一致することを確認してください。',
   deviceApprovalEmpty: '承認待ちの項目はありません。',
   deviceApprovalNoLink: 'マシンで qalum login が表示したリンクを開くと、ここで承認できます。',
@@ -215,13 +209,11 @@ const messages: typeof en = {
   fingerprint: 'フィンガープリント',
   lastUsed: '最終使用',
   confirmRevokeKey: '{label} を失効させますか？トンネルは停止し、再接続できなくなります。',
-  navCredentials: '自分の資格情報',
   errorUnreachable: 'サーバーに接続できません。問い合わせられるまで、このページは内容を示せません。',
   // the qalum redesign
   skipToContent: 'コンテンツへスキップ',
   menu: 'メニュー',
   navPrimary: 'コンソールのセクション',
-  navGroupYours: 'あなた',
   navGroupDeployment: 'デプロイ',
   navOverview: '概要',
   confirm: '実行',
@@ -231,6 +223,7 @@ const messages: typeof en = {
   overviewLive: '現在開いているトンネル',
   overviewAccounts: '承認待ちのアカウント',
   overviewUnavailable: 'これは読み取れませんでした。',
+  ...redesignJa,
 }
 
 export default messages

@@ -26,6 +26,7 @@ import { ref } from 'vue'
 import type { Deferred } from './i18n'
 
 export interface Ask {
+  context?: { label: string; value: string }[]
   /** What is about to happen, and what it costs. The existing copy already
    *  states the consequence rather than the action, and that is the half
    *  worth keeping. */

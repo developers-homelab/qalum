@@ -1,4 +1,6 @@
 {
+  "nav.groupWorkspace": "Workspace",
+  "nav.groupManage": "Manage",
   "nav.tunnels": "Tunnels",
   "nav.connections": "Saved connections",
   "nav.remote": "Remote",

@@ -1,4 +1,6 @@
 {
+  "nav.groupWorkspace": "ワークスペース",
+  "nav.groupManage": "管理",
   "nav.tunnels": "トンネル",
   "nav.connections": "保存済みの接続",
   "nav.remote": "Remote",

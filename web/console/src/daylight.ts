@@ -6,6 +6,7 @@ import { appearance } from './appearance'
 import { storedLocation, usableLocation } from './location'
 import { solarPhaseAt } from './solar'
 import { refreshTimeZone, timeZonePosition } from './timezone'
+import { paintLight } from './lighting'
 
 export type Phase = 'dawn' | 'day' | 'dusk' | 'night'
 const BOUNDARIES: { phase: Phase; from: number; to: number }[] = [
@@ -16,14 +17,16 @@ const BOUNDARIES: { phase: Phase; from: number; to: number }[] = [
 ]
 // Keep in sync with public/appearance-init.js and styles/tokens.semantic.css.
 export const PHASE_BACKGROUNDS: Record<Phase, string> = {
-  dawn: '#eef3f8',
-  day: '#e9f4fc',
-  dusk: '#232033',
-  night: '#13233b',
+  dawn: '#eff5fb',
+  day: '#f3f7fb',
+  dusk: '#281929',
+  night: '#101b2e',
 }
 
 export const phase = ref<Phase>('day')
 export const progress = ref(0.5)
+export const previewMinute = ref<number | null>(null)
+export function previewDaylight(minute: number | null): void { previewMinute.value = minute }
 // Retained for existing consumers; activity does not alter scenery motion.
 export const liveCount = ref(0)
 
@@ -45,6 +48,13 @@ function untilBoundary(now: Date): number {
 
 /** The phase to show now, and how long until it may change (null when no change is due). */
 function resolve(now: Date): { phase: Phase; progress: number; wait: number | null } {
+  if (previewMinute.value !== null) {
+    const minute = Math.max(0, Math.min(1439, previewMinute.value))
+    const band = minute < 300 || minute >= 1140 ? 'night' : minute < 420 ? 'dawn' : minute < 1020 ? 'day' : 'dusk'
+    const ranges = { dawn: [300, 420], day: [420, 1020], dusk: [1020, 1140], night: [1140, 1740] }
+    const [a, b] = ranges[band]
+    return { phase: band, progress: ((minute < 300 ? minute + 1440 : minute) - a) / (b - a), wait: null }
+  }
   const choice = appearance.value.daylight
   if (choice !== 'auto' && choice !== 'location') return { phase: choice, progress: 0.5, wait: null }
   // Without a usable position the location choice follows the local clock.
@@ -68,7 +78,7 @@ export function startDaylight(): () => void {
     phase.value = current.phase
     progress.value = current.progress
     root.dataset.daylight = current.phase
-    const background = PHASE_BACKGROUNDS[current.phase]
+    const background = paintLight(current.phase, current.progress)
     // CSSOM property writes satisfy the existing style-src 'self' policy.
     root.style.backgroundColor = background
     root.style.colorScheme = current.phase === 'dusk' || current.phase === 'night' ? 'dark' : 'light'
@@ -76,10 +86,10 @@ export function startDaylight(): () => void {
     const meta = document.querySelector<HTMLMetaElement>('meta[name="theme-color"]')
     if (meta) meta.content = background
     if ((choice === 'auto' || choice === 'location') && document.visibilityState !== 'hidden') {
-      timer = window.setTimeout(sync, Math.min(current.wait ?? Infinity, 15 * 60 * 1000))
+      timer = window.setTimeout(sync, Math.min(current.wait ?? Infinity, 60 * 1000))
     }
   }
-  const stop = watch([() => appearance.value.daylight, storedLocation], sync, { flush: 'sync' })
+  const stop = watch([() => appearance.value.daylight, storedLocation, previewMinute], sync, { flush: 'sync' })
   document.addEventListener('visibilitychange', sync)
   sync()
   return () => {

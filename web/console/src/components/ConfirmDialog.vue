@@ -48,6 +48,7 @@ onBeforeUnmount(() => pending.value?.settle(false))
   <dialog ref="el" class="dialog qalum-frame" aria-labelledby="dialog-message" :aria-describedby="pending?.detail ? 'dialog-detail' : undefined" @cancel.prevent="pending?.settle(false)" @close="onClose" @keydown="trapDialogTab">
     <div v-if="pending" class="qalum-frame__inner dialog__body">
       <p id="dialog-message" class="dialog__message">{{ render(pending.message) }}</p>
+      <dl v-if="pending.context" class="confirm-context"><div v-for="row in pending.context" :key="row.label"><dt>{{ row.label }}</dt><dd>{{ row.value }}</dd></div></dl>
       <p v-if="pending.detail" id="dialog-detail" class="dialog__detail">{{ render(pending.detail) }}</p>
 
       <div class="dialog__actions">

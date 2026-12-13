@@ -27,8 +27,12 @@ for (const phase of phases) {
       await expect(page.getByTestId('appearance-trigger')).toBeVisible()
       await noPageOverflow(page)
       await page.waitForLoadState('networkidle')
-      await expect(page.locator('.burrow-art__backdrop')).toHaveAttribute('src', `/console/burrow/${phase}-backdrop.webp`)
-      await expect(page.locator('.burrow-art__pangolin')).toHaveAttribute('src', `/console/burrow/${phase}-pangolin.webp`)
+      if (screen === 'login') {
+        await expect(page.locator('.burrow-art__backdrop')).toHaveAttribute('src', `/console/burrow/${phase}-backdrop.webp`)
+        await expect(page.locator('.burrow-art__pangolin')).toHaveAttribute('src', `/console/burrow/${phase}-pangolin.webp`)
+      } else {
+        await expect(page.locator(`.habitat [data-pose=${phase}] image`)).toHaveAttribute('href', `/console/burrow/${phase}-pangolin.webp`)
+      }
       await capture(page, testInfo, `${screen}-${phase}`)
       expect(pageErrors).toEqual([])
       expect(await page.evaluate(() => (window as any).__cspViolations)).toEqual([])
@@ -138,13 +142,13 @@ test('saved phase reaches the canvas before the application stylesheet loads', a
   try {
     await expect(page.locator('html')).toHaveAttribute('data-daylight', 'night')
     expect(await page.locator('html').evaluate((element) => getComputedStyle(element).colorScheme)).toBe('dark')
-    expect(await page.locator('html').evaluate((element) => getComputedStyle(element).backgroundColor)).toBe('rgb(19, 35, 59)')
+    expect(await page.locator('html').evaluate((element) => getComputedStyle(element).backgroundColor)).toBe('rgb(16, 27, 46)')
   } finally { release() }
   await expect(page.locator('h1')).toBeVisible()
   // The browser paints the open list from each option's own colors, so every
   // option must state the theme's surface and text rather than inherit.
   const option = page.locator('.login-language option').first()
-  expect(await option.evaluate((element) => [getComputedStyle(element).backgroundColor, getComputedStyle(element).color])).toEqual(['rgb(26, 46, 76)', 'rgb(230, 239, 248)'])
+  expect(await option.evaluate((element) => [getComputedStyle(element).backgroundColor, getComputedStyle(element).color])).toEqual(['rgb(24, 41, 64)', 'rgb(230, 239, 248)'])
 })
 
 // Taipei at 20:04 in late October: the local-time bands say dusk, the sun says night.

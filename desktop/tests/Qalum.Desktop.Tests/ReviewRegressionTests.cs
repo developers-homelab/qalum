@@ -122,10 +122,10 @@ public sealed class ReviewRegressionTests
     }
 
     [AvaloniaTheory]
-    [InlineData("dawn", "#eef3f8", "#245d82", false)]
-    [InlineData("day", "#e9f4fc", "#166284", false)]
-    [InlineData("dusk", "#232033", "#f2be96", true)]
-    [InlineData("night", "#13233b", "#8eb7d6", true)]
+    [InlineData("dawn", "#eff5fb", "#245d82", false)]
+    [InlineData("day", "#f3f7fb", "#166284", false)]
+    [InlineData("dusk", "#281929", "#f2be96", true)]
+    [InlineData("night", "#101b2e", "#8eb7d6", true)]
     public void NativePaletteMatchesConsoleAndUsesCorrectControlContrast(string phase, string ground, string accent, bool dark)
     {
         var app = Application.Current!;

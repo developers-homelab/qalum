@@ -9,11 +9,11 @@ import ConfirmDialog from './components/ConfirmDialog.vue'
 import LoginView from './views/LoginView.vue'
 import { phase } from './daylight'
 import { t } from './i18n'
-import type { Messages } from './i18n'
-import { principal, ready, restore, signOut } from './session'
+import { administrative, principal, ready, restore, signOut } from './session'
 const route = useRoute()
 const router = useRouter()
 const drawer = ref(false)
+const collapsed = ref(false)
 onMounted(restore)
 watch(() => route.fullPath, () => { drawer.value = false })
 async function doSignOut() { drawer.value = false; await signOut(); await router.push('/mine') }
@@ -33,25 +33,24 @@ async function doSignOut() { drawer.value = false; await signOut(); await router
     <main><RouterView /></main>
   </template>
   <LoginView v-else-if="!principal" />
-  <div v-else class="app-shell">
+  <div v-else class="app-shell" :class="{ 'nav-collapsed': collapsed }">
     <a class="skip-link" href="#content">{{ t('skipToContent') }}</a>
     <AppNav :open="drawer" @dismiss="drawer = false" @sign-out="doSignOut" />
     <div class="app-body">
       <header class="app-bar">
         <div class="app-bar__context">
           <button class="app-bar__menu" :aria-expanded="drawer" aria-controls="nav" :aria-label="t('menu')" @click="drawer = true"><AppIcon name="menu" /></button>
+          <button class="nav-fold" :aria-expanded="!collapsed" aria-controls="nav" :aria-label="t('menu')" @click="collapsed = !collapsed"><AppIcon name="menu" /></button>
           <span>{{ t('uiConsole') }}</span>
-          <template v-if="route.meta.section">
-            <span aria-hidden="true">/</span>
-            <span>{{ t(route.meta.section as keyof Messages) }}</span>
-          </template>
+          <AppIcon name="chevron" :size="14" />
+          <span class="app-bar__area">{{ t(['mine', 'credentials', 'devices', 'remote', 'account', 'remote-pair'].includes(String(route.name)) || (route.name === 'overview' && !administrative) ? 'navGroupYours' : 'navGroupManage') }}</span>
         </div>
         <div class="app-bar__tools">
           <span class="phase-label">{{ t(`uiPhase_${phase}`) }}</span>
           <AppearanceControl />
         </div>
       </header>
-      <main id="content" class="app-main" tabindex="-1"><div class="page"><RouterView /></div></main>
+      <main id="content" class="app-main" tabindex="-1"><div class="page" :data-view="route.name"><RouterView /></div></main>
     </div>
   </div>
 </template>

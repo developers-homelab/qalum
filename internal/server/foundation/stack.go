@@ -12,6 +12,7 @@ import (
 	"sync"
 	"time"
 
+	pgclock "github.com/pangolin-framework/pangolin/kernel/clock"
 	"github.com/pangolin-framework/pangolin/modules/apikey"
 	apikeydb "github.com/pangolin-framework/pangolin/modules/apikey/database"
 	modid "github.com/pangolin-framework/pangolin/modules/identity"
@@ -20,6 +21,7 @@ import (
 	"github.com/pangolin-framework/pangolin/modules/pubkeyauth"
 	pubkeyauthdb "github.com/pangolin-framework/pangolin/modules/pubkeyauth/database"
 	"github.com/pangolin-framework/pangolin/persistence/database"
+	"github.com/pangolin-framework/pangolin/persistence/postgres"
 	"github.com/pangolin-framework/pangolin/persistence/uow"
 	"github.com/pangolin-framework/pangolin/platform/audit"
 	"github.com/pangolin-framework/pangolin/platform/ratelimit"
@@ -89,7 +91,7 @@ type Stack struct {
 	Encryptor                 *keyring.AESGCMEncryptor
 	PolicyRegistry            *policy.Registry
 	PolicyStore               *policydb.Store
-	Authorizer                *policy.GrantAuthorizer
+	Authorizer                policy.Authorizer
 	PolicyManager             *policy.Manager
 	SettingsStore             *settingsdb.Store
 	Settings                  *settings.Service
@@ -118,9 +120,8 @@ type Stack struct {
 	onAPIKeyRevoked  []func(context.Context, scope.ScopeRef, string)
 }
 
-// Open initializes the database, runs Goose migrations (framework + extra
-// module migrations), seeds built-in static roles, and assembles all 9 panGOlin
-// Generic Subdomains.
+// Open checks the PostgreSQL schema without DDL, or migrates an embedded/MySQL
+// database, then seeds scoped application roles and assembles the foundation.
 func Open(ctx context.Context, opts Options) (*Stack, error) {
 	if opts.Config == nil {
 		return nil, errors.New("foundation: Options.Config is required")
@@ -133,6 +134,7 @@ func Open(ctx context.Context, opts Options) (*Stack, error) {
 	if clock == nil {
 		clock = func() time.Time { return time.Now().UTC() }
 	}
+	frameworkClock := pgclock.Func(clock)
 
 	var dbHandle *DBHandle
 	var err error
@@ -149,8 +151,22 @@ func Open(ctx context.Context, opts Options) (*Stack, error) {
 		return nil, cause
 	}
 
-	if err := ApplyMigrations(ctx, dbHandle.SQL, dbHandle.Dialect, opts.ExtraMigrations...); err != nil {
+	prepareSchema := ApplyMigrations
+	if dbHandle.Dialect.Effective().Engine == database.EnginePostgres {
+		// PostgreSQL DDL belongs to the separate administrator/migrator process.
+		prepareSchema = CheckMigrations
+	}
+	if err := prepareSchema(ctx, dbHandle.SQL, dbHandle.Dialect, opts.ExtraMigrations...); err != nil {
 		return closeOnErr(err)
+	}
+	if resource, ok := dbHandle.Resource.(*postgres.Resource); ok {
+		if err := resource.ValidateAppRole(ctx, postgres.WithForceRLSTables(
+			postgres.TableRef{Schema: "pangolin_security", Table: "roles"},
+			postgres.TableRef{Schema: "pangolin_security", Table: "role_assignments"},
+			postgres.TableRef{Schema: "pangolin_security", Table: "permission_grants"},
+		)); err != nil {
+			return closeOnErr(fmt.Errorf("foundation: PostgreSQL runtime isolation: %w", err))
+		}
 	}
 
 	cacheBundle, err := OpenCache(ctx, opts.Config, clock)
@@ -169,7 +185,7 @@ func Open(ctx context.Context, opts Options) (*Stack, error) {
 		return closeAllOnErr(fmt.Errorf("foundation: keyring store: %w", err))
 	}
 	krMgr, err := keyring.NewManager(krStore,
-		keyring.WithClock(clock),
+		keyring.WithClock(frameworkClock),
 		keyring.WithAutoInit(map[string]keyring.Algorithm{
 			keyring.PurposeJWTSigning:         keyring.AlgEd25519,
 			keyring.PurposeOIDCSecret:         keyring.AlgAES256GCM,
@@ -195,23 +211,10 @@ func Open(ctx context.Context, opts Options) (*Stack, error) {
 	if err != nil {
 		return closeAllOnErr(fmt.Errorf("foundation: policy store: %w", err))
 	}
-	if err := SeedBuiltinRoles(ctx, policyStore, HostScopeRef); err != nil {
-		return closeAllOnErr(err)
-	}
 	authorizer := &policy.GrantAuthorizer{
 		Store:    policyStore,
 		Registry: policyReg,
 	}
-	policyMgr, err := policy.NewManager(
-		policyStore,
-		policyReg,
-		authorizer,
-		policy.WithPermissionCodes(PermRolesWrite, PermRolesWrite),
-	)
-	if err != nil {
-		return closeAllOnErr(fmt.Errorf("foundation: policy manager: %w", err))
-	}
-
 	// 3. Single-Tenant ("host") Scope Resolver & UOW Manager
 	identityReader := func(c context.Context) (scope.PrincipalRef, string, bool) {
 		if p, tenant, ok := secid.Identity(c); ok {
@@ -248,6 +251,12 @@ func Open(ctx context.Context, opts Options) (*Stack, error) {
 		return closeAllOnErr(fmt.Errorf("foundation: uow manager: %w", err))
 	}
 
+	policyMgr, err := policy.NewManager(policyStore, policyReg, authorizer,
+		policy.WithPermissionCodes(PermRolesWrite, PermRolesWrite))
+	if err != nil {
+		return closeAllOnErr(fmt.Errorf("foundation: policy manager: %w", err))
+	}
+
 	// 4. Settings Store & Service
 	settingsStore, err := settingsdb.NewStore(dbHandle.SQL, dbHandle.Dialect, nil)
 	if err != nil {
@@ -264,28 +273,28 @@ func Open(ctx context.Context, opts Options) (*Stack, error) {
 		return closeAllOnErr(fmt.Errorf("foundation: settings service: %w", err))
 	}
 
-	// 5. Audit Manager (v0.6.0/v0.7.0 SHA-256 hash chain + indexed attributes + archive verify)
+	// 5. Audit Manager (SHA-256 hash chain + indexed attributes + archive verify)
 	auditMgr, err := audit.NewManager(
 		dbHandle.SQL,
 		dbHandle.Dialect,
 		audit.WithHashChain(true),
 		audit.WithGenesisHash(""),
 		audit.WithIndexedProperties("subject_id", "credential_id", "actor_id", "role", "source"),
-		audit.WithManagerClock(clock),
+		audit.WithManagerClock(frameworkClock),
 	)
 	if err != nil {
 		return closeAllOnErr(fmt.Errorf("foundation: audit manager: %w", err))
 	}
 
 	// 6. RateLimit Engine & 3-Dimensional LoginThrottler
-	rlEngine, err := ratelimit.NewEngine(cacheBundle.RateLimitStore, nil, ratelimit.WithClock(clock))
+	rlEngine, err := ratelimit.NewEngine(cacheBundle.RateLimitStore, nil, ratelimit.WithClock(frameworkClock))
 	if err != nil {
 		return closeAllOnErr(fmt.Errorf("foundation: ratelimit engine: %w", err))
 	}
 	loginThrottler, err := ratelimit.NewLoginThrottler(
 		cacheBundle.LoginThrottleStore,
 		ratelimit.DefaultLoginThrottlePolicy(),
-		ratelimit.WithLoginClock(clock),
+		ratelimit.WithLoginClock(frameworkClock),
 	)
 	if err != nil {
 		return closeAllOnErr(fmt.Errorf("foundation: login throttler: %w", err))
@@ -311,6 +320,18 @@ func Open(ctx context.Context, opts Options) (*Stack, error) {
 		RateLimit:      rlEngine,
 		LoginThrottler: loginThrottler,
 		Events:         NewEventBus(),
+	}
+
+	// Static application roles are tenant data. Seed inside the host UOW so
+	// PostgreSQL's runtime role remains subject to FORCE ROW LEVEL SECURITY.
+	seedCtx, err := stack.BindSystem(ctx)
+	if err != nil {
+		return closeAllOnErr(err)
+	}
+	if err := uowMgr.Within(seedCtx, uow.Options{Mode: uow.ReadWrite}, func(work context.Context) error {
+		return SeedBuiltinRoles(work, policyStore, HostScopeRef)
+	}); err != nil {
+		return closeAllOnErr(err)
 	}
 
 	// 7. Identity Store & Service (AllowOptionalEmail, dynamic TTL, IdleTimeout, UOW)
@@ -347,7 +368,7 @@ func Open(ctx context.Context, opts Options) (*Stack, error) {
 			AccountsRead:   PermUsersRead,
 			AccountsManage: PermUsersWrite,
 		},
-		Clock: clock,
+		Clock: frameworkClock,
 		TTLResolver: func(c context.Context, tenantID string) modid.TTLPolicy {
 			stack.hookMu.RLock()
 			fn := stack.ttlResolver
@@ -400,7 +421,7 @@ func Open(ctx context.Context, opts Options) (*Stack, error) {
 		AllowPrivateNetworks:            true,
 		AllowLoopback:                   allowLoopback,
 		AllowInsecureLoopbackForTesting: opts.AllowInsecureLoopbackOIDCForDev,
-		Clock:                           clock,
+		Clock:                           frameworkClock,
 	})
 	if err != nil {
 		return closeAllOnErr(fmt.Errorf("foundation: oidc service: %w", err))
@@ -433,7 +454,7 @@ func Open(ctx context.Context, opts Options) (*Stack, error) {
 		},
 		AllowEmptyDeviceLabel: true,
 		PermissionManage:      PermDeviceKeysRevokeAny,
-		Clock:                 clock,
+		Clock:                 frameworkClock,
 		OnRevoked: func(c context.Context, tenantID, keyID string) {
 			stack.hookMu.RLock()
 			hooks := slices.Clone(stack.onPubKeyRevoked)
@@ -452,11 +473,26 @@ func Open(ctx context.Context, opts Options) (*Stack, error) {
 	if err != nil {
 		return closeAllOnErr(fmt.Errorf("foundation: apikey store: %w", err))
 	}
+	creatorAuthority, err := apikey.NewCreatorAuthority(apikey.CreatorAuthorityConfig{
+		Liveness: apikey.PrincipalLivenessFunc(func(c context.Context, tenantID string, principal scope.PrincipalRef) error {
+			if principal.Kind != secid.PrincipalUser {
+				return scope.ErrDenied
+			}
+			return idSvc.CheckAccountActive(c, tenantID, principal.ID)
+		}),
+		Membership: singleTenant.Registry(), Permissions: authorizer,
+	})
+	if err != nil {
+		return closeAllOnErr(fmt.Errorf("foundation: API key creator authority: %w", err))
+	}
 	akSvc, err := apikey.NewService(apikey.Config{
-		Store:          akStore,
-		Clock:          clock,
-		DefaultPrefix:  "pthk_",
-		AllowEmptyName: true,
+		Store:            akStore,
+		Clock:            frameworkClock,
+		DefaultMode:      apikey.AuthorityModeCreatorBound,
+		AllowedModes:     []apikey.AuthorityMode{apikey.AuthorityModeCreatorBound, apikey.AuthorityModeIndependentService},
+		CreatorAuthority: creatorAuthority,
+		DefaultPrefix:    "pthk_",
+		AllowEmptyName:   true,
 		Permissions: &apikey.PermissionCodes{
 			Read:   PermAPIKeysReadAny,
 			Manage: PermAPIKeysCreate,

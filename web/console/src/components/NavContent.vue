@@ -61,7 +61,7 @@ watch(() => route.path, () => {
         <h2>{{ t('navGroupYours') }}</h2>
         <ul>
           <li v-for="item in yours" :key="item.name">
-            <RouterLink :to="{ name: item.name }" :class="{ 'is-active': route.name === item.name }"
+            <RouterLink :to="{ name: item.name }" :aria-label="item.label" :title="item.label" :class="{ 'is-active': route.name === item.name }"
               :aria-current="route.name === item.name ? 'page' : undefined" @click="emit('dismiss')">
               <AppIcon :name="item.icon" /><span>{{ item.label }}</span>
             </RouterLink>
@@ -71,16 +71,14 @@ watch(() => route.path, () => {
       <section>
         <h2>{{ t('navGroupManage') }}</h2>
         <ul>
-          <li v-for="item in deployment" :key="item.name">
+          <li v-for="item in deployment" :key="item.name" :class="{ 'nav-has-count': item.name === 'access' && pendingCount }">
             <RouterLink :to="item.name === 'settings' ? { path: '/settings' } : { name: item.name }"
+              :aria-label="item.label" :title="item.label"
               :class="{ 'is-active': current(item.name) }"
               :aria-current="current(item.name) ? 'page' : undefined" @click="emit('dismiss')">
               <AppIcon :name="item.icon" /><span>{{ item.label }}</span>
-              <template v-if="item.name === 'access' && pendingCount">
-                <span class="count count--attention nav-count" aria-hidden="true">{{ pendingCount }}</span>
-                <span class="sr-only">({{ t('accessPendingCount', { count: pendingCount }) }})</span>
-              </template>
             </RouterLink>
+            <RouterLink v-if="item.name === 'access' && pendingCount" class="nav-pending" :to="{ name: 'access-pending' }" :aria-label="t('accessPendingCount', { count: pendingCount })" @click="emit('dismiss')"><span class="count count--attention">{{ pendingCount }}</span></RouterLink>
           </li>
         </ul>
       </section>

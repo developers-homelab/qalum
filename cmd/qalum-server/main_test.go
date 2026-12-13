@@ -1,10 +1,18 @@
 package main
 
 import (
+	"bytes"
 	"os"
 	"strings"
 	"testing"
 )
+
+func TestParseMigrationOnly(t *testing.T) {
+	args, err := parseArgs([]string{"-migrate"}, new(bytes.Buffer))
+	if err != nil || !args.migrateOnly || args.showVersion {
+		t.Fatalf("parse -migrate: %+v, %v", args, err)
+	}
+}
 
 // main_test.go drives the server entry point as a subprocess so the os.Exit
 // paths can be observed. CFG-003 requires a fail-fast with a specific,
