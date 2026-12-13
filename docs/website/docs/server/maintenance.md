@@ -26,6 +26,14 @@ description: Qalum Server 上線後的日常維運指南：備份與安全升級
 `v0.9.0` 起 `qalum-server` 改採 **panGOlin Framework** 模組化架構與新版資料庫結構，**無法直接掛載 `v0.8.0` 舊資料庫原地升級**。升級前請先備份舊資料庫，改以全新資料庫或 Volume 啟動 `v0.9.0` 並透過 `seed` 重新建立初始管理員（既有 CLI／Desktop 可繼續相容，只需重新執行 `qalum login`）。
 :::
 
+### 從 `v0.9.0` 升級至 `v0.9.1`
+
+`v0.9.1` 升級至 panGOlin Framework `v0.8.0`，修復 PostgreSQL 角色授權與 Admin 稽核存取問題。此處的 Qalum 與框架版號屬於不同專案。
+
+先備份並停止舊 server。既有 `v0.9.0` 框架資料庫可原地遷移；PostgreSQL 必須先以資料庫管理者連線執行新版 `qalum-server -migrate`，成功後再以繼承 `pangolin_app` 的 app 登入帳號啟動 server。兩個程序各自設定 `QALUM__DATABASE__URL`，不可把管理者帳號交給執行中的 server。migrator 可透過 `QALUM_MIGRATION_RUNTIME_URL` 建立缺少的 app 登入帳號；省略時由 DBA 管理。
+
+SQLite／MySQL 在新版 server 啟動時遷移。升級會保留人工與 claim 角色來源；若舊指派缺乏來源紀錄，須依 [框架對帳指南](https://github.com/pangolin-framework/pangolin/blob/v0.8.0/docs/guides/oidc-origin-reconciliation.md) 明確分類後重試。請勿清除 migration 紀錄。回滾時需同時還原升級前的資料庫備份。
+
 ### 定期驗證稽核紀錄有沒有被竄改
 Qalum 的稽核紀錄彼此以雜湊鏈串接。建議每週或每月在排程跑一次：
 

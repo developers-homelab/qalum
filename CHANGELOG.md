@@ -4,6 +4,25 @@ All notable changes to **Qalum** will be documented in this file.
 
 ## [Unreleased] (`v0.10.0-dev`)
 
+## [0.9.1] - 2026-12-13
+
+### Fixed
+- Restore PostgreSQL authorization for administrators and other role holders by upgrading panGOlin Framework from `v0.7.0` to `v0.8.0`; standalone policy reads and writes now retain their transaction and row-level-security scope, including audit read, verify, and export operations.
+- Run PostgreSQL migrations with a database administrator through `qalum-server -migrate`. The migrator provisions framework roles, schema grants, and the optional application login; the running server uses a separate low-privilege login and checks schema compatibility without executing DDL.
+- Upgrade existing framework databases without rewriting historical migrations or their ledger: retain manual, seeded, and claim-based role ownership, and backfill the official framework migrations below already-applied Qalum versions under the deployment lock. Unclassified legacy role assignments stop the upgrade for explicit reconciliation.
+- Preserve independent manual and claim role grants when either source is revoked, remove all grant origins when deleting an account, and evaluate explicit permission denials across ancestor providers.
+- Align API-key creator authority, OIDC link deletion and provider concurrency checks, and shared clock integration with panGOlin `v0.8.0`. New API keys are creator-bound and revalidate the creator's current authority; migrated keys retain their recorded mode.
+- Exclude local `go.work` files from Docker builds and disable workspace overrides in container builds and CI, so host-specific framework paths cannot break published artifacts.
+
+### Changed
+- Redesign the Web Console navigation, tunnel workflows, filters, and contextual actions; keep appearance and daylight preview controls in their existing appearance menu.
+- Align Desktop with the Web Console through grouped navigation, consistent vector icons and surfaces, integrated habitat headers, and distinct dawn and dusk lighting transitions.
+- Pin the panGOlin root, OIDC, and Redis modules to the official `v0.8.0` release and add real PostgreSQL migration and administrator-permission regressions to CI and release pipelines.
+
+### Upgrade Notes
+- **From Qalum `v0.9.0`**: back up the database and stop the old server before upgrading. Existing framework databases can be migrated in place; run the new PostgreSQL migrator with an administrator connection before starting the new server with its application login. See [the release notes](RELEASE-NOTE.md) and [database deployment guidance](docs/server/README.md).
+- **From Qalum `v0.8.0`**: the schema reset introduced in `v0.9.0` still applies; use a fresh database and re-seed the administrator. Qalum version numbers and panGOlin Framework version numbers refer to separate projects.
+
 ## [0.9.0] - 2026-12-08
 
 ### Breaking Changes

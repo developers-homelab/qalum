@@ -19,7 +19,7 @@ ghcr.io/developers-homelab/qalum-server:<version-tag>
 - **Multi-architecture out of the box**: The same tag supports both `linux/amd64` (standard x86 servers) and `linux/arm64` (AWS Graviton, Raspberry Pi, Apple Silicon)—Docker automatically pulls the right one.
 - **Ultra-lightweight**: Built on `alpine:3.20`, containing only `qalum-server`, `seedadmin`, CA certificates, and `wget`, with no extra build tools.
 - **Choosing a version tag**:
-  - For production, pin a version such as **`0.9`** (tracks `0.9.0`) or an exact patch version like **`0.9.1`**.
+  - For production, pin a version such as **`0.9`** (tracks the latest `0.9.x`) or an exact patch version like **`0.9.1`**.
   - To preview upcoming builds, use a prerelease tag like **`0.10.0-beta.1`**.
 
 Pull and verify the image first:

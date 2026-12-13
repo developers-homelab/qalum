@@ -26,6 +26,14 @@ description: Qalum Server 公開後の日常運用ガイド。バックアップ
 `v0.9.0` より `qalum-server` は **panGOlin Framework** ベースのモジュラー構成と新しいデータベーススキーマを採用したため、**既存の `v0.8.0` データベースをそのまま引き継ぐことはできません**。先に旧データベースをバックアップしたうえで、新しいデータベースまたはボリュームで `v0.9.0` を起動し、`seed` で初期管理者を再作成してください（既存の CLI / Desktop バイナリはそのまま互換性があり、`qalum login` の再実行だけで接続できます）。
 :::
 
+### `v0.9.0` から `v0.9.1` へのアップグレード
+
+Qalum `v0.9.1` は panGOlin Framework を `v0.8.0` に更新し、PostgreSQL のロール認可と管理者の監査アクセスを修正します。Qalum とフレームワークのバージョン番号は別です。
+
+データベースをバックアップして旧 server を停止してください。既存の `v0.9.0` フレームワーク DB はそのまま移行できます。PostgreSQL は DB 管理者の接続で新版の `qalum-server -migrate` を実行し、成功後に `pangolin_app` を継承する app ログインで server を起動します。各プロセスで `QALUM__DATABASE__URL` を別々に設定し、実行中の server に管理者資格情報を渡さないでください。migrator の `QALUM_MIGRATION_RUNTIME_URL` で未作成の app ログインを作成できます。省略する場合は DBA が管理します。
+
+SQLite／MySQL は新版 server の起動時に移行します。手動と claim のロール付与元は維持されます。付与元が不明な旧レコードは [フレームワークの照合ガイド](https://github.com/pangolin-framework/pangolin/blob/v0.8.0/docs/guides/oidc-origin-reconciliation.md) に従って分類し、再実行してください。migration 記録は削除しないでください。ロールバックには旧バイナリと移行前の DB バックアップの復元が必要です。
+
 ### 監査ログが改ざんされていないか定期検証する
 Qalum の監査ログは、レコード同士がハッシュチェーンで連結されています。毎週または毎月、定期ジョブで次を実行することをおすすめします。
 
