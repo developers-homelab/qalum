@@ -3,12 +3,8 @@ package foundation
 import (
 	"context"
 	"database/sql"
-	"errors"
 	"fmt"
 	"io/fs"
-	"path"
-	"strconv"
-	"strings"
 
 	apikeydb "github.com/pangolin-framework/pangolin/modules/apikey/database"
 	identitydb "github.com/pangolin-framework/pangolin/modules/identity/database"
@@ -69,6 +65,23 @@ func ApplyMigrations(ctx context.Context, sqlDB *sql.DB, dialect database.Dialec
 	if err := prepareLegacyRoleOrigins(ctx, sqlDB, dialect); err != nil {
 		return err
 	}
+	runner, mods, err := migrationRunner(sqlDB, dialect, extra...)
+	if err != nil {
+		return err
+	}
+	if err := runner.Apply(ctx, mods); err != nil {
+		return fmt.Errorf("foundation: apply migrations: %w", err)
+	}
+	if dialect.Effective().Engine == database.EnginePostgres {
+		// Runtime compatibility checks read checksums but cannot change the ledger.
+		if _, err := sqlDB.ExecContext(ctx, "GRANT SELECT ON pangolin.migration_checksums TO pangolin_app"); err != nil {
+			return fmt.Errorf("foundation: grant read-only migration checksums: %w", err)
+		}
+	}
+	return nil
+}
+
+func migrationRunner(sqlDB *sql.DB, dialect database.Dialect, extra ...MigrationSource) (*migration.SQLRunner, []migration.ModuleMigrations, error) {
 	all := append(CoreMigrations(dialect.Effective().Engine), extra...)
 	fsMap := make(map[string]fs.FS, len(all))
 	mods := make([]migration.ModuleMigrations, 0, len(all))
@@ -80,20 +93,12 @@ func ApplyMigrations(ctx context.Context, sqlDB *sql.DB, dialect database.Dialec
 			Directory: src.Module,
 		})
 	}
-	joined := migration.JoinFS(fsMap)
-	runner, err := migration.New(sqlDB, dialect, joined, MinSchemaVersion, MaxSchemaVersion)
+	runner, err := migration.New(sqlDB, dialect, migration.JoinFS(fsMap), MinSchemaVersion, MaxSchemaVersion,
+		migration.WithAllowOutOfOrder(true), migration.WithRequiredModules(mods))
 	if err != nil {
-		return fmt.Errorf("foundation: create migration runner: %w", err)
+		return nil, nil, fmt.Errorf("foundation: create migration runner: %w", err)
 	}
-	err = runner.Apply(ctx, mods)
-	if frameworkOrderingError(err) {
-		backfillErr := backfillFrameworkMigrations(ctx, sqlDB, dialect)
-		err = errors.Join(backfillErr, runner.Apply(ctx, mods))
-	}
-	if err != nil {
-		return fmt.Errorf("foundation: apply migrations: %w", err)
-	}
-	return nil
+	return runner, mods, nil
 }
 
 // These are framework policy/grant targets, not login credentials. Only the
@@ -129,51 +134,12 @@ func CheckMigrations(ctx context.Context, sqlDB *sql.DB, dialect database.Dialec
 	if administrator {
 		return fmt.Errorf("foundation: PostgreSQL server requires a non-administrator app role; use the administrator connection only with qalum-server -migrate")
 	}
-	rows, err := sqlDB.QueryContext(ctx, "SELECT version_id FROM pangolin.goose_db_version WHERE is_applied")
-	if err != nil {
-		return fmt.Errorf("foundation: schema unavailable; run qalum-server -migrate with the database administrator connection before starting the server: %w", err)
-	}
-	applied := make(map[int64]bool)
-	for rows.Next() {
-		var version int64
-		if err := rows.Scan(&version); err != nil {
-			rows.Close()
-			return err
-		}
-		if version > MaxSchemaVersion {
-			rows.Close()
-			return fmt.Errorf("foundation: database schema %d is newer than this server supports", version)
-		}
-		applied[version] = true
-	}
-	err = rows.Err()
-	rows.Close()
+	runner, _, err := migrationRunner(sqlDB, dialect, extra...)
 	if err != nil {
 		return err
 	}
-	for _, source := range append(CoreMigrations(database.EnginePostgres), extra...) {
-		if err := fs.WalkDir(source.FS, ".", func(name string, entry fs.DirEntry, walkErr error) error {
-			if walkErr != nil {
-				return walkErr
-			}
-			if entry.IsDir() || !strings.HasSuffix(name, ".sql") {
-				return nil
-			}
-			prefix, _, ok := strings.Cut(path.Base(name), "_")
-			if !ok {
-				return nil
-			}
-			version, err := strconv.ParseInt(prefix, 10, 64)
-			if err != nil {
-				return err
-			}
-			if !applied[version] {
-				return fmt.Errorf("foundation: migration %d is pending; run qalum-server -migrate with the database administrator connection", version)
-			}
-			return nil
-		}); err != nil {
-			return err
-		}
+	if err := runner.CheckCompatibility(ctx); err != nil {
+		return fmt.Errorf("foundation: schema unavailable or incompatible; run qalum-server -migrate with the database administrator connection before starting the server: %w", err)
 	}
 	return nil
 }

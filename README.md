@@ -76,6 +76,7 @@ QALUM__SEED__USERNAME=admin QALUM__SEED__PASSWORD=… bin/qalum-server -config c
 完整設定項目、反向代理、OIDC、備份與疑難排解見 [Server 部署指南](docs/server/README.md)。
 
 `v0.9.1` 使用官方 panGOlin Framework `v0.8.0`，修復 `v0.9.0` 的 PostgreSQL 授權與部署問題。
+目前 `develop` 使用 panGOlin Framework `v0.8.2`；PostgreSQL 部署從 `v0.9.1` 升級至此開發版時，須先執行管理者 migrator，補跑新增的 API Key 索引 migration `4930001`。
 PostgreSQL 請先以資料庫管理者連線執行 `qalum-server -migrate`，成功後再以繼承 `pangolin_app` 的
 app 帳號啟動 server。既有部署的備份、停機與角色來源對帳步驟見 [v0.9.1 升級說明](RELEASE-NOTE.md)。
 新版 Web 操作路徑見 [主控台操作指南](docs/website/docs/server/web-console.md)，桌面操作見 [Desktop 手冊](desktop/README.md)。

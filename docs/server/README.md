@@ -428,7 +428,7 @@ Tunnel Domain 不可以和 Control Host 相同，重複的 domain 也不行—�
   由 migrator 建立缺少的登入角色並授予 `pangolin_app`。省略則由 DBA 管理登入角色。這個變數只在 migration 模式讀取。
   直接執行指令時，migrator 與 server 各自在自己的程序中設定 `QALUM__DATABASE__URL`。
   本機範例的 app 密碼由 `QALUM_POSTGRES_APP_PASSWORD` 提供，既有角色不會被重新設定密碼或提升權限。
-- panGOlin 根模組、OIDC 與 Redis 子模組固定為 `v0.8.0`，建置與 CI 使用 `GOWORK=off`。
+- panGOlin 根模組、OIDC 與 Redis 子模組固定為 `v0.8.2`，建置與 CI 使用 `GOWORK=off`。
   升級既有資料庫時，先停止舊 server 的登入、角色管理與背景寫入，再執行 migrator，完成後啟動新版 server。
   migrator 以既有 `qalum_role_grant_sources` 紀錄準備框架 `4920005` 的角色來源對帳：
   `manual`／`seed` 保留為人工來源，`claim` 保留為 Qalum 的獨立 `qalum:claim` 來源。
@@ -436,8 +436,10 @@ Tunnel Domain 不可以和 Control Host 相同，重複的 domain 也不行—�
   缺乏來源紀錄的舊指派會阻擋升級，須依框架的
   [角色來源對帳指南](https://github.com/pangolin-framework/pangolin/blob/v0.8.0/docs/guides/oidc-origin-reconciliation.md)
   明確分類後重試。既有 migration 與成功紀錄均不會被改寫。
-  若舊庫已套用 Qalum 的 `5000000+` migration，migrator 會在框架校驗通過後補跑官方 `4920001`–`4920009`
-  範圍內尚未套用的 migration，再由框架完成版本與 checksum 記錄；PostgreSQL／MySQL 沿用同一部署鎖。
+  若舊庫已套用 Qalum 的 `5000000+` migration，使用框架 `v0.8.2` 的原生亂序補跑功能，在校驗通過後套用尚缺的框架 migration，
+  包括新增的 API Key 索引 `4930001`。PostgreSQL／MySQL 沿用框架部署鎖，不再使用 Qalum 的替代補跑實作。
+  執行中的 PostgreSQL server 使用原生完整集合檢查，核對必要 migration 與已記錄的 checksum；缺少 `4930001` 或 checksum 不符都會拒絕啟動。
+  checksum 查詢權限由管理者 migrator 授予 `pangolin_app`，僅限讀取，不授予修改 migration 帳本或執行 DDL 的權限。
   新 API Key 使用 creator-bound 模式並在每次驗證時檢查建立者目前的權限；歷史金鑰保留框架遷移記錄的原模式，
   同樣受 Qalum 的帳號狀態與 tunnel 權限限制。
 - SQLite 與 MySQL 保留啟動時建立 schema 的行為。多台 server 的 migration 使用資料庫鎖排隊
@@ -786,6 +788,13 @@ identity:
 OIDC 的 redirect URL 由 server 從 `control.host` 組出來（`https://<control.host>/v1/console/auth/oidc/callback`），
 不必設定；舊設定檔裡的 `redirectURL` 會被忽略，啟動時印一行警告提醒刪掉。只有瀏覽器會走到這裡；
 CLI 產生的 device key 由人在 console 上核准。
+
+目前開發版採用 panGOlin `v0.8.2`：issuer 必須與 IdP discovery／ID Token 的值精確一致，包含尾端 `/`。
+設定檔及主控台新增的 provider 皆保留尾端斜線；既有設定與身分綁定不會自動改寫。
+更改 issuer（包括新增或移除尾端斜線）仍須建立另一個 provider，不會把兩個 issuer 合併為同一身分。
+升級前請核對 IdP 公布的實際 issuer；先前已正確匹配的無尾端斜線設定可繼續沿用。
+subject 大小寫有別，不裁切前後空白；空值、超過 255 bytes、無效 UTF-8、前後空白或控制字元會被拒絕，
+中間空格與可列印 Unicode 則保留。請使用 API 列出的原始 identity ID 解綁，不要自行正規化 subject。
 
 #### 供應商的兩個來源
 

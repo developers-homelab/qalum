@@ -90,8 +90,8 @@ func TestPostgresAdministratorMigratesAndRuntimeCannotDDL(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	defer adminTarget.Close()
 	err = foundation.CheckMigrations(ctx, adminTarget.SQL, adminTarget.Dialect, modules.AllMigrations(adminTarget.Dialect.Engine)...)
-	_ = adminTarget.Close()
 	if err == nil || !strings.Contains(err.Error(), "non-administrator app role") {
 		t.Fatalf("administrator allowed as runtime: %v", err)
 	}
@@ -104,7 +104,34 @@ func TestPostgresAdministratorMigratesAndRuntimeCannotDDL(t *testing.T) {
 	if err := foundation.CheckMigrations(ctx, runtimeDB.SQL, runtimeDB.Dialect, modules.AllMigrations(runtimeDB.Dialect.Engine)...); err != nil {
 		t.Fatalf("read-only compatibility: %v", err)
 	}
-	for _, ddl := range []string{"CREATE TABLE public.must_not_create(id int)", "CREATE ROLE must_not_create"} {
+	// A higher application version cannot hide the new framework index migration.
+	if _, err := adminTarget.SQL.ExecContext(ctx, "UPDATE pangolin.goose_db_version SET is_applied=false WHERE version_id=4930001"); err != nil {
+		t.Fatal(err)
+	}
+	if err := foundation.CheckMigrations(ctx, runtimeDB.SQL, runtimeDB.Dialect, modules.AllMigrations(runtimeDB.Dialect.Engine)...); err == nil || !strings.Contains(err.Error(), "4930001") {
+		t.Fatalf("missing framework migration accepted: %v", err)
+	}
+	var applied bool
+	if err := adminTarget.SQL.QueryRowContext(ctx, "SELECT is_applied FROM pangolin.goose_db_version WHERE version_id=4930001 ORDER BY id DESC LIMIT 1").Scan(&applied); err != nil || applied {
+		t.Fatalf("runtime compatibility check changed the ledger: %v, %v", applied, err)
+	}
+	if _, err := adminTarget.SQL.ExecContext(ctx, "UPDATE pangolin.goose_db_version SET is_applied=true WHERE version_id=4930001"); err != nil {
+		t.Fatal(err)
+	}
+	var checksum string
+	if err := adminTarget.SQL.QueryRowContext(ctx, "SELECT sha256 FROM pangolin.migration_checksums WHERE version_id=4930001").Scan(&checksum); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := adminTarget.SQL.ExecContext(ctx, "UPDATE pangolin.migration_checksums SET sha256=$1 WHERE version_id=4930001", strings.Repeat("0", 64)); err != nil {
+		t.Fatal(err)
+	}
+	if err := foundation.CheckMigrations(ctx, runtimeDB.SQL, runtimeDB.Dialect, modules.AllMigrations(runtimeDB.Dialect.Engine)...); err == nil || !strings.Contains(err.Error(), "checksum mismatch") {
+		t.Fatalf("modified migration checksum accepted: %v", err)
+	}
+	if _, err := adminTarget.SQL.ExecContext(ctx, "UPDATE pangolin.migration_checksums SET sha256=$1 WHERE version_id=4930001", checksum); err != nil {
+		t.Fatal(err)
+	}
+	for _, ddl := range []string{"CREATE TABLE public.must_not_create(id int)", "CREATE ROLE must_not_create", "UPDATE pangolin.migration_checksums SET sha256='forbidden' WHERE version_id=4930001"} {
 		if _, err := runtimeDB.SQL.ExecContext(ctx, ddl); err == nil {
 			t.Fatalf("runtime unexpectedly allowed %s", ddl)
 		}

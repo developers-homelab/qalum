@@ -92,14 +92,22 @@ func TestLegacyRoleSourcesUpgradeWithoutChangingOwnership(t *testing.T) {
 }
 
 func TestFrameworkUpgradeBackfillsBelowApplicationVersion(t *testing.T) {
+	for _, firstNewVersion := range []int64{4920001, 4930001} {
+		t.Run(strconv.FormatInt(firstNewVersion, 10), func(t *testing.T) {
+			testFrameworkUpgradeBackfill(t, firstNewVersion)
+		})
+	}
+}
+
+func testFrameworkUpgradeBackfill(t *testing.T, firstNewVersion int64) {
 	ctx := context.Background()
 	db, err := OpenSQLiteFile(ctx, filepath.Join(t.TempDir(), "upgrade.db"))
 	if err != nil {
 		t.Fatal(err)
 	}
 	defer db.Close()
-	// Published framework migrations through v0.7.x are immutable. Filter out
-	// v0.8.0 additions and install a real app version above the framework range.
+	// Reconstruct either the v0.7.x or v0.8.0 bundle, plus an application
+	// migration above all framework versions. Historical SQL remains unchanged.
 	sources := map[string]fs.FS{}
 	var mods []migration.ModuleMigrations
 	for _, source := range CoreMigrations(database.EngineSQLite) {
@@ -111,7 +119,7 @@ func TestFrameworkUpgradeBackfillsBelowApplicationVersion(t *testing.T) {
 		for _, entry := range entries {
 			prefix, _, _ := strings.Cut(entry.Name(), "_")
 			version, _ := strconv.ParseInt(prefix, 10, 64)
-			if version >= 4920001 {
+			if version >= firstNewVersion {
 				continue
 			}
 			raw, err := fs.ReadFile(source.FS, entry.Name())
@@ -141,7 +149,7 @@ func TestFrameworkUpgradeBackfillsBelowApplicationVersion(t *testing.T) {
 		t.Fatalf("changed migration accepted: %v", err)
 	}
 	var count int
-	if err := db.SQL.QueryRowContext(ctx, "SELECT COUNT(*) FROM pangolin_goose_db_version WHERE version_id=4920001 AND is_applied=1").Scan(&count); err != nil || count != 0 {
+	if err := db.SQL.QueryRowContext(ctx, "SELECT COUNT(*) FROM pangolin_goose_db_version WHERE version_id=? AND is_applied=1", firstNewVersion).Scan(&count); err != nil || count != 0 {
 		t.Fatalf("framework changed before checksum validation: %d, %v", count, err)
 	}
 	if err := ApplyMigrations(ctx, db.SQL, db.Dialect, app); err != nil {
@@ -150,12 +158,15 @@ func TestFrameworkUpgradeBackfillsBelowApplicationVersion(t *testing.T) {
 	if err := ApplyMigrations(ctx, db.SQL, db.Dialect, app); err != nil {
 		t.Fatalf("repeat upgrade: %v", err)
 	}
-	for _, version := range []int64{4920001, 4920004, 4920005, 4920006, 4920008, 4920009, 5000001} {
+	for _, version := range []int64{4920001, 4920004, 4920005, 4920006, 4920008, 4920009, 4930001, 5000001} {
 		if err := db.SQL.QueryRowContext(ctx, "SELECT COUNT(*) FROM pangolin_goose_db_version WHERE version_id=? AND is_applied=1", version).Scan(&count); err != nil || count != 1 {
 			t.Fatalf("migration %d applied %d times: %v", version, count, err)
 		}
 		if err := db.SQL.QueryRowContext(ctx, "SELECT COUNT(*) FROM pangolin_migration_checksums WHERE version_id=?", version).Scan(&count); err != nil || count != 1 {
 			t.Fatalf("migration %d checksum missing: %d, %v", version, count, err)
 		}
+	}
+	if err := db.SQL.QueryRowContext(ctx, "SELECT COUNT(*) FROM sqlite_master WHERE type='index' AND name IN ('idx_api_keys_scope_created','idx_api_keys_creator_created')").Scan(&count); err != nil || count != 2 {
+		t.Fatalf("API key pagination indexes: %d, %v", count, err)
 	}
 }

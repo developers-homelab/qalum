@@ -34,6 +34,12 @@ description: Qalum Server 上線後的日常維運指南：備份與安全升級
 
 SQLite／MySQL 在新版 server 啟動時遷移。升級會保留人工與 claim 角色來源；若舊指派缺乏來源紀錄，須依 [框架對帳指南](https://github.com/pangolin-framework/pangolin/blob/v0.8.0/docs/guides/oidc-origin-reconciliation.md) 明確分類後重試。請勿清除 migration 紀錄。回滾時需同時還原升級前的資料庫備份。
 
+### 開發版：panGOlin Framework `v0.8.2`
+
+目前 `develop` 使用框架 `v0.8.2`，尚未包含在 Qalum `v0.9.1` 正式版。升級至此開發版前先備份並停止舊 server；PostgreSQL 須以管理者執行新版 `qalum-server -migrate`，補跑 API Key 索引 migration `4930001`，成功後才以 app 帳號啟動。即使資料庫已有較高的 Qalum `5000000+` 版號也不能省略；新版 server 會檢查必要 migration 與已記錄的 checksum，缺漏或不符即拒絕啟動。
+
+OIDC 設定與既有綁定不會自動改寫。issuer 保留尾端 `/`，須與 IdP 公布的值精確一致；更改 issuer 須建立另一個 provider。subject 保留大小寫、中間空格與 Unicode，拒絕前後空白、控制字元及超過 255 bytes 的值。升級前請核對 discovery 的 issuer，並使用 API 回傳的原始 identity ID 解綁，避免自行裁切識別字。
+
 ### 定期驗證稽核紀錄有沒有被竄改
 Qalum 的稽核紀錄彼此以雜湊鏈串接。建議每週或每月在排程跑一次：
 

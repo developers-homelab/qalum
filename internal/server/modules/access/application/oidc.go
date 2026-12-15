@@ -466,7 +466,7 @@ func (s *Service) configOIDCProviderViews() []contracts.OIDCProviderView {
 		out = append(out, contracts.OIDCProviderView{
 			ID:            p.ID,
 			DisplayName:   configProviderDisplayName(p),
-			Issuer:        strings.TrimRight(strings.TrimSpace(p.Issuer), "/"),
+			Issuer:        strings.TrimSpace(p.Issuer),
 			ClientID:      strings.TrimSpace(p.ClientID),
 			HasSecret:     p.ClientSecret != "",
 			Source:        contracts.OIDCSourceConfig,
@@ -510,7 +510,7 @@ func (s *Service) resolveConfigOIDCProvider(ctx context.Context, providerID stri
 			ID:               cfgP.ID,
 			Source:           contracts.OIDCSourceConfig,
 			DisplayName:      configProviderDisplayName(cfgP),
-			IssuerURL:        strings.TrimRight(strings.TrimSpace(cfgP.Issuer), "/"),
+			IssuerURL:        strings.TrimSpace(cfgP.Issuer),
 			ClientID:         strings.TrimSpace(cfgP.ClientID),
 			ClientSecret:     cfgP.ClientSecret,
 			Scopes:           domain.EnsureOpenIDScopes(cfgP.Scopes),
@@ -559,7 +559,7 @@ func (s *Service) resolveOIDCProviderInUOW(work context.Context, providerID stri
 		ID:                 p.ID,
 		Source:             contracts.OIDCSourceUI,
 		DisplayName:        p.Name,
-		IssuerURL:          strings.TrimRight(strings.TrimSpace(p.IssuerURL), "/"),
+		IssuerURL:          strings.TrimSpace(p.IssuerURL),
 		ClientID:           strings.TrimSpace(p.ClientID),
 		ClientSecretEnc:    p.ClientSecretEnc,
 		Scopes:             domain.EnsureOpenIDScopes(p.Scopes),
@@ -673,7 +673,7 @@ func (s *Service) CreateOIDCProvider(ctx context.Context, actorID string, in con
 		return contracts.OIDCProviderView{}, err
 	}
 	id := strings.TrimSpace(in.ID)
-	issuer := strings.TrimRight(strings.TrimSpace(in.Issuer), "/")
+	issuer := strings.TrimSpace(in.Issuer)
 	if err := validateOIDCNetworkURL(issuer, s.oidcNetPolicy()); err != nil {
 		return contracts.OIDCProviderView{}, err
 	}
@@ -823,7 +823,7 @@ func (s *Service) UpdateOIDCProvider(ctx context.Context, actorID string, in con
 			existingMeta = metaMap[id]
 		}
 
-		reqIssuer := strings.TrimRight(strings.TrimSpace(in.Issuer), "/")
+		reqIssuer := strings.TrimSpace(in.Issuer)
 		if reqIssuer == "" {
 			reqIssuer = existing.IssuerURL
 		} else if reqIssuer != existing.IssuerURL {
@@ -1183,9 +1183,9 @@ func (s *Service) HandleOIDCCallback(ctx context.Context, providerID, state, cod
 	if idToken.Nonce != pending.Nonce {
 		return contracts.OIDCCallbackResult{}, contracts.ErrUnauthorized
 	}
-	subject := strings.TrimSpace(idToken.Subject)
-	if subject == "" {
-		return contracts.OIDCCallbackResult{}, fmt.Errorf("%w: missing subject claim", contracts.ErrUnauthorized)
+	subject := idToken.Subject
+	if err := oidc.ValidateSubject(subject); err != nil {
+		return contracts.OIDCCallbackResult{}, fmt.Errorf("%w: invalid subject claim", contracts.ErrUnauthorized)
 	}
 
 	var rawClaims map[string]json.RawMessage
@@ -1208,7 +1208,7 @@ func (s *Service) HandleOIDCCallback(ctx context.Context, providerID, state, cod
 		return contracts.OIDCCallbackResult{}, contracts.ErrOIDCGroupDenied
 	}
 
-	issuerURL := strings.TrimRight(strings.TrimSpace(idToken.Issuer), "/")
+	issuerURL := idToken.Issuer
 	if issuerURL == "" {
 		issuerURL = p.IssuerURL
 	}
@@ -1720,9 +1720,11 @@ func (s *Service) UnbindAccountOIDCLink(ctx context.Context, actorID, targetID, 
 		return err
 	}
 	providerID = strings.TrimSpace(providerID)
-	externalSubject = strings.TrimSpace(externalSubject)
 	if providerID == "" || externalSubject == "" {
 		return contracts.ErrNotFound
+	}
+	if err := oidc.ValidateSubject(externalSubject); err != nil {
+		return fmt.Errorf("%w: invalid external subject", contracts.ErrInvalid)
 	}
 	ext, err := s.extStore()
 	if err != nil {
