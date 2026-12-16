@@ -77,6 +77,12 @@ type Options struct {
 	PasswordParams                  *modid.PasswordParams
 }
 
+// Authorizer evaluates the bound caller and explicit principals under the same policy.
+type Authorizer interface {
+	policy.Authorizer
+	policy.PrincipalAuthorizer
+}
+
 // Stack bundles all 9 panGOlin Generic Subdomains, the UOW Manager, SingleTenant
 // scope resolver, and Qalum's in-process domain EventBus.
 type Stack struct {
@@ -91,7 +97,7 @@ type Stack struct {
 	Encryptor                 *keyring.AESGCMEncryptor
 	PolicyRegistry            *policy.Registry
 	PolicyStore               *policydb.Store
-	Authorizer                policy.Authorizer
+	Authorizer                Authorizer
 	PolicyManager             *policy.Manager
 	SettingsStore             *settingsdb.Store
 	Settings                  *settings.Service

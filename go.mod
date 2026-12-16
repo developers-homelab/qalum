@@ -12,9 +12,9 @@ require (
 	github.com/go-sql-driver/mysql v1.10.1
 	github.com/jackc/pgx/v5 v5.12.0
 	github.com/nicksnyder/go-i18n/v2 v2.6.1
-	github.com/pangolin-framework/pangolin v0.8.2
-	github.com/pangolin-framework/pangolin/modules/identity/oidc v0.8.2
-	github.com/pangolin-framework/pangolin/platform/cache/redis v0.8.2
+	github.com/pangolin-framework/pangolin v0.8.5
+	github.com/pangolin-framework/pangolin/modules/identity/oidc v0.8.5
+	github.com/pangolin-framework/pangolin/platform/cache/redis v0.8.5
 	github.com/pelletier/go-toml/v2 v2.4.3
 	github.com/redis/go-redis/v9 v9.23.0
 	github.com/skip2/go-qrcode v0.0.0-20200617195104-da1b6568686e

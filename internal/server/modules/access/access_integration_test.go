@@ -9,12 +9,15 @@ import (
 	"encoding/base64"
 	"errors"
 	"net/http"
+	"slices"
 	"strings"
 	"testing"
 	"time"
 
 	modid "github.com/pangolin-framework/pangolin/modules/identity"
 	dbport "github.com/pangolin-framework/pangolin/persistence/database"
+	"github.com/pangolin-framework/pangolin/security/policy"
+	"github.com/pangolin-framework/pangolin/security/scope"
 
 	"github.com/developers-homelab/qalum/internal/config"
 	"github.com/developers-homelab/qalum/internal/server/foundation"
@@ -56,6 +59,62 @@ func openAccessTestEnv(t *testing.T, mutCfg func(*config.Config)) (*foundation.S
 		t.Fatalf("access.WireDirect: %v", err)
 	}
 	return stack, svc, verifier, settingsSvc
+}
+
+func TestEffectivePermissionsFollowParentGrantPrecedence(t *testing.T) {
+	ctx := t.Context()
+	stack, svc, _, _ := openAccessTestEnv(t, nil)
+	seed, err := svc.ApplySeed(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	member, err := svc.CreateAccount(ctx, seed.PrincipalID, contracts.CreateAccountRequest{
+		Username: "member", Password: "MemberPassword123!",
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	userCtx, err := stack.BindUser(ctx, member.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	adminCtx, err := stack.BindUser(ctx, seed.PrincipalID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	parent := policy.Grant{
+		Scope: foundation.HostScopeRef, Permission: foundation.PermAPIKeysRead,
+		Provider: policy.ProviderRole, ProviderKey: foundation.RoleUser, Decision: policy.Deny,
+	}
+	const child = foundation.PermAPIKeysCreate
+	for _, want := range []bool{false, true} {
+		if want {
+			// The direct user grant overrides the role denial on the parent.
+			parent.Provider = policy.ProviderUser
+			parent.ProviderKey = policy.PrincipalKey(scope.PrincipalRef{Kind: "user", ID: member.ID})
+			parent.Decision = policy.Allow
+		}
+		if err := stack.PolicyStore.SetGrant(ctx, parent); err != nil {
+			t.Fatal(err)
+		}
+		err := stack.Authorizer.Authorize(userCtx, child)
+		if (err == nil) != want || (err != nil && !errors.Is(err, scope.ErrDenied)) {
+			t.Fatalf("authorize %s, want allowed=%v, got %v", child, want, err)
+		}
+		perms, err := svc.EffectivePermissions(ctx, member.ID)
+		if err != nil || perms[child] != want {
+			t.Errorf("effective %s = %v, want %v (%v)", child, perms[child], want, err)
+		}
+		view, err := svc.EffectivePermissions(adminCtx, member.ID)
+		if err != nil || view[child] != want || view[foundation.PermAuditRead] {
+			t.Errorf("admin view of member permissions = %v, want %s=%v and no audit access (%v)", view, child, want, err)
+		}
+		// Account mapping runs in a system transaction with a different principal.
+		account, err := svc.GetAccount(ctx, member.ID)
+		if err != nil || slices.Contains(account.Permissions, child) != want {
+			t.Errorf("account permissions = %v, want %s=%v (%v)", account.Permissions, child, want, err)
+		}
+	}
 }
 
 func TestAccessSeedLoginSuspendLastAdminAndRoles(t *testing.T) {

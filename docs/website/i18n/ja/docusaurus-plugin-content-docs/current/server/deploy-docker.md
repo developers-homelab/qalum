@@ -200,7 +200,7 @@ volumes:
   qalum-audit-archive:
 ```
 
-**panGOlin `v0.8.2` を使う開発版への更新**：上記の Qalum `0.9.1` イメージは引き続きフレームワーク `v0.8.0` を使用します。`qalum-migrate` と `qalum-server` の両方の `image` を、この更新を含む同じ新版または自分でビルドしたイメージに変更してください。フレームワークの `0.8.2` は Qalum のイメージ tag ではありません。DB をバックアップして旧 server を停止し、新版 migrator を管理者接続で実行して API キー索引 migration `4930001` を適用した後、app ログインで新版 server を起動します。Qalum の `5000000+` が適用済みでも必要です。互換性と OIDC の注意事項は [アップグレードガイド](./maintenance) を参照してください。
+**panGOlin `v0.8.5` を使う開発版への更新**：上記の Qalum `0.9.1` イメージは引き続きフレームワーク `v0.8.0` を使用します。`qalum-migrate` と `qalum-server` の両方の `image` を、この更新を含む同じ新版または自分でビルドしたイメージに変更してください。フレームワークの `0.8.5` は Qalum のイメージ tag ではありません。DB をバックアップして旧 server を停止し、新版 migrator を管理者接続で実行して API キー索引 migration `4930001` を適用した後、app ログインで新版 server を起動します。Qalum の `5000000+` が適用済みでも必要です。互換性と OIDC の注意事項は [アップグレードガイド](./maintenance) を参照してください。
 
 デプロイ前に `POSTGRES_PASSWORD`、`POSTGRES_APP_PASSWORD`、`REDIS_PASSWORD`、`INITIAL_ADMIN_PASSWORD` を設定します。DB 管理者のパスワードは PostgreSQL と `qalum-migrate` のみに渡し、server は別の `qalum_app` ログインを使います。URL 内のパスワードはパーセントエンコードしてください。
 

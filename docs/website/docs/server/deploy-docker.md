@@ -200,7 +200,7 @@ volumes:
   qalum-audit-archive:
 ```
 
-**升級至使用 panGOlin `v0.8.2` 的開發版**：上面固定的 Qalum `0.9.1` 映像仍使用框架 `v0.8.0`。請將 `qalum-migrate` 與 `qalum-server` 的 `image` 一起改為同一個包含本次升級的新版或自行建置映像；不要把框架版號 `0.8.2` 當成 Qalum 映像 tag。先備份並停止舊 server，再使用新版 migrator 的管理者連線補跑 API Key 索引 migration `4930001`，成功後才以 app 帳號啟動新版 server。即使資料庫已有 Qalum `5000000+` migration，仍須執行此步驟。完整相容性與 OIDC 注意事項見 [升級指南](./maintenance)。
+**升級至使用 panGOlin `v0.8.5` 的開發版**：上面固定的 Qalum `0.9.1` 映像仍使用框架 `v0.8.0`。請將 `qalum-migrate` 與 `qalum-server` 的 `image` 一起改為同一個包含本次升級的新版或自行建置映像；不要把框架版號 `0.8.5` 當成 Qalum 映像 tag。先備份並停止舊 server，再使用新版 migrator 的管理者連線補跑 API Key 索引 migration `4930001`，成功後才以 app 帳號啟動新版 server。即使資料庫已有 Qalum `5000000+` migration，仍須執行此步驟。完整相容性與 OIDC 注意事項見 [升級指南](./maintenance)。
 
 部署前設定 `POSTGRES_PASSWORD`、`POSTGRES_APP_PASSWORD`、`REDIS_PASSWORD` 與 `INITIAL_ADMIN_PASSWORD`。資料庫管理者密碼僅供 PostgreSQL 與 `qalum-migrate` 使用，server 使用獨立的 `qalum_app` 帳號。密碼放入 URL 時須做百分比編碼。
 

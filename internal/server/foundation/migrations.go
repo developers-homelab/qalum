@@ -94,7 +94,7 @@ func migrationRunner(sqlDB *sql.DB, dialect database.Dialect, extra ...Migration
 		})
 	}
 	runner, err := migration.New(sqlDB, dialect, migration.JoinFS(fsMap), MinSchemaVersion, MaxSchemaVersion,
-		migration.WithAllowOutOfOrder(true), migration.WithRequiredModules(mods))
+		migration.WithRequiredModules(mods))
 	if err != nil {
 		return nil, nil, fmt.Errorf("foundation: create migration runner: %w", err)
 	}

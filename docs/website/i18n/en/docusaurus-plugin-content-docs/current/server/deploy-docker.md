@@ -200,7 +200,7 @@ volumes:
   qalum-audit-archive:
 ```
 
-**Upgrading to the development build using panGOlin `v0.8.2`**: the pinned Qalum `0.9.1` image above still uses framework `v0.8.0`. Change both `qalum-migrate` and `qalum-server` images to the same updated release or locally built image containing this upgrade; framework version `0.8.2` is not a Qalum image tag. Back up the database and stop the old server, run the new migrator with administrator credentials to apply API-key index migration `4930001`, then start the new server with its application login. This is required even when higher Qalum `5000000+` migrations are already installed. See [upgrade guidance](./maintenance) for compatibility and OIDC considerations.
+**Upgrading to the development build using panGOlin `v0.8.5`**: the pinned Qalum `0.9.1` image above still uses framework `v0.8.0`. Change both `qalum-migrate` and `qalum-server` images to the same updated release or locally built image containing this upgrade; framework version `0.8.5` is not a Qalum image tag. Back up the database and stop the old server, run the new migrator with administrator credentials to apply API-key index migration `4930001`, then start the new server with its application login. This is required even when higher Qalum `5000000+` migrations are already installed. See [upgrade guidance](./maintenance) for compatibility and OIDC considerations.
 
 Before deployment, set `POSTGRES_PASSWORD`, `POSTGRES_APP_PASSWORD`, `REDIS_PASSWORD`, and `INITIAL_ADMIN_PASSWORD`. Only PostgreSQL and `qalum-migrate` receive the database administrator password; the server uses the separate `qalum_app` login. Percent-encode passwords embedded in URLs.
 
