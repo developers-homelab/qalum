@@ -789,7 +789,7 @@ OIDC 的 redirect URL 由 server 從 `control.host` 組出來（`https://<contro
 不必設定；舊設定檔裡的 `redirectURL` 會被忽略，啟動時印一行警告提醒刪掉。只有瀏覽器會走到這裡；
 CLI 產生的 device key 由人在 console 上核准。
 
-目前開發版採用 panGOlin `v0.8.5`：issuer 必須與 IdP discovery／ID Token 的值精確一致，包含尾端 `/`。
+Qalum `v0.9.2` 採用 panGOlin `v0.8.5`，issuer 必須與 IdP discovery／ID Token 的值精確一致，包含尾端 `/`。
 設定檔及主控台新增的 provider 皆保留尾端斜線；既有設定與身分綁定不會自動改寫。
 更改 issuer（包括新增或移除尾端斜線）仍須建立另一個 provider，不會把兩個 issuer 合併為同一身分。
 升級前請核對 IdP 公布的實際 issuer；先前已正確匹配的無尾端斜線設定可繼續沿用。

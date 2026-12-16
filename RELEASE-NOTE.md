@@ -1,33 +1,22 @@
-# Qalum v0.9.1
+# Qalum v0.9.2
 
-`v0.9.1` 修復 `v0.9.0` 因框架缺陷造成的 PostgreSQL 授權與啟動問題，並包含 Web Console 與 Desktop 介面改版。Qalum 各元件版本皆為 `0.9.1`；本版採用的 panGOlin Framework 為官方 `v0.8.0`。
+本次修補版將 panGOlin Framework 從 `v0.8.0` 升級至 `v0.8.5`，修正權限清單、資料庫遷移和 OIDC 登入問題。**從 Qalum `v0.9.1` 升級的 PostgreSQL 部署，請先執行新版 migrator，再啟動 server。**
 
 ## 主要修復
 
-- **角色與管理員權限**：框架獨立執行的授權查詢現在保留正確的 transaction 與 PostgreSQL RLS scope，修復管理員無法讀取、驗證及匯出稽核紀錄的問題；人工與 claim 角色來源分別保留，撤銷其中一個來源不會移除另一個來源。
-- **資料庫初始化與升級**：`qalum-server -migrate` 使用資料庫管理者權限建立框架角色、套用 migration 並選擇性建立 app 登入帳號。執行中的 server 使用低權限 app 帳號，不執行 DDL；不需要額外的 `db-bootstrap`。
-- **既有資料庫升級**：保留角色來源及既有 migration 紀錄，並在部署鎖內補跑官方框架尚未套用的 migration；無法判定來源的舊角色指派會停止升級，要求明確對帳。
-- **框架相容性**：配合 panGOlin `v0.8.0` 調整 API Key、OIDC、角色來源、拒絕規則與共用時鐘整合。新建 API Key 綁定建立者並在驗證時檢查其目前權限，歷史金鑰保留遷移記錄的模式。
-- **Docker 與 CI**：排除本機 `go.work`，使用 `GOWORK=off` 建置官方模組；CI 與發版流程加入真實 PostgreSQL migration／Admin 授權回歸驗證。
+- **有效權限**　使用者直接獲准的父權限優先於角色的拒絕規則。帳號頁面、管理員查詢與實際操作現在採用一致的授權判斷。
+- **資料庫遷移**　即使資料庫已套用 Qalum `5000000+` 的 migration，仍會補上 API Key 索引 `4930001`。PostgreSQL 啟動時會檢查必要的 migration 和已記錄的 checksum，遇到缺漏或不符時停止啟動。
+- **OIDC**　保留 issuer 尾端的 `/`，並拒絕前後含空白、含控制字元或超過 255 bytes 的 subject，避免登入或解除綁定時誤認其他身分。既有設定和綁定不會自動改寫。
 
-## 介面改善
+## 從 Qalum v0.9.1 升級
 
-- Web Console 重新整理側邊導覽、通道操作、篩選與頁面操作層級。
-- Desktop 對齊 Web 的導覽分組、線條圖示、介面色彩與整合式棲地頁首。
-- 黎明與黃昏使用不同的光影轉換；外觀與日夜預覽控制維持原本選單位置。
+1. 核對 OIDC issuer 與 IdP 公布的值完全一致，包含尾端的 `/`。如需更換 issuer，請另建 provider。
+2. 備份資料庫、設定和稽核封存，停止舊 server。更新至 `0.9.2` 執行檔或 `ghcr.io/developers-homelab/qalum-server:0.9.2` 映像。
+3. **PostgreSQL** 使用資料庫管理者連線執行新版 `qalum-server -migrate`，成功後再以低權限 app 帳號啟動 server。兩個程序的 `QALUM__DATABASE__URL` 須指向同一個資料庫。使用 Compose 時，讓 `qalum-migrate` 和 `qalum-server` 使用同一版映像，重新建立兩個容器，確保 migrator 確實執行。
+4. **SQLite／MySQL** 由新版 server 在啟動時套用 migration。
+5. 檢查服務就緒狀態、登入與管理員權限。若需回滾，同時還原升級前的資料庫與執行檔。
 
-## 從 Qalum v0.9.0 升級
-
-1. 備份資料庫、設定與稽核封存，停止舊 server，避免升級期間繼續寫入。
-2. 更新至 `0.9.1` 的執行檔或 `ghcr.io/developers-homelab/qalum-server:0.9.1` 映像。
-3. **PostgreSQL**：對既有資料庫使用管理者連線執行新版 `qalum-server -migrate`，成功後才以 app 連線啟動 server。兩者的 `QALUM__DATABASE__URL` 必須指向同一個已建立的資料庫；管理者密碼只交給 migrator 程序。可在 migrator 設定 `QALUM_MIGRATION_RUNTIME_URL`，讓它建立缺少的 app 登入帳號並授予 `pangolin_app`；省略時由 DBA 管理登入帳號。既有帳號不會被重設密碼或提升權限。
-4. **Runestone Compose**：採用本版的 `deployments/runestone/docker-compose.yml`，設定 migrator 的 `QALUM_MIGRATION_DATABASE_URL` 與 server 的 `QALUM_DATABASE_URL`；`qalum-migrate` 成功後才會啟動 server。重新部署時必須重新執行 migrator，不能沿用上一次已結束的舊容器。
-5. **SQLite／MySQL**：由新版 server 啟動時套用 migration。若角色來源對帳失敗，依 [框架角色來源對帳指南](https://github.com/pangolin-framework/pangolin/blob/v0.8.0/docs/guides/oidc-origin-reconciliation.md) 分類後重試，勿刪除 migration 紀錄或猜測授權來源。
-6. 確認 readiness、管理員登入、稽核頁面及既有通道正常。資料庫只向前升級；回滾須同時還原升級前的資料庫與執行檔。
-
-完整操作細節請參考 [Server 部署指南](https://github.com/developers-homelab/qalum/blob/v0.9.1/docs/server/README.md)。
-
-> **從 Qalum `v0.8.0` 升級注意**：`v0.9.0` 引入的資料庫結構重置限制仍然適用，舊 Ent／Atlas 資料庫無法原地升級。請先備份，再以全新資料庫／Volume 啟動 `v0.9.1` 並重新建立初始管理員。這與本版使用的 panGOlin Framework `v0.8.0` 為不同專案的版號。
+從 `v0.9.0` 升級時，請一併參閱 [角色來源對帳與部署說明](https://github.com/developers-homelab/qalum/blob/v0.9.2/docs/server/README.md)。`v0.8.0` 的舊 Ent／Atlas 資料庫仍需改用全新資料庫並重新建立初始管理員。
 
 ## 下載與安裝
 
