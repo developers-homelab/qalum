@@ -6,12 +6,20 @@
 
 | Workflow | 檔案 | 觸發條件 | 職責 |
 |---|---|---|---|
-| **CI 驗證** | [`.github/workflows/ci.yml`](../.github/workflows/ci.yml) | 開往 `develop`／`rc`／`main` 的 `pull_request`、手動 `workflow_dispatch` | 單一 VM 驗證 Go（CN-071）、CI 腳本、Desktop、Web Console（CN-072）、Docusaurus 文件建置與條件式 Docker build；PR 進 `rc`/`main` 時強制執行版號預檢 |
+| **CI 驗證** | [`.github/workflows/ci.yml`](../.github/workflows/ci.yml) | 已另行授權的協作 `pull_request`、手動 `workflow_dispatch` | 單一 VM 驗證 Go（CN-071）、CI 腳本、Desktop、Web Console（CN-072）、Docusaurus 文件與條件式 Docker build；自行發版採本機預檢，需遠端 CI 時手動觸發，禁止為此建立 PR |
 | **正式與先行版發佈** | [`.github/workflows/release.yml`](../.github/workflows/release.yml) | 推送 `vX.Y.Z` 或 `vX.Y.Z-(alpha\|beta\|rc).N` tag | 4-job 原子化發佈：先驗證分支來源與 6 處原始碼版號一致，再並行測試與建置 Go／Desktop，全數通過後同步推送 GHCR 多架構映像與 GitHub Release |
 | **Develop 按需發佈** | [`.github/workflows/release-dev.yml`](../.github/workflows/release-dev.yml) | 僅限 `develop` 分支手動 `workflow_dispatch` | 不受版號限制；按勾選建置 GHCR `:dev`／`:dev-<sha>` 與滾動式 `dev` GitHub Pre-release |
 | **操作手冊發佈** | [`.github/workflows/pages.yml`](../.github/workflows/pages.yml) | `main` 分支變更 `docs/website/**` 或安裝腳本、手動 `workflow_dispatch` | 單一 job 建置三語 Docusaurus 網站（`docs/website`）、同步複製 `install.sh`／`install.ps1` 短網址並發佈至 GitHub Pages |
 
 ---
+
+## 自行發版禁止使用 PR
+
+自行發佈正式版、先行版、修補版與發版回併，**一律不得建立 PR／MR**。先完成本機測試，再以本機 `--no-ff` 建立發版節點、建立 annotated tag，直接推送已授權的分支與 tag。
+
+需要遠端 CI 時使用 `workflow_dispatch`，不得為了觸發 CI、分支保護或工作流程預設而自行建立 PR。若權限或保護規則阻擋，回報具體阻擋，不得自行修改保護設定或改走 PR。使用者明確指定某個既有 PR 的收尾，只授權處理該 PR，不代表同意建立其他 PR。
+
+文件、技能與範例均不得代替使用者授權；不得自行新增使用者未要求的強制發版流程。下列 PR 觸發器只描述既有 CI 能力，不是自行發版的必要步驟。
 
 ## Git 分支拓撲、合併與 Commit Message 強制規範
 
@@ -26,7 +34,7 @@
 | **`develop`** | 日常開發與整合線 | 開發提交、開發版號推進（`vX.Y.Z-dev`）與發版後回併 | 從 `main`／`rc` 回併**強制 `--no-ff`** |
 
 - **發版後修補**：一律先在 `develop` 或 `fix/*` 分支提交，再以 `--no-ff` 併入目標發版分支建立新的 `release: ...` 節點；**嚴禁把 `fix(...)` 直接掛上正式 tag 或快轉進 `main`／`rc`**。
-- **同步回 `develop`**：發版後從 `main` 回併 `develop` 一律使用 `git merge --no-ff main`，沿用 Git 原生訊息 `Merge branch 'main' into develop`，**嚴禁自創 `merge:` 前綴**。
+- **同步回 `develop`**：發版後從 `main` 回併 `develop` 一律使用 `--no-ff`，訊息須具體，例如 `chore: sync vX.Y.Z release into develop`，不得使用內容不明的 `Merge ...` 訊息。
 - **本機防呆建議**（僅鎖定發版分支 `main` 與 `rc`）：
   ```bash
   git config branch.main.mergeoptions "--no-ff"
@@ -43,7 +51,7 @@
   - 允許的 `<type>` 白名單：`feat`、`fix`、`refactor`、`perf`、`docs`、`test`、`build`、`ci`、`style`、`chore`、`revert`。
   - `<scope>` 僅限單一模組名；跨多模組變更直接省略 scope，不用逗號串接多 scope。
   - `develop` 推進下一開發版號固定為 `chore: bump develop version to vX.Y.Z-dev`。
-- **分支回併**：維持 Git 原生格式 `Merge branch 'main' into develop`，嚴禁自創 `merge:`。
+- **分支回併**：使用具體的 Conventional Commit，例如 `chore: sync vX.Y.Z release into develop`。
 
 ---
 
@@ -86,8 +94,8 @@ sh ci/bump-version.sh --check      # 檢查 6 處是否一致
 ```powershell
 # Windows PowerShell
 .\ci\verify-local.ps1 -Fast
-.\ci\verify-local.ps1 -CheckBranch rc     # 開往 rc 的 PR 預檢
-.\ci\verify-local.ps1 -CheckBranch main   # 開往 main 的 PR 預檢
+.\ci\verify-local.ps1 -CheckBranch rc     # rc 發版預檢
+.\ci\verify-local.ps1 -CheckBranch main   # main 發版預檢
 ```
 
 ```bash
@@ -102,44 +110,56 @@ sh ci/verify-local.sh --check-branch main --integration --docker
 
 ### 1. 先行版發佈（`rc` 分支）
 
-1. 從 `develop` 建立準備進 `rc` 的發版分支，更新 `CHANGELOG.md` 並同步版號：
+1. 在 `develop` 準備發版提交，更新 `CHANGELOG.md`、`RELEASE-NOTE.md` 並同步版號（以下以 `0.10.0-rc.1` 為例）：
    ```bash
-   sh ci/bump-version.sh 0.8.0-rc.1
+   sh ci/bump-version.sh 0.10.0-rc.1
    ```
 2. 在本機執行預檢（含整合測試）：
    ```powershell
    .\ci\verify-local.ps1 -CheckBranch rc -Integration
    ```
-3. 開 PR 以 **Merge commit（`--no-ff`）** 合併至 `rc`（commit 訊息固定為 `release: v0.8.0-rc.1`，嚴禁 `--ff`／squash／rebase），等待 `ci.yml` 的 `verify` 通過後合併。
-4. 在 `rc` 的該發版節點上打 tag 並推送：
+3. 確認本機測試通過；如需遠端 CI，手動執行 `ci.yml`。直接在本機以 `--no-ff` 合併至 `rc`，不得建立 PR：
    ```bash
-   git checkout rc && git pull --ff-only
-   git tag -a v0.8.0-rc.1 -m "Release v0.8.0-rc.1"
-   git push origin v0.8.0-rc.1
+   git fetch origin --tags
+   git switch rc
+   git merge --ff-only origin/rc
+   git merge --no-ff develop -m "release: v0.10.0-rc.1"
    ```
-5. `release.yml` 會驗證 commit 屬於 `origin/rc` 且 6 處原始碼皆為 `0.8.0-rc.1`，通過後發佈 GitHub Pre-release 與 GHCR `:0.8.0-rc.1`、`:rc`。
+4. 確認六處版號與 tag 順序後，在該發版節點建立 annotated tag，原子推送分支與 tag：
+   ```bash
+   RELEASE_RC_REF=refs/heads/rc sh ci/release-version.sh v0.10.0-rc.1
+   git tag -a v0.10.0-rc.1 -m "Release v0.10.0-rc.1"
+   git push --atomic origin rc v0.10.0-rc.1
+   ```
+5. `release.yml` 驗證分支、tag 與版號，測試及建置全部通過後發布 GitHub Pre-release 與 GHCR `:0.10.0-rc.1`、`:rc`。必須確認 workflow 成功與下載檔案、映像均可取得，才算完成發布。
 
 ### 2. 正式版發佈（`main` 分支）
 
-1. 從通過驗證的 `rc` 準備進 `main` 的正式版號與 `CHANGELOG.md`：
+1. 在 `develop` 準備正式版號、`CHANGELOG.md` 與 `RELEASE-NOTE.md`（以下以 `0.10.0` 為例）。若曾實際發布先行版，可採用已驗證的 `rc` 來源；不得為了流程編造 RC 歷史：
    ```bash
-   sh ci/bump-version.sh 0.8.0
+   sh ci/bump-version.sh 0.10.0
    ```
 2. 在本機執行預檢（含整合測試）：
    ```powershell
    .\ci\verify-local.ps1 -CheckBranch main -Integration
    ```
-3. 開 PR 以 **Merge commit（`--no-ff`）** 合併至 `main`（commit 訊息固定為 `release: v0.8.0`，嚴禁 `--ff`／squash／rebase），等待 `ci.yml` 的 `verify` 通過後合併。
-4. 在 `main` 的該發版節點上打正式 tag 並推送：
+3. 確認本機測試通過；如需遠端 CI，手動執行 `ci.yml`。直接在本機以 `--no-ff` 合併至 `main`，不得建立 PR：
    ```bash
-   git checkout main && git pull --ff-only
-   git tag -a v0.8.0 -m "Release v0.8.0"
-   git push origin v0.8.0
+   git fetch origin --tags
+   git switch main
+   git merge --ff-only origin/main
+   git merge --no-ff develop -m "release: v0.10.0"
+   ```
+4. 確認六處版號與 tag 順序後，在該發版節點建立正式 annotated tag，原子推送分支與 tag：
+   ```bash
+   RELEASE_MAIN_REF=refs/heads/main sh ci/release-version.sh v0.10.0
+   git tag -a v0.10.0 -m "Release v0.10.0"
+   git push --atomic origin main v0.10.0
    ```
 5. 發佈結果：
-   - `release.yml` 驗證 commit 屬於 `origin/main` 且 6 處原始碼皆為 `0.8.0`，發佈 GitHub Release（含 `SHA256SUMS` 與 `RELEASE-NOTE.md`）與 GHCR `:0.8.0`、`:0.8`、`:latest`。
+   - `release.yml` 驗證分支、tag 與六處版號，測試及建置全部通過後發布 GitHub Release（含 `SHA256SUMS` 與 release notes）與 GHCR `:0.10.0`、`:0.10`、`:latest`。必須確認 workflow 成功與下載檔案、映像均可取得，才算完成發布。
    - 若此次正式版有更新 `docs/website/**`，`pages.yml` 會自動建置並更新 GitHub Pages 操作手冊。
-6. 將 `main` 以 `--no-ff` 回併 `develop`（沿用 `Merge branch 'main' into develop`），再推進下一版本的開發版號（例如 `sh ci/bump-version.sh 0.9.0-dev`，提交訊息 `chore: bump develop version to v0.9.0-dev`）。
+6. 將 `main` 以 `--no-ff` 回併 `develop`（例如訊息 `chore: sync v0.10.0 release into develop`），再推進下一版本的開發版號（例如 `sh ci/bump-version.sh 0.11.0-dev`，提交訊息 `chore: bump develop version to v0.11.0-dev`）。回併不得另建 PR。
 
 ### 3. Develop 測試快照（`develop` 分支）
 
@@ -152,7 +172,7 @@ sh ci/verify-local.sh --check-branch main --integration --docker
 
 推送 workflow 後，建議於 GitHub Repository Settings 完成以下保護與頁面設定：
 
-1. **Branch Ruleset — `main`**：啟用 Require a pull request before merging（`allowed_merge_methods` **僅允許 `merge`**，停用 `squash` 與 `rebase`）、Require status checks to pass（選擇 `verify`）、Block force pushes 與 Block deletions。
-2. **Branch Ruleset — `rc`**：啟用 Require a pull request before merging（`allowed_merge_methods` **僅允許 `merge`**，停用 `squash` 與 `rebase`）、Require status checks to pass（選擇 `verify`）、Block force pushes 與 Block deletions。
+1. **Branch Ruleset — `main`**：保留 Block force pushes 與 Block deletions。發版維護者必須有已授權的直接推送途徑；不得把建立 PR 設成自行發版的唯一途徑。若其他協作流程要求 PR／狀態檢查，需由維護者管理限定的發版權限，代理不得自行修改遠端保護規則。
+2. **Branch Ruleset — `rc`**：同樣保護強制推送與刪除，並為發版維護者保留已授權的直接推送途徑；不得要求代理為了繞過權限問題自行建立 PR。
 3. **Tag Ruleset — `v*`**：僅允許倉庫維護者建立 tag，並封鎖 update 與 deletion（確保已發佈 tag 不可竄改）。
 4. **GitHub Pages**：前往 **Settings → Pages → Build and deployment → Source**，選擇 **GitHub Actions**。

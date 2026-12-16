@@ -19,7 +19,7 @@ ghcr.io/developers-homelab/qalum-server:<バージョンタグ>
 - **アーキテクチャ自動対応**：同じタグで `linux/amd64`（一般的な x86 サーバー）と `linux/arm64`（AWS Graviton、Raspberry Pi、Apple Silicon）の両方に対応しており、Docker が環境に合ったものを自動で取得します。
 - **軽量構成**：`alpine:3.20` ベースで、中身は `qalum-server`・`seedadmin`・CA 証明書・`wget` のみ。余計なビルドツールは入っていません。
 - **タグの選び方**：
-  - 本番環境ではバージョンを固定することをおすすめします。たとえば **`0.9`**（最新の `0.9.x` を追跡）やパッチ指定の **`0.9.1`** などです。
+  - 本番環境ではバージョンを固定することをおすすめします。たとえば **`0.9`**（最新の `0.9.x` を追跡）やパッチ指定の **`0.9.2`** などです。
   - プレリリース版を試したい場合は **`0.10.0-beta.1`** のようなタグを使います。
 
 まずはイメージを取得して、問題なく動くか確認しましょう。
@@ -155,7 +155,7 @@ services:
       retries: 15
 
   qalum-migrate:
-    image: ghcr.io/developers-homelab/qalum-server:0.9.1
+    image: ghcr.io/developers-homelab/qalum-server:0.9.2
     restart: "no"
     depends_on:
       postgres:
@@ -167,7 +167,7 @@ services:
       QALUM_MIGRATION_RUNTIME_URL: "postgres://qalum_app:${POSTGRES_APP_PASSWORD:?Set POSTGRES_APP_PASSWORD}@postgres:5432/qalum?sslmode=disable"
 
   qalum-server:
-    image: ghcr.io/developers-homelab/qalum-server:0.9.1
+    image: ghcr.io/developers-homelab/qalum-server:0.9.2
     restart: unless-stopped
     depends_on:
       qalum-migrate:
@@ -199,6 +199,8 @@ volumes:
   qalum-data:
   qalum-audit-archive:
 ```
+
+`0.9.1` から更新する際は、`qalum-migrate` と `qalum-server` の両方に `0.9.2` イメージを使用します。Qalum の `5000000+` が適用済みでも、migrator で API キーの索引 migration `4930001` を適用してください。
 
 デプロイ前に `POSTGRES_PASSWORD`、`POSTGRES_APP_PASSWORD`、`REDIS_PASSWORD`、`INITIAL_ADMIN_PASSWORD` を設定します。DB 管理者のパスワードは PostgreSQL と `qalum-migrate` のみに渡し、server は別の `qalum_app` ログインを使います。URL 内のパスワードはパーセントエンコードしてください。
 

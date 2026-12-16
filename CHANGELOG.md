@@ -2,7 +2,16 @@
 
 All notable changes to **Qalum** will be documented in this file.
 
-## [Unreleased] (`v0.10.0-dev`)
+## [0.9.2] - 2026-12-16
+
+### Changed
+- Upgrade the panGOlin root, OIDC, and Redis modules from `v0.8.0` to `v0.8.5`.
+
+### Fixed
+- Use panGOlin's authorizer for effective permissions and last-administrator checks. A direct user grant on a parent permission now overrides a role denial consistently in account views and authorization checks.
+- Replace Qalum's framework-migration backfill workaround with the framework's native out-of-order runner. Runtime PostgreSQL compatibility checks now validate the complete migration bundle and recorded checksums; administrator migrations grant the app role read-only checksum access.
+- Apply the new API-key pagination indexes (`4930001`) even when higher Qalum migration versions are already installed. Existing PostgreSQL deployments must run the administrator migrator before starting the upgraded server.
+- Preserve exact OIDC issuer URLs, including trailing slashes, and validate subjects without trimming. Existing valid identity bindings remain unchanged; malformed subjects are rejected and cannot alias or unlink an existing identity. Provider issuer changes still require a separate provider, including adding or removing a trailing slash.
 
 ## [0.9.1] - 2026-12-13
 

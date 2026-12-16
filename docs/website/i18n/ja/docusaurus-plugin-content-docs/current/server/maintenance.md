@@ -34,6 +34,12 @@ Qalum `v0.9.1` は panGOlin Framework を `v0.8.0` に更新し、PostgreSQL の
 
 SQLite／MySQL は新版 server の起動時に移行します。手動と claim のロール付与元は維持されます。付与元が不明な旧レコードは [フレームワークの照合ガイド](https://github.com/pangolin-framework/pangolin/blob/v0.8.0/docs/guides/oidc-origin-reconciliation.md) に従って分類し、再実行してください。migration 記録は削除しないでください。ロールバックには旧バイナリと移行前の DB バックアップの復元が必要です。
 
+### `v0.9.1` から `v0.9.2` への更新
+
+Qalum `v0.9.2` は panGOlin Framework `v0.8.5` を使用します。更新前に DB をバックアップして旧 server を停止し、PostgreSQL は DB 管理者で新版 `qalum-server -migrate` を実行して API キーの索引 migration `4930001` を適用した後、app ログインで起動します。Qalum の `5000000+` が適用済みでも必要です。必要な migration の欠落や記録済み checksum の不一致は起動時に拒否されます。
+
+OIDC の既存設定と紐づけは自動変更しません。issuer の末尾 `/` を維持し、IdP の公開値と厳密に一致させます。issuer を変える場合は別の provider が必要です。subject は大文字・小文字、途中の空白、表示可能な Unicode を維持し、前後の空白、制御文字、255 bytes 超を拒否します。更新前に discovery を確認し、紐づけ解除には API が返した元の identity ID を使ってください。
+
 ### 監査ログが改ざんされていないか定期検証する
 Qalum の監査ログは、レコード同士がハッシュチェーンで連結されています。毎週または毎月、定期ジョブで次を実行することをおすすめします。
 

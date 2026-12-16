@@ -569,6 +569,10 @@ type idpIssuedCode struct {
 }
 
 func newContractFakeIDP(t *testing.T, useTLS bool) *contractFakeIDP {
+	return newContractFakeIDPWithIssuerSuffix(t, useTLS, "")
+}
+
+func newContractFakeIDPWithIssuerSuffix(t *testing.T, useTLS bool, issuerSuffix string) *contractFakeIDP {
 	t.Helper()
 	key, err := rsa.GenerateKey(rand.Reader, 2048)
 	if err != nil {
@@ -588,7 +592,7 @@ func newContractFakeIDP(t *testing.T, useTLS bool) *contractFakeIDP {
 	mux.HandleFunc("/.well-known/openid-configuration", func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
 		_ = json.NewEncoder(w).Encode(map[string]any{
-			"issuer":                                idp.srv.URL,
+			"issuer":                                idp.srv.URL + issuerSuffix,
 			"authorization_endpoint":                idp.srv.URL + "/authorize",
 			"token_endpoint":                        idp.srv.URL + "/token",
 			"jwks_uri":                              idp.srv.URL + "/jwks",
@@ -654,7 +658,7 @@ func newContractFakeIDP(t *testing.T, useTLS bool) *contractFakeIDP {
 			}
 		}
 		claims := map[string]any{
-			"iss":            idp.srv.URL,
+			"iss":            idp.srv.URL + issuerSuffix,
 			"sub":            issued.subject,
 			"aud":            issued.clientID,
 			"exp":            time.Now().Add(10 * time.Minute).Unix(),

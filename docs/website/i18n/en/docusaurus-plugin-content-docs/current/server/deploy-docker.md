@@ -19,7 +19,7 @@ ghcr.io/developers-homelab/qalum-server:<version-tag>
 - **Multi-architecture out of the box**: The same tag supports both `linux/amd64` (standard x86 servers) and `linux/arm64` (AWS Graviton, Raspberry Pi, Apple Silicon)—Docker automatically pulls the right one.
 - **Ultra-lightweight**: Built on `alpine:3.20`, containing only `qalum-server`, `seedadmin`, CA certificates, and `wget`, with no extra build tools.
 - **Choosing a version tag**:
-  - For production, pin a version such as **`0.9`** (tracks the latest `0.9.x`) or an exact patch version like **`0.9.1`**.
+  - For production, pin a version such as **`0.9`** (tracks the latest `0.9.x`) or an exact patch version like **`0.9.2`**.
   - To preview upcoming builds, use a prerelease tag like **`0.10.0-beta.1`**.
 
 Pull and verify the image first:
@@ -155,7 +155,7 @@ services:
       retries: 15
 
   qalum-migrate:
-    image: ghcr.io/developers-homelab/qalum-server:0.9.1
+    image: ghcr.io/developers-homelab/qalum-server:0.9.2
     restart: "no"
     depends_on:
       postgres:
@@ -167,7 +167,7 @@ services:
       QALUM_MIGRATION_RUNTIME_URL: "postgres://qalum_app:${POSTGRES_APP_PASSWORD:?Set POSTGRES_APP_PASSWORD}@postgres:5432/qalum?sslmode=disable"
 
   qalum-server:
-    image: ghcr.io/developers-homelab/qalum-server:0.9.1
+    image: ghcr.io/developers-homelab/qalum-server:0.9.2
     restart: unless-stopped
     depends_on:
       qalum-migrate:
@@ -199,6 +199,8 @@ volumes:
   qalum-data:
   qalum-audit-archive:
 ```
+
+When upgrading from `0.9.1`, use the `0.9.2` image for both `qalum-migrate` and `qalum-server`. Run the migrator to apply API key index migration `4930001` even if Qalum migrations `5000000+` are already installed.
 
 Before deployment, set `POSTGRES_PASSWORD`, `POSTGRES_APP_PASSWORD`, `REDIS_PASSWORD`, and `INITIAL_ADMIN_PASSWORD`. Only PostgreSQL and `qalum-migrate` receive the database administrator password; the server uses the separate `qalum_app` login. Percent-encode passwords embedded in URLs.
 

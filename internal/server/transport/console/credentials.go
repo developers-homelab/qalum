@@ -394,6 +394,8 @@ func (h *Handler) handleUnbindIdentity(w http.ResponseWriter, r *http.Request, a
 	}
 	if err := h.Access.UnbindAccountOIDCLink(r.Context(), actor.Account.ID, actor.Account.ID, providerID, subject); err != nil {
 		switch {
+		case errors.Is(err, accesscontracts.ErrInvalid):
+			srverrors.WriteJSON(w, r, http.StatusBadRequest, srverrors.CodeBadRequest, "invalid external subject")
 		case errors.Is(err, accesscontracts.ErrNotFound):
 			srverrors.WriteJSON(w, r, http.StatusNotFound, srverrors.CodeNotFound, "no such sign-in")
 		case errors.Is(err, accesscontracts.ErrConflict):

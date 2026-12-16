@@ -181,89 +181,45 @@ func (s *Service) effectivePermMap(ctx context.Context, principalID string) (map
 	return out, nil
 }
 
-// effectivePermList evaluates principalID's effective permissions against
-// PolicyStore + PolicyRegistry using ctx directly (without rebinding ScopeBinding
-// on an active UOW, preventing UOW_IDENTITY_MISMATCH when an admin or system
-// transaction inspects another principal's permissions).
+// Account views can inspect another user inside an admin or system transaction.
+// Keep the transaction's identity and let panGOlin evaluate the requested user.
+type userAuthorizer struct {
+	base policy.PrincipalAuthorizer
+	user scope.PrincipalRef
+}
+
+func (a userAuthorizer) Authorize(ctx context.Context, permission string) error {
+	return a.base.AuthorizePrincipal(ctx, foundation.HostScopeRef, a.user, permission)
+}
+
 func (s *Service) effectivePermList(ctx context.Context, principalID string) ([]string, error) {
-	if _, ok := uow.Current(ctx); !ok {
-		var out []string
-		err := s.stack.UOW.Within(ctx, uow.Options{Mode: uow.ReadOnly}, func(work context.Context) error {
-			var err error
-			out, err = s.effectivePermList(work, principalID)
-			return err
-		})
-		return out, err
+	user := scope.PrincipalRef{Kind: "user", ID: principalID}
+	binding, ok := scope.Current(ctx)
+	if !ok || binding.Ref != foundation.HostScopeRef {
+		return nil, scope.ErrDenied
 	}
-	pRef := scope.PrincipalRef{Kind: "user", ID: principalID}
-	roleIDs, err := s.stack.PolicyStore.PrincipalRoleIDs(ctx, foundation.HostScopeRef, pRef)
+	if binding.Principal == user {
+		return s.stack.PolicyManager.EffectivePermissions(ctx)
+	}
+	manager, err := policy.NewManager(s.stack.PolicyStore, s.stack.PolicyRegistry,
+		userAuthorizer{base: s.stack.Authorizer, user: user})
 	if err != nil {
 		return nil, err
 	}
-	defs := s.stack.PolicyRegistry.All()
-	explicitlyDenied := make(map[string]bool, len(defs))
-	allowedSet := make(map[string]bool, len(defs))
-	for _, d := range defs {
-		rules, err := s.stack.PolicyStore.SnapshotRules(ctx, foundation.HostScopeRef, pRef, roleIDs, d.Code)
-		if err != nil {
-			return nil, err
-		}
-		if policy.RulesExplicitlyDenied(rules) {
-			explicitlyDenied[d.Code] = true
-		}
-		if policy.Allowed(rules) {
-			allowedSet[d.Code] = true
-		}
-	}
-	var effective []string
-	for _, d := range defs {
-		if !allowedSet[d.Code] {
-			continue
-		}
-		blocked := false
-		for _, anc := range s.stack.PolicyRegistry.Ancestors(d.Code) {
-			if explicitlyDenied[anc] {
-				blocked = true
-				break
-			}
-		}
-		if !blocked {
-			effective = append(effective, d.Code)
-		}
-	}
-	return effective, nil
-}
-
-func (s *Service) principalHasPerm(ctx context.Context, principalID, perm string) (bool, error) {
-	pRef := scope.PrincipalRef{Kind: "user", ID: principalID}
-	roleIDs, err := s.stack.PolicyStore.PrincipalRoleIDs(ctx, foundation.HostScopeRef, pRef)
-	if err != nil {
-		return false, err
-	}
-	for _, anc := range s.stack.PolicyRegistry.Ancestors(perm) {
-		ancRules, err := s.stack.PolicyStore.SnapshotRules(ctx, foundation.HostScopeRef, pRef, roleIDs, anc)
-		if err != nil {
-			return false, err
-		}
-		if policy.RulesExplicitlyDenied(ancRules) {
-			return false, nil
-		}
-	}
-	rules, err := s.stack.PolicyStore.SnapshotRules(ctx, foundation.HostScopeRef, pRef, roleIDs, perm)
-	if err != nil {
-		return false, err
-	}
-	return policy.Allowed(rules), nil
+	return manager.EffectivePermissions(ctx)
 }
 
 // EffectivePermissions implements contracts.AccessService.
 func (s *Service) EffectivePermissions(ctx context.Context, principalID string) (map[string]bool, error) {
-	sysCtx, err := s.bindSystem(ctx)
+	if _, ok := scope.Current(ctx); ok {
+		return s.effectivePermMap(ctx, principalID)
+	}
+	actorCtx, err := s.bindActor(ctx, principalID)
 	if err != nil {
 		return nil, err
 	}
 	var out map[string]bool
-	err = s.stack.UOW.Within(sysCtx, uow.Options{Mode: uow.ReadOnly}, func(work context.Context) error {
+	err = s.stack.UOW.Within(actorCtx, uow.Options{Mode: uow.ReadOnly}, func(work context.Context) error {
 		var e error
 		out, e = s.effectivePermMap(work, principalID)
 		return e
@@ -351,13 +307,15 @@ func (s *Service) activeHoldersOfPerm(ctx context.Context, perm string) ([]strin
 	}
 	var holders []string
 	for _, acc := range accounts {
-		ok, err := s.principalHasPerm(ctx, acc.ID, perm)
+		user := scope.PrincipalRef{Kind: "user", ID: acc.ID}
+		err := s.stack.Authorizer.AuthorizePrincipal(ctx, foundation.HostScopeRef, user, perm)
+		if errors.Is(err, scope.ErrDenied) {
+			continue
+		}
 		if err != nil {
 			return nil, err
 		}
-		if ok {
-			holders = append(holders, acc.ID)
-		}
+		holders = append(holders, acc.ID)
 	}
 	return holders, nil
 }
