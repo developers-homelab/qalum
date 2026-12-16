@@ -19,7 +19,7 @@ ghcr.io/developers-homelab/qalum-server:<版本標籤>
 - **自動對應架構**：同一個標籤同時支援 `linux/amd64`（一般 x86 伺服器）與 `linux/arm64`（AWS Graviton、Raspberry Pi、Apple Silicon），Docker 會自動抓對版本。
 - **極致輕量**：基於 `alpine:3.20`，裡面只有 `qalum-server`、`seedadmin`、CA 憑證與 `wget`，沒有多餘的編譯工具。
 - **怎麼選版本標籤**：
-  - 正式環境建議鎖定版號，例如 **`0.9`**（追蹤最新 `0.9.x`）或精確修正版 **`0.9.1`**。
+  - 正式環境建議鎖定版號，例如 **`0.9`**（追蹤最新 `0.9.x`）或精確修正版 **`0.9.2`**。
   - 搶先試用測試版可用 **`0.10.0-beta.1`**。
 
 先拉取並驗證映像是否正常：
@@ -155,7 +155,7 @@ services:
       retries: 15
 
   qalum-migrate:
-    image: ghcr.io/developers-homelab/qalum-server:0.9.1
+    image: ghcr.io/developers-homelab/qalum-server:0.9.2
     restart: "no"
     depends_on:
       postgres:
@@ -167,7 +167,7 @@ services:
       QALUM_MIGRATION_RUNTIME_URL: "postgres://qalum_app:${POSTGRES_APP_PASSWORD:?Set POSTGRES_APP_PASSWORD}@postgres:5432/qalum?sslmode=disable"
 
   qalum-server:
-    image: ghcr.io/developers-homelab/qalum-server:0.9.1
+    image: ghcr.io/developers-homelab/qalum-server:0.9.2
     restart: unless-stopped
     depends_on:
       qalum-migrate:
@@ -200,7 +200,7 @@ volumes:
   qalum-audit-archive:
 ```
 
-**升級至使用 panGOlin `v0.8.5` 的開發版**：上面固定的 Qalum `0.9.1` 映像仍使用框架 `v0.8.0`。請將 `qalum-migrate` 與 `qalum-server` 的 `image` 一起改為同一個包含本次升級的新版或自行建置映像；不要把框架版號 `0.8.5` 當成 Qalum 映像 tag。先備份並停止舊 server，再使用新版 migrator 的管理者連線補跑 API Key 索引 migration `4930001`，成功後才以 app 帳號啟動新版 server。即使資料庫已有 Qalum `5000000+` migration，仍須執行此步驟。完整相容性與 OIDC 注意事項見 [升級指南](./maintenance)。
+從 `0.9.1` 升級時，`qalum-migrate` 和 `qalum-server` 都要使用 `0.9.2` 映像。即使已有 Qalum `5000000+` migration，仍須執行 migrator 補上 API Key 索引 `4930001`。
 
 部署前設定 `POSTGRES_PASSWORD`、`POSTGRES_APP_PASSWORD`、`REDIS_PASSWORD` 與 `INITIAL_ADMIN_PASSWORD`。資料庫管理者密碼僅供 PostgreSQL 與 `qalum-migrate` 使用，server 使用獨立的 `qalum_app` 帳號。密碼放入 URL 時須做百分比編碼。
 

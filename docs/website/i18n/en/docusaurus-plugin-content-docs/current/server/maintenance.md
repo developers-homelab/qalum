@@ -34,9 +34,9 @@ Back up the database and stop the old server first. Existing `v0.9.0` framework 
 
 SQLite and MySQL migrate when the new server starts. Manual and claim role origins are preserved; assignments without recorded origins require explicit classification using the [framework reconciliation guide](https://github.com/pangolin-framework/pangolin/blob/v0.8.0/docs/guides/oidc-origin-reconciliation.md). Do not delete migration records. Rollback requires restoring the pre-upgrade database backup as well as the old binary.
 
-### Development: panGOlin Framework `v0.8.5`
+### Upgrading from `v0.9.1` to `v0.9.2`
 
-The current `develop` branch uses framework `v0.8.5`; this is not part of the Qalum `v0.9.1` release. Back up the database and stop the old server first. For PostgreSQL, run the new `qalum-server -migrate` as the database administrator to apply API-key index migration `4930001`, then start the server with its application login. Higher Qalum `5000000+` versions do not remove this requirement. Runtime checks reject missing required migrations or mismatched recorded checksums.
+Qalum `v0.9.2` uses panGOlin Framework `v0.8.5`. Back up the database and stop the old server first. For PostgreSQL, run the new `qalum-server -migrate` as the database administrator to apply API-key index migration `4930001`, then start the server with its application login. Higher Qalum `5000000+` versions do not remove this requirement. Runtime checks reject missing required migrations or mismatched recorded checksums.
 
 Existing OIDC configuration and identity links are not rewritten. Issuers retain trailing slashes and must exactly match the IdP's published issuer; changing an issuer requires a separate provider. Subjects preserve case, interior spaces, and printable Unicode, and reject surrounding whitespace, control characters, and values over 255 bytes. Check discovery metadata before upgrading and use identity IDs returned by the API when unlinking, without normalizing subjects yourself.
 
