@@ -152,6 +152,9 @@ var schemaTypes = map[string]func() any{
 	"StackDownRequest":                  func() any { return &StackDownRequest{} },
 	"StackMessage":                      func() any { return &StackMessage{} },
 	"StackEnd":                          func() any { return &StackEnd{} },
+	"ShutdownRequest":                   func() any { return &ShutdownRequest{} },
+	"ShutdownResult":                    func() any { return &ShutdownResult{} },
+	"ShutdownNotRestored":               func() any { return &ShutdownNotRestored{} },
 }
 
 // TestEverySchemaExampleIsWhatTheGoTypeSays decodes each example into its Go

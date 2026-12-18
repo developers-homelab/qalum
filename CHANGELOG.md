@@ -2,6 +2,11 @@
 
 All notable changes to **Qalum** will be documented in this file.
 
+## [Unreleased]
+
+### Changed
+- `qalum daemon restart` now reopens detached tunnels using stored device keys and lets foreground `connect` clients reattach. It lists skipped tunnels and their reasons. A failed handoff write leaves the current daemon running.
+
 ## [0.9.2] - 2026-12-16
 
 ### Changed

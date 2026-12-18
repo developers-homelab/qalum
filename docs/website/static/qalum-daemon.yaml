@@ -148,10 +148,32 @@ paths:
     post:
       operationId: shutdown
       summary: Close every tunnel and stop the daemon
-      description: The answer is sent before the daemon stops.
+      description: >-
+        The answer is sent before the daemon stops. With `restart` (CD-130, `qalum daemon restart`)
+        the daemon first writes down its live tunnels in `daemon-state.json`, and the next daemon to start
+        opens them again, before any restart policy (CD-121) acts: detached tunnels with the stored
+        device key come back; attached ones are reopened by the clients holding them, whose streams end
+        with `restarting`. A detached tunnel using an API key, one opened by Remote, and one an attached stack
+        holds do not, and the answer says so. If that cannot be written the daemon keeps running and
+        answers `state_unwritable`. A daemon from before CD-130 ignores the body and answers 204.
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ShutdownRequest" }
       responses:
+        "200":
+          description: "With `restart`: what the next daemon brings back. The daemon is stopping."
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ShutdownResult" }
         "204":
           description: The daemon is stopping.
+        "500":
+          description: "`state_unwritable`: the tunnels to bring back could not be written down; the daemon was not stopped."
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
   /tunnels:
     get:
       operationId: listTunnels
@@ -1248,7 +1270,7 @@ components:
             not_paired, pairing_in_progress, invalid_credential, remote_target_unavailable, credential_busy,
             server_exists, server_host_taken, connection_exists, config_unwritable, tunnel_running,
             local_config_not_found, local_config_exists, auto_port_ambiguous, stack_not_found, stack_exists,
-            stack_invalid, stack_file_not_found, stack_name_changed]
+            stack_invalid, stack_file_not_found, stack_name_changed, state_unwritable]
         exit_code: { type: integer, description: "The CLI exit code (CD-036) for this outcome." }
         tunnel: { $ref: "#/components/schemas/TunnelInfo" }
         exchange: { $ref: "#/components/schemas/Exchange" }
@@ -1842,6 +1864,54 @@ components:
         log: { $ref: "#/components/schemas/LogLine" }
         end: { $ref: "#/components/schemas/StackEnd" }
       example: { connection: web, log: { name: shop-web, ts: "2026-11-30T10:00:01Z", text: "GET / 200 12ms" } }
+    ShutdownRequest:
+      type: object
+      description: The body of `POST /shutdown`, which may be left out.
+      properties:
+        restart:
+          type: boolean
+          description: A new daemon is about to start and is to open again what this one holds (CD-130).
+      example:
+        restart: true
+    ShutdownResult:
+      type: object
+      description: What a `daemon restart` brings back (CD-130).
+      required: [restored, reattach, not_restored]
+      properties:
+        restored:
+          type: array
+          description: Detached tunnels the next daemon opens again, with the stored device key.
+          items: { type: string }
+        reattach:
+          type: array
+          description: Attached tunnels, which the clients holding them open again.
+          items: { type: string }
+        not_restored:
+          type: array
+          description: Live tunnels nobody opens again, with why.
+          items: { $ref: "#/components/schemas/ShutdownNotRestored" }
+      example:
+        restored: [api, shop-web]
+        reattach: [demo]
+        not_restored:
+          - name: ci
+            reason_code: token_not_kept
+    ShutdownNotRestored:
+      type: object
+      description: A live tunnel a `daemon restart` does not bring back.
+      required: [name, reason_code]
+      properties:
+        name: { type: string }
+        reason_code:
+          type: string
+          description: >-
+            `token_not_kept`: it presents the API key in QALUM_TOKEN, which the daemon never writes to
+            disk. `remote_lease`: a server's Remote opened it (RM-044). `attached_stack`: an attached
+            `qalum compose up` holds it.
+          enum: [token_not_kept, remote_lease, attached_stack]
+      example:
+        name: ci
+        reason_code: token_not_kept
     StackEnd:
       type: object
       description: |
@@ -1876,6 +1946,11 @@ components:
       description: Why the daemon ended an attached stream.
       properties:
         shutdown: { type: boolean, description: "The daemon stopped." }
+        restarting:
+          type: boolean
+          description: >-
+            With `shutdown`: a `daemon restart` (CD-130). A new daemon is coming; the client opens its
+            tunnel again on it.
         tunnel: { $ref: "#/components/schemas/TunnelInfo" }
         error: { type: string }
         exit_code: { type: integer }

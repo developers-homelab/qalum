@@ -430,9 +430,31 @@ public sealed record ConnectMessage
 public sealed record ConnectEnd
 {
     [JsonPropertyName("shutdown")] public bool? Shutdown { get; init; }
+    [JsonPropertyName("restarting")] public bool? Restarting { get; init; }
     [JsonPropertyName("tunnel")] public TunnelInfo? Tunnel { get; init; }
     [JsonPropertyName("error")] public string? Error { get; init; }
     [JsonPropertyName("exit_code")] public int? ExitCode { get; init; }
+}
+
+/// <summary>Wire model for ShutdownRequest in docs/api/qalum-daemon.yaml.</summary>
+public sealed record ShutdownRequest
+{
+    [JsonPropertyName("restart")] public bool? Restart { get; init; }
+}
+
+/// <summary>Wire model for ShutdownResult in docs/api/qalum-daemon.yaml.</summary>
+public sealed record ShutdownResult
+{
+    [JsonPropertyName("restored")] public string[] Restored { get; init; } = [];
+    [JsonPropertyName("reattach")] public string[] Reattach { get; init; } = [];
+    [JsonPropertyName("not_restored")] public ShutdownNotRestored[] NotRestored { get; init; } = [];
+}
+
+/// <summary>Wire model for ShutdownNotRestored in docs/api/qalum-daemon.yaml.</summary>
+public sealed record ShutdownNotRestored
+{
+    [JsonPropertyName("name")] public string Name { get; init; } = "";
+    [JsonPropertyName("reason_code")] public string ReasonCode { get; init; } = "";
 }
 
 /// <summary>Wire model for ExchangeList in docs/api/qalum-daemon.yaml.</summary>

@@ -23,8 +23,10 @@ description: 了解 Qalum 背景 daemon 的運作與自動休眠機制、設定�
 qalum daemon status     # 查看背景程式是否在跑、開了幾條通道、離休眠還有多久
 qalum daemon start      # 手動先啟動它（例如要用 Compose 或 Desktop 前）
 qalum daemon stop       # 關閉所有通道並結束背景程式
-qalum daemon restart    # 升級新版 Qalum 後套用新執行檔（會關閉現有通道）
+qalum daemon restart    # 套用新版 Qalum 並重新開啟可交接的通道
 ```
+
+執行 `daemon restart` 時，新 daemon 會用已存的裝置金鑰重開背景通道，前景的 `connect` 會自行重連。背景使用 `QALUM_TOKEN`、Remote 開啟及前景 `compose up` 的通道無法交接。指令會列出原因。
 
 > 貼心設計：`qalum ps`、`qalum logs`、`qalum daemon status` 這類純查詢指令，如果背景沒在跑只會誠實告訴你「未執行」，不會為了回答一個問題就偷偷生出背景行程。
 

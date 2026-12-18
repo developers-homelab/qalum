@@ -554,8 +554,29 @@ other = "這些通道隨舊的背景程式一起關閉了：{{.Names}}"
 ["daemon.restart.nothing"]
 other = "原本沒有在執行"
 
+["daemon.restart.notRestored"]
+other = "沒有重新開啟："
+
+["daemon.restart.notRestored.attached_stack"]
+other = "{{.Name}}：由前景執行的 qalum compose up 開啟"
+
+["daemon.restart.notRestored.other"]
+other = "{{.Name}}：{{.Code}}"
+
+["daemon.restart.notRestored.remote_lease"]
+other = "{{.Name}}：遠端開的通道，由伺服器決定是否重新開啟"
+
+["daemon.restart.notRestored.token_not_kept"]
+other = "{{.Name}}：使用 QALUM_TOKEN 裡的 API 金鑰，背景程式不把 API 金鑰寫到磁碟"
+
+["daemon.restart.reattach"]
+other = "由前景執行的 connect 各自重新開啟：{{.Names}}"
+
 ["daemon.restart.reopen"]
 other = "用 qalum connect <name> 重新開啟"
+
+["daemon.restart.restored"]
+other = "已在新的背景程式重新開啟：{{.Names}}"
 
 ["daemon.restart.startFailed"]
 other = "啟動全新的背景程式失敗"
@@ -836,6 +857,9 @@ other = "背景程式關閉了連線"
 ["connect.daemonStopped"]
 other = "背景程式已停止；{{.Name}} 已關閉"
 
+["connect.daemonRestarting"]
+other = "背景程式正在重新啟動；重新開啟 {{.Name}}"
+
 ["connect.noApprovedKey"]
 other = "這台機器沒有 {{.Server}} 的已核准裝置金鑰；有一筆註冊正在等人核准，或請再次執行 qalum login"
 
@@ -876,7 +900,7 @@ other = "通道已結束"
 other = "執行 qalum doctor 檢查背景程式的 socket"
 
 ["hint.restartDaemon"]
-other = "執行 qalum daemon restart，換成這一版的背景程式（它的通道會關閉，之後用 qalum connect 重新開啟）"
+other = "執行 qalum daemon restart 套用這一版的背景程式。舊版若不支援交接，請依提示重新開啟通道。"
 
 ["hint.endLegacyDaemon"]
 other = "這一版無法停止 qalum 0.6.0 以前版本的背景程式：請自行結束那個 qalum 行程（Windows 用工作管理員，Linux、macOS 用 kill），再重新執行命令"

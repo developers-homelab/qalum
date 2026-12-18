@@ -555,8 +555,29 @@ other = "these tunnels were closed with the old daemon: {{.Names}}"
 ["daemon.restart.nothing"]
 other = "nothing was running"
 
+["daemon.restart.notRestored"]
+other = "not brought back:"
+
+["daemon.restart.notRestored.attached_stack"]
+other = "{{.Name}}: a qalum compose up running in the foreground held it"
+
+["daemon.restart.notRestored.other"]
+other = "{{.Name}}: {{.Code}}"
+
+["daemon.restart.notRestored.remote_lease"]
+other = "{{.Name}}: a server's Remote opened it, and the server decides whether to open it again"
+
+["daemon.restart.notRestored.token_not_kept"]
+other = "{{.Name}}: it uses the API key in QALUM_TOKEN, which the daemon never writes to disk"
+
+["daemon.restart.reattach"]
+other = "the foreground connect holding each reopens it: {{.Names}}"
+
 ["daemon.restart.reopen"]
 other = "reopen one with qalum connect <name>"
+
+["daemon.restart.restored"]
+other = "brought back on the new daemon: {{.Names}}"
 
 ["daemon.restart.startFailed"]
 other = "start a fresh daemon"
@@ -837,6 +858,9 @@ other = "the daemon closed the connection"
 ["connect.daemonStopped"]
 other = "the daemon stopped; {{.Name}} is closed"
 
+["connect.daemonRestarting"]
+other = "the daemon is restarting; reopening {{.Name}}"
+
 ["connect.noApprovedKey"]
 other = "this machine has no approved device key for {{.Server}}; a registration is waiting for someone to approve it, or run qalum login again"
 
@@ -877,7 +901,7 @@ other = "the tunnel ended"
 other = "run qalum doctor to check the daemon socket"
 
 ["hint.restartDaemon"]
-other = "run qalum daemon restart to replace it with this version's daemon (its tunnels close; reopen them with qalum connect)"
+other = "run qalum daemon restart to use this version's daemon. If the old daemon cannot hand off tunnels, follow the prompts to reopen them."
 
 ["hint.endLegacyDaemon"]
 other = "this version cannot stop a daemon from qalum 0.6.0 or earlier: end the qalum process yourself (Task Manager on Windows, kill on Linux and macOS), then run the command again"

@@ -554,8 +554,29 @@ other = "次のトンネルは古いデーモンとともに閉じられまし�
 ["daemon.restart.nothing"]
 other = "動いているものはありませんでした"
 
+["daemon.restart.notRestored"]
+other = "開き直していません:"
+
+["daemon.restart.notRestored.attached_stack"]
+other = "{{.Name}}: フォアグラウンドの qalum compose up が開いていました"
+
+["daemon.restart.notRestored.other"]
+other = "{{.Name}}: {{.Code}}"
+
+["daemon.restart.notRestored.remote_lease"]
+other = "{{.Name}}: Remote で開かれたトンネルで、開き直すかはサーバーが決めます"
+
+["daemon.restart.notRestored.token_not_kept"]
+other = "{{.Name}}: QALUM_TOKEN の API キーを使っており、デーモンは API キーをディスクに書き込みません"
+
+["daemon.restart.reattach"]
+other = "フォアグラウンドの connect がそれぞれ開き直します: {{.Names}}"
+
 ["daemon.restart.reopen"]
 other = "qalum connect <name> で開き直してください"
+
+["daemon.restart.restored"]
+other = "新しいデーモンで開き直しました: {{.Names}}"
 
 ["daemon.restart.startFailed"]
 other = "新しいデーモンを起動できませんでした"
@@ -836,6 +857,9 @@ other = "デーモンが接続を閉じました"
 ["connect.daemonStopped"]
 other = "デーモンが停止しました。{{.Name}} は閉じられました"
 
+["connect.daemonRestarting"]
+other = "デーモンが再起動しています。{{.Name}} を開き直します"
+
 ["connect.noApprovedKey"]
 other = "このマシンには {{.Server}} の承認済みデバイスキーがありません。登録が承認待ちか、もう一度 qalum login を実行してください"
 
@@ -876,7 +900,7 @@ other = "トンネルが終了しました"
 other = "qalum doctor を実行してデーモンの socket を確認してください"
 
 ["hint.restartDaemon"]
-other = "qalum daemon restart でこのバージョンのデーモンに置き換えてください（トンネルは閉じます。qalum connect で開き直せます）"
+other = "qalum daemon restart でこのバージョンのデーモンを起動してください。古いデーモンが引き継ぎに対応していない場合は、案内に従ってトンネルを開き直してください。"
 
 ["hint.endLegacyDaemon"]
 other = "このバージョンでは qalum 0.6.0 以前のデーモンを停止できません。qalum のプロセスを自分で終了してから（Windows はタスク マネージャー、Linux と macOS は kill）、コマンドをもう一度実行してください"

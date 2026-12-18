@@ -103,6 +103,9 @@ type Daemon struct {
 	// stream that sees its tunnel end can tell the daemon stopping from the
 	// tunnel failing: Stop cancels the tunnels before it closes stopped.
 	stopping atomic.Bool
+	// restarting is set once a restart's handoff is written (CD-130), so the
+	// attached streams ending with the daemon tell their clients to come back.
+	restarting atomic.Bool
 
 	// idleDeadline is the instant an idle shutdown would fire, or nil when
 	// live tunnels mean no countdown is running. `daemon status` surfaces the
@@ -124,8 +127,8 @@ type Config struct {
 	Dial dialFunc
 	// Local overrides how automatic ports are watched, in tests.
 	Local *LocalPorts
-	// RestartSaved opens the saved connections whose restart policy says to
-	// as the daemon starts (CD-121). The real daemon sets it; a test that
+	// RestartSaved consumes the restart handoff (CD-130) and applies saved
+	// connection policies (CD-121). The real daemon sets it; a test that
 	// runs one in process sets it only when that is what it tests, so it
 	// never acts on whatever config the machine running the tests has.
 	RestartSaved bool
@@ -263,11 +266,17 @@ func (d *Daemon) Run(ctx context.Context) error {
 		ReadHeaderTimeout: 10 * time.Second,
 		ErrorLog:          log.New(io.Discard, "", 0),
 	}
+	// Register the handed-over names before serving the first status, connect
+	// or shutdown request. The actual network dials still run asynchronously.
+	var handed map[string]bool
+	if d.restartSavedOnStart {
+		handed = d.restoreHandoff()
+	}
 	go func() { _ = srv.Serve(d.listener) }()
 	go d.idleWatch()
 	go d.watch.run(d.stopped)
 	if d.restartSavedOnStart {
-		go d.restartSaved() // CD-121
+		go d.restartSaved(handed)
 	}
 	if d.restoreRemote {
 		d.remote.restore() // RM-051

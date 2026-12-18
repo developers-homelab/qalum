@@ -421,6 +421,26 @@ func (c *Client) Shutdown(ctx context.Context) error {
 	return c.do(ctx, http.MethodPost, "/shutdown", nil, nil, nil)
 }
 
+// ShutdownForRestart stops the daemon for a `daemon restart` (CD-130): it
+// writes down the tunnels for the next daemon to open again, and says which
+// it wrote down, which their attached clients reopen, and which nobody does.
+// handed is false when the daemon is from before CD-130: it answers 204,
+// ignores the request's body, and closes everything as a plain stop does.
+func (c *Client) ShutdownForRestart(ctx context.Context) (res ShutdownResult, handed bool, err error) {
+	resp, err := c.send(ctx, http.MethodPost, "/shutdown", nil, ShutdownRequest{Restart: true})
+	if err != nil {
+		return res, false, err
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode == http.StatusNoContent {
+		return res, false, nil
+	}
+	if err := json.NewDecoder(resp.Body).Decode(&res); err != nil {
+		return res, false, transportError(err)
+	}
+	return res, true, nil
+}
+
 // --- tunnels ---------------------------------------------------------------------
 
 // Tunnels lists every tunnel, ordered by name.

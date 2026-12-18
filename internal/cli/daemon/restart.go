@@ -50,6 +50,9 @@ type daemonState struct {
 	// points by the time the daemon starts. Runs Remote opened are not
 	// recorded: they live on Remote's lease (RM-044), not on a policy.
 	LastServer map[string]string `json:"lastServer,omitempty"`
+	// Handoff is what a `daemon restart` left for the next daemon to open
+	// again (CD-130); that daemon reads it once and removes it.
+	Handoff *handoff `json:"handoff,omitempty"`
 }
 
 type remoteEntry struct {
@@ -262,8 +265,10 @@ func closedByServer(info TunnelInfo) bool {
 
 // restartSaved opens the saved connections whose policy says to, as the
 // daemon starts. It does not wait for them: each settles on its own, and one
-// that cannot open says why as a warning event.
-func (d *Daemon) restartSaved() {
+// that cannot open says why as a warning event. A name in skip was handed
+// over by a `daemon restart` (CD-130) and is already open, or is about to be
+// reopened by the attached client that held it.
+func (d *Daemon) restartSaved(skip map[string]bool) {
 	cfg, err := config.Load()
 	if err != nil {
 		return
@@ -275,6 +280,9 @@ func (d *Daemon) restartSaved() {
 	}
 	sort.Strings(names)
 	for _, name := range names {
+		if skip[name] {
+			continue
+		}
 		c := cfg.Connections[name]
 		switch c.Restart {
 		case config.RestartAlways:

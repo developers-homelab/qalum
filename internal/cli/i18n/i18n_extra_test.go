@@ -265,7 +265,9 @@ func sameInBothByDesign(key string) bool {
 		// A label that is the literal name of the thing printed after it.
 		"daemon.status.socket",
 		// A column headed by a symbol, not a word.
-		"table.id":
+		"table.id",
+		// A tunnel's name and a reason code from a newer daemon: no words.
+		"daemon.restart.notRestored.other":
 		return true
 	}
 	return false

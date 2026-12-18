@@ -23,8 +23,10 @@ description: Qalum のバックグラウンド daemon の仕組みと自動休�
 qalum daemon status     # daemon が動いているか、稼働中トンネル数、休止までの残り時間を確認
 qalum daemon start      # 手動で先に起動（Compose や Desktop を使う前など）
 qalum daemon stop       # すべてのトンネルを閉じて daemon を終了
-qalum daemon restart    # Qalum を新版へアップデートしたあと新しいバイナリを反映（既存トンネルは終了）
+qalum daemon restart    # 新しいバイナリを適用し、引き継げるトンネルを再接続
 ```
+
+`daemon restart` では、新しい daemon が保存済みのデバイスキーでバックグラウンドのトンネルを再接続します。フォアグラウンドの `connect` は自動的に再接続します。バックグラウンドで `QALUM_TOKEN` を使うトンネル、Remote やフォアグラウンドの `compose up` で開いたトンネルは引き継げず、理由が表示されます。
 
 > ちょっとした配慮：`qalum ps`、`qalum logs`、`qalum daemon status` のような参照専用コマンドは、daemon が止まっていれば正直に「未起動」とだけ表示し、問い合わせのためだけに裏でプロセスを勝手に立ち上げることはしません。
 

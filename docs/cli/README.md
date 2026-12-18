@@ -1264,7 +1264,8 @@ qalum config connection modify api --restart unless-stopped  # 沒被刻意停�
 qalum config connection modify web --restart no              # 預設：不自動開
 ```
 
-daemon 每次啟動（開機、閒置關閉後再起、`daemon restart`）都會在背景開這些連線，用你 `login` 存下的金鑰。
+daemon 每次啟動（開機、閒置關閉後再起、`daemon restart`）都會在背景開這些連線，用你 `login` 存下的金鑰；
+`daemon restart` 帶回來的通道（見下面「幾件值得知道的事」）先開，重啟政策不會再開同名的連線。
 每條開在它上一次在這台機器開的那台 server（例如上次用 `connect web --server staging` 開，就回到 staging）；
 從沒開過的開在使用者層設定的預設 server。之後換了預設 server，已經開過的不會跟著搬家。
 `unless-stopped` 的連線若上一次是被你 `disconnect`、你結束了前景的 `connect`，或被 server 主動關閉（console 關閉、
@@ -1301,14 +1302,18 @@ qalum daemon autostart disable
   `connect`、`daemon start` 和 `daemon restart` 則是你明講要它動作的，所以它們會啟動。
 - **daemon 在、但沒及時回應，不算沒在跑。** 查詢類命令會報錯（exit `1`），
   寫出 socket 位置並提示 `qalum doctor`；`connect` 會多等它一下，不會另外啟動一個。
-- **`daemon restart` 會真的重啟。** 停掉舊的、起一個新的；本來沒在跑就直接起一個。
-  但通道不會跟過來——持有它們的行程被換掉了——所以它會把關掉的通道名字印出來，
-  你再 `connect` 一次就好。
+- **`daemon restart` 會真的重啟，通道會跟過來。** 停掉舊的、起一個新的；本來沒在跑就直接起一個。
+  舊的 daemon 停下前把開著的通道記下來，新的 daemon 用同一台 server、同一個 app 重新開：
+  背景執行（`-d`）的通道由新 daemon 開，用你 `login` 存下的金鑰；前景執行的 `connect` 不會結束，
+  它自己在新 daemon 上重新開啟。通道裡正在進行的請求會中斷，`inspect` 的紀錄不會保留。
+  不會跟過來的會連同原因印出來，再 `connect` 一次就好：用 `QALUM_TOKEN` 的 API 金鑰在背景執行的
+  （daemon 不把 API 金鑰寫到磁碟）、遠端開的、前景執行的 `qalum compose up` 開的。
+  只有 `daemon restart` 這樣做；`daemon stop`、當機、重開機之後只照重啟政策開。
 - **daemon 被 kill -9 之後不用手動清。** 下一次 `connect` 自己處理殘留的 socket。
 - **`logs` 存在 daemon 記憶體裡。** daemon 閒置結束時歷史就沒了，這是不做檔案輪替
   換來的簡單。
 - **升級之後要 `qalum daemon restart`。** 升級只換掉執行檔，升級前就在跑的 daemon
-  還是舊版。0.7.0 起 CLI 和 daemon 改用有版本的 API；重啟會關掉它的通道。遇到 0.6.0 以前的
+  還是舊版。0.7.0 起 CLI 和 daemon 改用有版本的 API；舊版 daemon 不會交接，重啟會關掉它的通道。遇到 0.6.0 以前的
   daemon，所有命令（包括 `daemon stop`、`daemon restart`）都會報錯，因為新版 CLI 無法停止它：
   請自行結束那個 `qalum` 行程（Windows 用工作管理員，Linux／macOS 用 `kill`）。
 

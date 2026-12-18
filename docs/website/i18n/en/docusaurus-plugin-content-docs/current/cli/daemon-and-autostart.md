@@ -23,8 +23,10 @@ When you run `qalum connect`, Qalum automatically starts a lightweight backgroun
 qalum daemon status     # Check if the daemon is running, how many tunnels are open, and time until idle shutdown
 qalum daemon start      # Start it manually ahead of time (for example, before using Compose or Desktop)
 qalum daemon stop       # Close all tunnels and stop the daemon
-qalum daemon restart    # Apply a newly upgraded Qalum binary (closes existing tunnels)
+qalum daemon restart    # Apply the new binary and reopen eligible tunnels
 ```
+
+On `daemon restart`, the new daemon reopens detached tunnels using stored device keys. Foreground `connect` clients reconnect themselves. The command lists skipped tunnels and explains why it skipped detached `QALUM_TOKEN` tunnels, Remote tunnels and foreground `compose up` tunnels.
 
 > Thoughtful touch: Read-only commands like `qalum ps`, `qalum logs`, and `qalum daemon status` simply tell you the daemon isn't running—they never spin up a background process just to answer a question.
 

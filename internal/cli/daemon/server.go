@@ -334,17 +334,6 @@ func (d *Daemon) status() Status {
 	return st
 }
 
-// handleShutdown closes every tunnel and ends the process. The answer goes out
-// first, because a client that gets a closed connection instead cannot tell a
-// stop from a daemon that crashed while it asked.
-func (d *Daemon) handleShutdown(w http.ResponseWriter, _ *http.Request) {
-	w.WriteHeader(http.StatusNoContent)
-	go func() {
-		time.Sleep(50 * time.Millisecond)
-		d.Stop()
-	}()
-}
-
 // --- tunnels ---------------------------------------------------------------------
 
 func (d *Daemon) handleListTunnels(w http.ResponseWriter, _ *http.Request) {
@@ -504,7 +493,10 @@ func (d *Daemon) streamAttached(w http.ResponseWriter, r *http.Request, t *tunne
 			if d.stopping.Load() {
 				// The daemon is stopping and cancelled the tunnel first;
 				// that is a shutdown, not the tunnel failing.
-				_ = s.send(ConnectMessage{End: &ConnectEnd{Shutdown: true}})
+				// Send the restart signal only after the listener is closed.
+				// The next daemon may already be answering when it arrives.
+				<-d.stopped
+				_ = s.send(ConnectMessage{End: &ConnectEnd{Shutdown: true, Restarting: d.restarting.Load()}})
 				return
 			}
 			// The tunnel ended on its own -- a terminal failure. Tell the
@@ -514,7 +506,7 @@ func (d *Daemon) streamAttached(w http.ResponseWriter, r *http.Request, t *tunne
 			d.closeTunnel(t.spec.Name)
 			return
 		case <-d.stopped:
-			_ = s.send(ConnectMessage{End: &ConnectEnd{Shutdown: true}})
+			_ = s.send(ConnectMessage{End: &ConnectEnd{Shutdown: true, Restarting: d.restarting.Load()}})
 			return
 		case l := <-sub:
 			line := l

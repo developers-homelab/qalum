@@ -221,9 +221,10 @@ func daemonRestartCmd() *cobra.Command {
 // user to do exactly this; reading CD-015 as forbidding it would leave a
 // command that stops and calls itself restart.
 //
-// The tunnels do not survive: the process holding them is being replaced. That
-// is what stopping means, so the names are printed rather than silently
-// dropped, and reopening one is a `connect` away.
+// The tunnels come back (CD-130): the daemon writes down what it holds before
+// it stops, and the new one opens it again; an attached `connect` reopens its
+// own. What does not come back is named with why, and reopening one is a
+// `connect` away.
 func daemonRestart(ctx context.Context) error {
 	if ctx == nil {
 		ctx = context.Background()
@@ -233,6 +234,9 @@ func daemonRestart(ctx context.Context) error {
 		return err
 	}
 
+	var handed daemon.ShutdownResult
+	// closed is what a daemon from before CD-130 closes for good: it ignores
+	// the restart and stops as `daemon stop` does.
 	var closed []string
 	c, err := daemon.Connect(ctx, sock)
 	switch {
@@ -243,15 +247,21 @@ func daemonRestart(ctx context.Context) error {
 		// it in its own protocol any more, so the user ends it by hand.
 		return daemonBusyError(err, sock)
 	default:
-		// Ask what it is holding BEFORE stopping it. Afterwards there is
-		// nothing left to ask, and the report would always come back empty.
+		// Ask what it is holding BEFORE stopping it, for a daemon that turns
+		// out not to hand anything over: afterwards there is nothing to ask.
+		var before []string
 		if ts, psErr := c.Tunnels(ctx); psErr == nil {
 			for _, t := range ts {
-				closed = append(closed, t.Name)
+				before = append(before, t.Name)
 			}
 		}
-		stopErr := c.Shutdown(ctx)
+		res, ok, stopErr := c.ShutdownForRestart(ctx)
 		_ = c.Close()
+		if ok {
+			handed = res
+		} else {
+			closed = before
+		}
 		if stopErr != nil && !errors.Is(stopErr, daemon.ErrDaemonGone) {
 			return daemonRefusal(stopErr, "")
 		}
@@ -265,15 +275,50 @@ func daemonRestart(ctx context.Context) error {
 		fmt.Fprintln(os.Stderr, tr("daemon.restart.stopped"))
 	}
 
-	if err := daemon.Spawn(ctx, sock); err != nil {
+	// Start, not Spawn: an attached `connect` coming back may have started
+	// the new daemon already, and then that one is it (CD-010).
+	if _, err := daemon.Start(ctx, sock); err != nil {
 		return wrap("daemon.restart.startFailed", err)
 	}
 	fmt.Fprintln(os.Stderr, tr("daemon.restart.started"))
+	printHandoff(os.Stderr, handed)
 	if len(closed) > 0 {
 		fmt.Fprintln(os.Stderr, "\n  "+tr("daemon.restart.closedTunnels", "Names", strings.Join(closed, ", ")))
 		fmt.Fprintln(os.Stderr, "  "+tr("daemon.restart.reopen"))
 	}
 	return nil
+}
+
+// printHandoff says what the restart brought back, what the attached clients
+// reopen, and what nobody does, with why.
+func printHandoff(w io.Writer, r daemon.ShutdownResult) {
+	if len(r.Restored) > 0 {
+		fmt.Fprintln(w, "\n  "+tr("daemon.restart.restored", "Names", strings.Join(r.Restored, ", ")))
+	}
+	if len(r.Reattach) > 0 {
+		fmt.Fprintln(w, "  "+tr("daemon.restart.reattach", "Names", strings.Join(r.Reattach, ", ")))
+	}
+	if len(r.NotRestored) == 0 {
+		return
+	}
+	fmt.Fprintln(w, "\n  "+tr("daemon.restart.notRestored"))
+	for _, n := range r.NotRestored {
+		fmt.Fprintln(w, "    "+notRestoredReason(n))
+	}
+	fmt.Fprintln(w, "  "+tr("daemon.restart.reopen"))
+}
+
+func notRestoredReason(n daemon.ShutdownNotRestored) string {
+	switch n.ReasonCode {
+	case daemon.NotRestoredToken:
+		return tr("daemon.restart.notRestored.token_not_kept", "Name", n.Name)
+	case daemon.NotRestoredRemote:
+		return tr("daemon.restart.notRestored.remote_lease", "Name", n.Name)
+	case daemon.NotRestoredAttachedStack:
+		return tr("daemon.restart.notRestored.attached_stack", "Name", n.Name)
+	}
+	// A newer daemon's reason this build has no words for.
+	return tr("daemon.restart.notRestored.other", "Name", n.Name, "Code", n.ReasonCode)
 }
 
 // waitGone blocks until nothing answers on the socket, so a restart does not

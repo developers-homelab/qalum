@@ -93,7 +93,7 @@ Upgrading updates the files on disk, while the daemon already running in the bac
 ```bash
 qalum daemon restart
 ```
-(Restarting closes any currently open tunnels; simply reopen them afterward.)
+If the old daemon lacks tunnel handoff support, follow the prompts to reopen tunnels after the first restart.
 :::
 
 ### Uninstalling

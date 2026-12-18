@@ -93,7 +93,7 @@ curl -fsSL https://developers-homelab.github.io/qalum/install.sh | sh -s -- --pl
 ```bash
 qalum daemon restart
 ```
-（重啟會關掉目前開著的通道，重開即可。）
+若舊 daemon 尚未支援通道交接，第一次重啟後請依提示重新開啟通道。
 :::
 
 ### 解除安裝

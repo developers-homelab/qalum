@@ -288,7 +288,13 @@ func runConnect(ctx context.Context, conn config.ConnectionEntry, srv config.Ser
 		return failConnect(emit, jsonOut, conn.Name, err, exitcode.DaemonStartFailed,
 			tr("hint.checkDaemon"))
 	}
-	defer c.Close()
+	// A cancelled foreground command closes the HTTP request that holds
+	// its tunnel, including any replacement after a daemon restart.
+	if !detach {
+		var stop context.CancelFunc
+		ctx, stop = signal.NotifyContext(ctx, os.Interrupt, syscall.SIGTERM)
+		defer stop()
+	}
 
 	spec := &daemon.TunnelSpec{
 		Name:             conn.Name,
@@ -309,8 +315,17 @@ func runConnect(ctx context.Context, conn config.ConnectionEntry, srv config.Ser
 			MaxBytes:   int64(conn.InspectMaxMB) << 20,
 		},
 	}
-	t, att, err := openConnectTunnel(ctx, c, *spec, named)
-	if err != nil {
+	interrupted := func() int {
+		if !jsonOut {
+			fmt.Fprintf(os.Stderr, "\n  %s %s\n", markDot, tr("connect.closing", "Name", conn.Name))
+		}
+		emit(connect.Event{Event: "state", Name: conn.Name, State: connect.StateStopped})
+		return exitcode.SIGINT
+	}
+	openFailed := func(err error) int {
+		if !detach && ctx.Err() != nil {
+			return interrupted()
+		}
 		var refused *daemon.APIError
 		var choice exitErr
 		if errors.As(err, &choice) {
@@ -326,97 +341,119 @@ func runConnect(ctx context.Context, conn config.ConnectionEntry, srv config.Ser
 		// field empty, and this command knows regardless.
 		return reportNotConnected(emit, jsonOut, conn, srv, credKind, refused)
 	}
-	if att != nil {
-		defer att.Close()
-	}
-
-	emit(connect.Event{
-		Event: "tunnel_established", Name: t.Name,
-		Requested: t.Requested, Allocated: t.Allocated,
-		Public: t.Public, Local: t.Local,
-		State: connect.StateConnected,
-	})
-	if !jsonOut {
-		connect.PrintEstablished(os.Stderr, connect.EstablishedView{
-			ServerName: srv.Name,
-			ServerHost: srv.Host,
-			Requested:  t.Requested,
-			Allocated:  t.Allocated,
-			Public:     t.Public,
-			Protocol:   conn.ServiceProtocol,
-			Local:      t.Local,
-			Detached:   detach,
-			Auto:       autoView(auto, conn.ServiceHost),
-			Name:       conn.Name,
-			Inspect:    inspectView,
+	// Only the foreground client keeps an API key across restarts. Open
+	// each generation with the same options and release its stream and
+	// client before waiting for the next daemon.
+	for {
+		t, att, err := openConnectTunnel(ctx, c, *spec, named)
+		if err != nil {
+			_ = c.Close()
+			return openFailed(err)
+		}
+		emit(connect.Event{
+			Event: "tunnel_established", Name: t.Name,
+			Requested: t.Requested, Allocated: t.Allocated,
+			Public: t.Public, Local: t.Local,
+			State: connect.StateConnected,
 		})
+		if !jsonOut {
+			connect.PrintEstablished(os.Stderr, connect.EstablishedView{
+				ServerName: srv.Name,
+				ServerHost: srv.Host,
+				Requested:  t.Requested,
+				Allocated:  t.Allocated,
+				Public:     t.Public,
+				Protocol:   conn.ServiceProtocol,
+				Local:      t.Local,
+				Detached:   detach,
+				Auto:       autoView(auto, conn.ServiceHost),
+				Name:       conn.Name,
+				Inspect:    inspectView,
+			})
+		}
+		if afterUp != nil {
+			afterUp()
+			afterUp = nil
+		}
+		if detach {
+			_ = c.Close()
+			return exitcode.Success
+		}
+		end, err := holdAttached(att, emit, jsonOut, conn.Name)
+		_ = att.Close()
+		_ = c.Close()
+		if ctx.Err() != nil {
+			return interrupted()
+		}
+		if err != nil {
+			if !jsonOut {
+				fmt.Fprintf(os.Stderr, "%s %s\n", markFail, tr("connect.daemonClosed"))
+			}
+			return exitcode.Unspecified
+		}
+		if !end.Shutdown || !end.Restarting {
+			return finalAttachedOutcome(emit, jsonOut, conn.Name, end)
+		}
+		emit(connect.Event{Event: "state", Name: conn.Name, State: connect.StateReconnecting})
+		if !jsonOut {
+			fmt.Fprintf(os.Stderr, "\n  %s %s\n", markDot, tr("connect.daemonRestarting", "Name", conn.Name))
+		}
+		// The old listener closed before the restart signal. Waiting to
+		// observe a gap here could miss a fast replacement entirely.
+		c, err = awaitNewDaemon(ctx, sock, 5*time.Second)
+		if err != nil {
+			return openFailed(err)
+		}
 	}
-	if afterUp != nil {
-		afterUp()
-	}
-	if detach {
-		return exitcode.Success
-	}
-	return holdAttached(att, emit, jsonOut, conn.Name)
 }
 
-// holdAttached streams the tunnel's log until the user ends the command. It
-// returns on Ctrl-C, on the tunnel failing underneath, or on the daemon going
-// away.
-//
-// Ending the command is what closes the tunnel, and the daemon does that by
-// noticing this connection go away — so the teardown is the same whether the
-// user pressed Ctrl-C, closed the terminal, or killed the process. Nothing
-// here needs to send a disconnect: leaving IS the signal.
-func holdAttached(att *daemon.Attachment, emit func(connect.Event), jsonOut bool, name string) int {
-	sigCtx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
-	defer stop()
-
-	type recvd struct {
-		msg daemon.ConnectMessage
-		err error
-	}
-	lines := make(chan recvd, 16)
-	go func() {
-		for {
-			m, err := att.Next()
-			lines <- recvd{m, err}
-			if err != nil {
-				return
-			}
-		}
-	}()
-
+// awaitNewDaemon reaches the daemon a `daemon restart` is starting, and
+// starts one only when none has come within timeout (a restart asked for
+// over the API, by a client that starts nothing). It waits first because a
+// daemon started from here is a child of this attached command, and whatever
+// ends this command's process tree -- a terminal closing it, a job object,
+// a supervisor -- would end the daemon and every tunnel in it with it.
+// CD-010 keeps it one daemon either way.
+func awaitNewDaemon(ctx context.Context, sock string, timeout time.Duration) (*daemon.Client, error) {
+	deadline := time.Now().Add(timeout)
 	for {
+		if err := ctx.Err(); err != nil {
+			return nil, err
+		}
+		c, err := daemon.Connect(ctx, sock)
+		if err == nil {
+			return c, nil
+		}
+		if !errors.Is(err, daemon.ErrNoDaemon) && !errors.Is(err, daemon.ErrDaemonBusy) {
+			return nil, err
+		}
+		if !time.Now().Before(deadline) {
+			return daemon.ConnectOrSpawn(ctx, sock)
+		}
 		select {
-		case <-sigCtx.Done():
-			if !jsonOut {
-				fmt.Fprintf(os.Stderr, "\n  %s %s\n", markDot, tr("connect.closing", "Name", name))
-			}
-			emit(connect.Event{Event: "state", Name: name, State: connect.StateStopped})
-			// Closing the stream is the instruction; the daemon tears the
-			// tunnel down when it sees this end go.
-			_ = att.Close()
-			return exitcode.SIGINT
-		case in := <-lines:
-			if in.err != nil {
-				// The daemon went away without a word. The tunnel went with
-				// it, so this is not a clean stop.
-				if !jsonOut {
-					fmt.Fprintf(os.Stderr, "%s %s\n", markFail, tr("connect.daemonClosed"))
-				}
-				return exitcode.Unspecified
-			}
-			if in.msg.Log != nil {
-				if jsonOut {
-					emit(connect.Event{Event: "log", Name: name, Reason: in.msg.Log.Text})
-				} else {
-					fmt.Fprintf(os.Stderr, "%s  %s\n", in.msg.Log.Ts, in.msg.Log.Text)
-				}
-				continue
-			}
-			if in.msg.End != nil {
-				return finalAttachedOutcome(emit, jsonOut, name, *in.msg.End)
+		case <-ctx.Done():
+			return nil, ctx.Err()
+		case <-time.After(100 * time.Millisecond):
+		}
+	}
+}
+
+// holdAttached reads one daemon's stream. The request context ends the
+// read on Ctrl-C. Only an explicit restart message authorizes reopening.
+func holdAttached(att *daemon.Attachment, emit func(connect.Event), jsonOut bool, name string) (daemon.ConnectEnd, error) {
+	for {
+		msg, err := att.Next()
+		if err != nil {
+			return daemon.ConnectEnd{}, err
+		}
+		if msg.End != nil {
+			return *msg.End, nil
+		}
+		if msg.Log != nil {
+			if jsonOut {
+				emit(connect.Event{Event: "log", Name: name, Reason: msg.Log.Text})
+			} else {
+				fmt.Fprintf(os.Stderr, "%s  %s\n", msg.Log.Ts, msg.Log.Text)
 			}
 		}
 	}

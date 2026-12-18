@@ -7,15 +7,20 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"net/http"
+	"net/http/httptest"
 	"strings"
 	"testing"
 	"time"
 
+	"github.com/coder/websocket"
+	"github.com/coder/websocket/wsjson"
 	"github.com/developers-homelab/qalum/internal/cli/client"
 	"github.com/developers-homelab/qalum/internal/cli/config"
 	"github.com/developers-homelab/qalum/internal/cli/daemon"
 	"github.com/developers-homelab/qalum/internal/cli/devicekey"
 	"github.com/developers-homelab/qalum/internal/cli/exitcode"
+	wire "github.com/developers-homelab/qalum/pkg/protocol"
 )
 
 // withRunningDaemon starts a daemon on the socket this config home resolves
@@ -417,9 +422,141 @@ func TestDaemonRestartReplacesTheDaemon(t *testing.T) {
 		if got["running"] != true {
 			t.Fatalf("nothing is running after restart: %s", out)
 		}
-		// The replacement is empty: the process that held the tunnels is gone.
-		if n, _ := got["tunnels"].(float64); n != 0 {
-			t.Fatalf("the fresh daemon reports %v tunnels, want 0", got["tunnels"])
+		// The process that held the tunnel is gone, and the replacement opened
+		// it again from the handoff (CD-130).
+		if n, _ := got["tunnels"].(float64); n != 1 {
+			t.Fatalf("the fresh daemon reports %v tunnels, want demo brought back", got["tunnels"])
+		}
+	})
+}
+
+func TestTwoDaemonRestarts(t *testing.T) {
+	// Exercise the CLI against successive daemon processes. Only the control
+	// server is simulated. Each new daemon must get the token from connect.
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/v1/auth/devicekey/challenge" {
+			_, _ = fmt.Fprint(w, `{"challenge":"dGVzdA"}`)
+			return
+		}
+		want := "demo"
+		if r.Header.Get(wire.HeaderDeviceKeyID) == "test-key" && r.Header.Get(wire.HeaderSignature) != "" {
+			want = "background"
+		} else if r.Header.Get("Authorization") != "Bearer test-foreground" {
+			w.WriteHeader(http.StatusUnauthorized)
+			return
+		}
+		ws, err := websocket.Accept(w, r, nil)
+		if err != nil {
+			return
+		}
+		defer ws.CloseNow()
+		var reg wire.Frame
+		if wsjson.Read(r.Context(), ws, &reg) != nil || reg.T != wire.TypeRegister || reg.Prefix != want {
+			return
+		}
+		if err := wsjson.Write(r.Context(), ws, wire.Frame{T: wire.TypeAlloc, Proto: wire.ProtocolVersion,
+			Prefix: reg.Prefix, Allocated: reg.Prefix}); err != nil {
+			return
+		}
+		<-ws.CloseRead(r.Context()).Done()
+	}))
+	defer srv.Close()
+	withTempConfig(t, func() {
+		ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+		defer cancel()
+		defer func() { _ = daemonStop(context.Background()) }()
+		sock, err := daemon.DefaultSocketPath()
+		if err != nil {
+			t.Fatal(err)
+		}
+		st := config.DefaultState()
+		if err := st.AddServer(config.ServerEntry{Name: "test", Host: srv.URL}); err != nil {
+			t.Fatal(err)
+		}
+		if err := config.Save(st); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := daemon.Start(ctx, sock); err != nil {
+			t.Fatal(err)
+		}
+		openTunnel(t, sock, "bg", "background", 3001)
+		done := make(chan int, 1)
+		go func() {
+			done <- runConnect(ctx, config.ConnectionEntry{Name: "fg", App: "demo", ServicePort: 3000},
+				config.ServerEntry{Name: "work", Host: srv.URL}, "test-foreground", true, false, false, nil, "", nil, nil)
+		}()
+		for generation := 0; generation < 3; generation++ {
+			for {
+				select {
+				case code := <-done:
+					t.Fatalf("connect ended early with %d", code)
+				case <-ctx.Done():
+					t.Fatalf("tunnels did not reconnect on daemon %d", generation)
+				case <-time.After(25 * time.Millisecond):
+				}
+				c, err := daemon.Connect(ctx, sock)
+				if err != nil {
+					continue
+				}
+				rows, err := c.Tunnels(ctx)
+				_ = c.Close()
+				if err == nil && len(rows) == 2 &&
+					rows[0].Name == "bg" && rows[0].State == daemon.StateConnected && rows[0].Detached && rows[0].Allocated == "background" &&
+					rows[1].Name == "fg" && rows[1].State == daemon.StateConnected && !rows[1].Detached && rows[1].Allocated == "demo" {
+					break
+				}
+			}
+			if generation < 2 {
+				if err := daemonRestart(ctx); err != nil {
+					t.Fatal(err)
+				}
+			}
+		}
+		if err := daemonStop(ctx); err != nil {
+			t.Fatal(err)
+		}
+		if code := <-done; code != exitcode.Success {
+			t.Fatalf("connect after stop exited with %d", code)
+		}
+	})
+}
+
+func TestCancelDuringRestart(t *testing.T) {
+	withTempConfig(t, func() {
+		sock := withRunningDaemon(t, stubConnected("demo", "demo.example.com"))
+		ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+		defer cancel()
+		up := make(chan struct{})
+		done := make(chan int, 1)
+		go func() {
+			done <- runConnect(ctx, config.ConnectionEntry{Name: "fg", App: "demo", ServicePort: 3000},
+				config.ServerEntry{Name: "work", Host: "http://127.0.0.1:1"}, "test-foreground", true, false,
+				false, nil, "", func() { close(up) }, nil)
+		}()
+		select {
+		case <-up:
+		case <-ctx.Done():
+			t.Fatal("connect did not open")
+		}
+		c, err := daemon.Connect(ctx, sock)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer c.Close()
+		if _, _, err := c.ShutdownForRestart(ctx); err != nil {
+			t.Fatal(err)
+		}
+		if err := waitGone(ctx, sock, 5*time.Second); err != nil {
+			t.Fatal(err)
+		}
+		cancel()
+		select {
+		case code := <-done:
+			if code != exitcode.SIGINT {
+				t.Fatalf("cancelled connect exited with %d", code)
+			}
+		case <-time.After(3 * time.Second):
+			t.Fatal("cancelled connect kept waiting for the replacement")
 		}
 	})
 }

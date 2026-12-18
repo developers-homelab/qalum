@@ -119,12 +119,14 @@ type ConnectMessage struct {
 
 // ConnectEnd says why an attached stream ended: Shutdown when the daemon
 // stopped, otherwise the tunnel ended underneath the client and Tunnel, Error
-// and ExitCode say how.
+// and ExitCode say how. Restarting, with Shutdown, is a `daemon restart`
+// (CD-130): a new daemon is coming, and the client opens its tunnel again on it.
 type ConnectEnd struct {
-	Shutdown bool        `json:"shutdown,omitempty"`
-	Tunnel   *TunnelInfo `json:"tunnel,omitempty"`
-	Error    string      `json:"error,omitempty"`
-	ExitCode int         `json:"exit_code,omitempty"`
+	Shutdown   bool        `json:"shutdown,omitempty"`
+	Restarting bool        `json:"restarting,omitempty"`
+	Tunnel     *TunnelInfo `json:"tunnel,omitempty"`
+	Error      string      `json:"error,omitempty"`
+	ExitCode   int         `json:"exit_code,omitempty"`
 }
 
 // ExchangeList answers `GET /tunnels/{name}/exchanges`: the listing, or with
